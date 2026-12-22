@@ -1,0 +1,148 @@
+# One Mac's work for mac-app-intel.yml: the Release app, opened once, and the self-tests. `got` is "yes" once a Mac took
+# the job, whatever came of it: GitHub drops a job that none has taken in 15 minutes, and the caller then asks again.
+
+name: Mac app, on one Mac
+
+on:
+  workflow_call:
+    inputs:
+      mac:
+        type: string
+        required: true
+    outputs:
+      got:
+        value: ${{ jobs.build.outputs.got }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Universal app
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 350
+    outputs:
+      got: ${{ steps.got.outputs.got }}
+    steps:
+      - id: got
+        run: echo got=yes >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+      - name: Xcode 26 and the Metal toolchain
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app | grep -v -i -E "candidate|beta" | sort -V | tail -1)
+          sudo xcode-select -s "$x"
+          sw_vers; xcodebuild -version; swift --version
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Engine for Mac Catalyst
+        run: |
+          app/SpektraLab/tools/build_engine_mac.sh
+          # An archive of this Mac's GPU is of no use on another; the engine does without one.
+          rm -f app/SpektraLab/build/engine-macosx/EngineResources/spektralab.metalar
+      - name: App (Release)
+        id: app
+        continue-on-error: true
+        working-directory: app/SpektraLab
+        run: |
+          python3 gen_project.py --brand Silverbath --version 0.1.0 --build "$GITHUB_RUN_NUMBER" \
+            --update-feed "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/mac.json"
+          xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Release \
+            -destination 'generic/platform=macOS,variant=Mac Catalyst' \
+            -IDEBuildingContinueBuildingAfterErrors=YES -derivedDataPath build/DerivedData build > build/app.log 2>&1 \
+            || { grep -E "error:" build/app.log | sort -u | sed "s|$PWD/||" | head -150; exit 1; }
+      - name: Pack
+        if: always()
+        run: |
+          out="$RUNNER_TEMP/out"; mkdir -p "$out/parts"; cd app/SpektraLab
+          cp -R build/engine-macosx/EngineResources "$out/parts/"
+          app=build/DerivedData/Build/Products/Release-maccatalyst/SpektraLab.app
+          if [ "${{ steps.app.outcome }}" = success ]; then
+            codesign --verify --deep --strict --verbose=2 "$app"
+            ditto "$app" "$RUNNER_TEMP/Silverbath.app"
+            ditto -c -k --keepParent "$RUNNER_TEMP/Silverbath.app" "$out/Silverbath.zip"
+            shasum -a 256 "$out/Silverbath.zip"
+          elif [ -d "$app/Contents/Resources" ]; then
+            cp -R "$app/Contents/Resources" "$out/parts/Resources" || true
+          fi
+          cp build/app.log "$out/" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-xcode26-${{ inputs.mac }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+      - name: Open it once
+        if: steps.app.outcome == 'success'
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          swift -e 'import Metal; print("Metal here:", MTLCreateSystemDefaultDevice()?.name ?? "none")' || true
+          open -n "$RUNNER_TEMP/Silverbath.app"; sleep 40
+          screencapture -x "$RUNNER_TEMP/shots/first-window.png" || true
+          pgrep -f "$RUNNER_TEMP/Silverbath.app/Contents/MacOS/SpektraLab" || { echo "::error::the app did not stay open"; exit 1; }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-window-${{ inputs.mac }}
+          path: |
+            ${{ runner.temp }}/shots
+            ~/Library/Logs/DiagnosticReports/SpektraLab*.ips
+          if-no-files-found: ignore
+          retention-days: 14
+      # In the same job, not one beside it: a second wait for a Mac costs more than they do.
+      - name: Fixtures
+        if: always()
+        run: app/SpektraLab/tools/setup_tests.sh || true     # it may ask for Apple silicon and Xcode 27, which this is not
+      - name: gate.py selftest
+        if: always()
+        working-directory: app/SpektraLab
+        run: python3 -u tools/gate.py selftest --jobs 4 2>&1 | tee build/selftest.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-selftest-${{ inputs.mac }}
+          path: |
+            app/SpektraLab/build/*.log
+            app/SpektraLab/build/*-check/**/*.log
+            ~/Library/Logs/DiagnosticReports/SpektraLab*.ips
+          if-no-files-found: ignore
+          retention-days: 14
+      # Asked for in the commit's message, `[checks]` or `[checks: masks,lut]`: the Debug app, and the checks that drive it.
+      - name: Which in-app checks
+        id: checks
+        if: always()
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          python3 .github/scripts/mac_checks.py plan | sed 's/^checks=//' > "$RUNNER_TEMP/plan.json"
+          echo "ids=$(python3 -c 'import json, sys; print(",".join(json.load(open(sys.argv[1]))))' "$RUNNER_TEMP/plan.json")" | tee -a "$GITHUB_OUTPUT"
+      - name: App (Debug)
+        id: debug
+        if: always() && steps.app.outcome == 'success' && steps.checks.outputs.ids != ''
+        working-directory: app/SpektraLab
+        run: |
+          python3 gen_project.py
+          xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
+            -destination 'platform=macOS,variant=Mac Catalyst' -quiet -derivedDataPath build/DerivedData build
+      - name: In-app checks
+        if: always() && steps.debug.outcome == 'success'
+        env:
+          CHECKS: ${{ steps.checks.outputs.ids }}
+        run: python3 -u .github/scripts/mac_checks.py run "$CHECKS" 2>&1 | tee app/SpektraLab/build/check.log
+      - if: always() && steps.debug.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-checks-${{ inputs.mac }}
+          path: |
+            app/SpektraLab/build/check.log
+            app/SpektraLab/build/*-check/**/*.log
+            app/SpektraLab/build/*-check/**/*.json
+            app/SpektraLab/build/*-check/**/*.png
+            ~/Library/Logs/DiagnosticReports/SpektraLab*.ips
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: The app was built
+        if: always() && steps.app.outcome != 'success'
+        run: exit 1

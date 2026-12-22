@@ -2,13 +2,12 @@
 # is to be had. These Macs have Metal (a paravirtual GPU), so the checks that drive the app and compare its pictures
 # run; one that asks for Apple silicon, a real display or macOS 27 fails or says so here, and its log is what tells.
 #
-# A push asks for them in its commit message, as mac-app.yml's: `[checks]` for all, `[checks: masks,lut]` for some.
+# Started by hand. A push that asks for checks in its message (`[checks]` for all, `[checks: masks,lut]` for some) has
+# them after its self-tests, on the same Mac (mac-app-one.yml).
 
 name: In-app checks (Xcode 26, Intel Macs)
 
 on:
-  push:
-    branches: ['claude/**']
   workflow_dispatch:
     inputs:
       checks:
@@ -22,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mac-checks-xcode26-${{ github.ref }}-${{ github.event_name == 'push' && !contains(github.event.head_commit.message, '[checks') && github.run_id || 'checks' }}-${{ inputs.mac }}
+  group: mac-checks-xcode26-${{ github.ref }}-${{ inputs.mac }}
   cancel-in-progress: true
 
 defaults:
@@ -32,7 +31,6 @@ defaults:
 jobs:
   plan:
     name: Plan
-    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[checks')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
