@@ -172,8 +172,12 @@ enum Log {
             }
             write(image(900, 600) { x, y in
                 let line = 280 + (Double(x) - 450) * slope, n = grain()
-                if Double(y) < line { let t = Double(y) / 300; return (120 + 90 * t + n * 0.3, 165 + 60 * t + n * 0.3, 225 + 20 * t) }
-                return (28 + n, 62 + n, 92 + n)
+                // The line's own row is a mixture, as a lens draws it: a hard one is a staircase of level steps.
+                let t = Double(y) / 300, sea = min(max(Double(y) + 0.5 - line, 0), 1), sky = 1 - sea
+                let r = sky * (120 + 90 * t + n * 0.3) + sea * (28 + n)
+                let g = sky * (165 + 60 * t + n * 0.3) + sea * (62 + n)
+                let b = sky * (225 + 20 * t) + sea * (92 + n)
+                return (r, g, b)
             }, url)
             try levelled(url, by: down, "a drawn horizon falling \(down)°", model)
         }
@@ -206,10 +210,6 @@ enum Log {
 
     static func photograph(_ url: URL, _ model: AutoTone) {
         let name = url.lastPathComponent, raw = !["jpg", "jpeg", "png", "heic", "tif"].contains(url.pathExtension.lowercased())
-        // Core Image knows some cameras only from a later system on (the TG-7's ORF); the page cannot open it there either.
-        if raw, RawExposure.prepare(url, settings: DecodeSettings(), longEdge: 256, decoder: .system) == nil {
-            return skip("\(name): this system's Core Image does not read it")
-        }
         do {
             let start = Date()
             let r = try AutoAnalyzer.read(url, isRAW: raw, model: model), took = Date().timeIntervalSince(start)
@@ -233,7 +233,13 @@ enum Log {
                 write(r.picture, folder.appendingPathComponent(name + ".0.jpg"), .jpeg)
                 for (i, c) in crops.enumerated() { AutoAnalyzer.drawn(c, of: r.picture).map { write($0, folder.appendingPathComponent(name + ".\(i + 1)-\(c.reason).jpg"), .jpeg) } }
             }
-        } catch { hold(false, "\(name) is read: \(error)") }
+        } catch {
+            // Core Image knows some cameras only from a later system on; the page cannot open such a file there either.
+            if raw, RawExposure.prepare(url, settings: DecodeSettings(), longEdge: 256, decoder: .system) == nil {
+                return skip("\(name): this system's Core Image does not read it")
+            }
+            hold(false, "\(name) is read: \(error)")
+        }
     }
 
     /// The RAW's temperature and tint solved for a cast do take that cast out of the decode.
