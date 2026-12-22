@@ -490,6 +490,7 @@ private struct MacImportPage: View {
             .keyboardShortcut(.defaultAction)
             .accessibilityIdentifier("mac.import.go")
         }
+        .glassControls()
         .padding(.horizontal, MacMetric.pt(14))
         .frame(maxWidth: .infinity)
         .frame(height: MacMetric.pt(44))
@@ -1128,6 +1129,7 @@ struct MacImportButtonStyle: ButtonStyle {
     enum Kind { case primary, plain, small }
     let kind: Kind
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.controlGround) private var ground
 
     func makeBody(configuration: Configuration) -> some View {
         let small = kind == .small
@@ -1136,9 +1138,10 @@ struct MacImportButtonStyle: ButtonStyle {
             .foregroundStyle(kind == .primary ? Theme.onSelection : Theme.text)
             .padding(.horizontal, MacMetric.pt(small ? 8 : 14))
             .frame(height: MacMetric.pt(small ? 20 : 28))
-            .background(kind == .primary ? Theme.accent : Theme.card,
-                        in: RoundedRectangle(cornerRadius: MacMetric.pt(6), style: .continuous))
-            .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : Theme.disabledOpacity)
+            // A capsule in a glass bar, as the system's bars have them; the small rounded box on the page.
+            .controlGround(RoundedRectangle(cornerRadius: MacMetric.pt(ground == .glass && LiquidGlass.isAvailable ? 14 : 6), style: .continuous),
+                           prominent: kind == .primary ? Theme.accent : nil,
+                           dim: enabled ? (configuration.isPressed ? 0.75 : 1) : Theme.disabledOpacity)
             .fixedSize()
             .contentShape(Rectangle())
     }

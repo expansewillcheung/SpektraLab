@@ -487,12 +487,14 @@ private struct CropPage: View {
             Text(L("Apply", as: "the guides")).font(Theme.Font.ui(15, .semibold))
                 .foregroundStyle(Theme.onSelection)
                 .padding(.horizontal, 22).frame(height: 38)
-                .background(Capsule().fill(Theme.accent))
-                .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+                .controlGround(Capsule(), prominent: Theme.accent)
+                // Glass has a shadow of its own.
+                .shadow(color: .black.opacity(LiquidGlass.isAvailable ? 0 : 0.35), radius: 8, y: 2)
                 .frame(minHeight: 44).contentShape(Capsule())
         }
         .buttonStyle(PressStyle())
         .accessibilityIdentifier("crop.apply")
+        .glassControls()
     }
 
     // MARK: between the screen and the picture

@@ -101,6 +101,7 @@ struct ViewerPane: View {
                 barSymbol("square.and.arrow.up", L("Share")) { share(frame) }
                 CapsuleButton(title: L("Develop"), height: 34, width: 104) { pad.develop() }
                     .accessibilityIdentifier("pad.viewer.develop")
+                    .glassControls()
                     .padding(.leading, 6)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)

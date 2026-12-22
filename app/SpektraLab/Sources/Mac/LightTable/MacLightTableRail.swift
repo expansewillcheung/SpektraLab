@@ -42,7 +42,7 @@ struct MacLightTableRail: View {
                 .foregroundStyle(Theme.text)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: MacMetric.pt(26))
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: MacMetric.pt(6), style: .continuous))
+                .controlGround(RoundedRectangle(cornerRadius: MacMetric.pt(LiquidGlass.isAvailable ? 12 : 6), style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -52,7 +52,7 @@ struct MacLightTableRail: View {
             .padding(MacMetric.pt(10))
             Rectangle().fill(Theme.wall).frame(height: 1)
             if order.isEmpty {
-                Text(L("No films on the table.")).font(MacMetric.font(12)).foregroundStyle(Theme.dim)
+                Text(L("No films on the table.")).font(MacMetric.font(12)).foregroundStyle(Theme.secondaryText)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .padding(MacMetric.pt(14))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -101,7 +101,7 @@ struct MacLightTableRail: View {
             .foregroundStyle(Theme.text)
             .frame(maxWidth: .infinity)
             .frame(minHeight: MacMetric.pt(24))
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: MacMetric.pt(6), style: .continuous))
+            .controlGround(RoundedRectangle(cornerRadius: MacMetric.pt(LiquidGlass.isAvailable ? 12 : 6), style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(MacRailPress())
@@ -140,7 +140,7 @@ private struct MacRailTile: View {
                     }
                 }
             Text(frame.stem + Fmt.dot + LightTablePane.formatName(frame))
-                .font(MacMetric.font(10.5)).foregroundStyle(selected ? Theme.text : Theme.dim)
+                .font(MacMetric.font(10.5)).foregroundStyle(selected ? Theme.text : Theme.secondaryText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)

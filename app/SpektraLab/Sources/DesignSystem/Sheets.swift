@@ -42,7 +42,7 @@ struct SheetHeader: View {
             }
             if let onClose {
                 // The disc is 30 in a 44 pt target: its centre 34 from the edge.
-                CloseButton(action: onClose).trailingInset(12).centreY(38)
+                CloseButton(action: onClose).glassControls().trailingInset(12).centreY(38)
             } else if let trailing {
                 DrawnText(trailing, 13, .medium, Theme.dim).trailingInset(20).baseline(44)
             }

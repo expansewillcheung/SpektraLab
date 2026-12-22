@@ -224,6 +224,7 @@ struct MacSettingsButtonStyle: ButtonStyle {
     enum Kind { case primary, plain, destructive }
     var kind: Kind = .plain
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.controlGround) private var ground
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -231,9 +232,9 @@ struct MacSettingsButtonStyle: ButtonStyle {
             .foregroundStyle(kind == .primary ? Theme.onSelection : kind == .destructive ? Theme.danger : Theme.text)
             .padding(.horizontal, MacMetric.pt(10))
             .frame(minHeight: MacMetric.pt(22))
-            .background(kind == .primary ? Theme.accent : Theme.card,
-                        in: RoundedRectangle(cornerRadius: MacMetric.pt(5), style: .continuous))
-            .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : Theme.disabledOpacity)
+            .controlGround(RoundedRectangle(cornerRadius: MacMetric.pt(ground == .glass && LiquidGlass.isAvailable ? 11 : 5), style: .continuous),
+                           prominent: kind == .primary ? Theme.accent : nil,
+                           dim: enabled ? (configuration.isPressed ? 0.75 : 1) : Theme.disabledOpacity)
             .fixedSize()
             .contentShape(Rectangle())
     }

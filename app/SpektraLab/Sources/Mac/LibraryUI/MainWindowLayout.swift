@@ -176,6 +176,7 @@ struct MainWindowLayout: View {
             OwnReads { topBar(store, rows, inDevelop: develop != nil) }
                 .interfaceScaled(.macPoints)
                 .frame(height: WindowToolbar<EmptyView, EmptyView, EmptyView>.height * f)
+                .zIndex(1)      // the glass's shadow falls on the page under the bar
                 #if DEBUG
                 .onAppear { MacShellTrace.appeared("bar") }
                 #endif
@@ -453,7 +454,7 @@ struct MainWindowLayout: View {
 
     @ViewBuilder private func modeSwitch(_ rows: [MacImage], _ dev: MacDevelopBar?, inDevelop: Bool) -> some View {
         if inDevelop {
-            MacModeSwitch(current: dev?.surface ?? .develop) { mode in
+            MacModeSwitch(current: dev?.surface ?? .develop, standsDown: dev?.inCrop ?? false) { mode in
                 switch mode {
                 case .library: router.toLibrary()
                 case .develop, .edit:
@@ -461,7 +462,6 @@ struct MainWindowLayout: View {
                     dev?.chooseSurface(mode)
                 }
             }
-            .rowEnabled(!(dev?.inCrop ?? false))
         } else {
             // 冲洗 and 编辑 need no selection (the owner, 2026-10-27); only a library with no rows stands
             // them down, saying why in place.
@@ -562,47 +562,51 @@ struct MacDevelopActions: View {
 
     var body: some View {
         HStack(spacing: MacMetric.pt(6)) {
-            Button(action: bar.undo) { round("arrow.uturn.backward") }
-                .disabled(!bar.canUndo).accessibilityLabel(L("Undo"))
-            Button(action: bar.redo) { round("arrow.uturn.forward") }
-                .disabled(!bar.canRedo).accessibilityLabel(L("Redo"))
-            Menu {
-                Button(L("Undo"), action: bar.undo).disabled(!bar.canUndo)
-                    .keyboardShortcut("z", modifiers: .command)
-                Button(L("Redo"), action: bar.redo).disabled(!bar.canRedo)
-                    .keyboardShortcut("z", modifiers: [.command, .shift])
-                Button(L("Reset") + (bar.resetTitle.map { " " + $0 } ?? ""), action: bar.reset)
-                    .disabled(!bar.resetEnabled)
-                Divider()
-                Button(L("Copy Settings"), action: bar.copySettings)
-                Button(L("Edit Combinations"), action: bar.presets)
-                Divider()
-                // The space the canvas shows its picture in (`CanvasGamut`, 2.2.1): a proof, never an edit. This is
-                // the Mac's menu; the host's `DevelopWorkspace.moreMenu` has the same picker.
-                Picker(L("Canvas Colour Space"), selection: Binding(get: { settings.canvasGamut },
-                                                                   set: { settings.canvasGamut = $0 })) {
-                    ForEach(CanvasGamut.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.menu)
-                .accessibilityIdentifier("mac.develop.canvas-gamut")
-                Divider()
-                Button(L("Settings"), action: bar.settings)
-            } label: { round("ellipsis") }
-                .menuIndicator(.hidden)
-                .accessibilityLabel(L("Edit actions"))
-                .accessibilityIdentifier("v5.edit-actions")
-            Button(action: bar.paste) { round("doc.on.clipboard") }
-                .disabled(!bar.pasteEnabled)
-                .accessibilityLabel(L("Paste Settings"))
-                .accessibilityHint(bar.pasteHint)
-                .accessibilityIdentifier("v5.paste")
-            Button(action: bar.compare) { round("rectangle.lefthalf.filled", selected: bar.compareOn) }
-                .disabled(!bar.compareEnabled)
-                .accessibilityLabel(L("Compare"))
-                .accessibilityAddTraits(bar.compareOn ? .isSelected : [])
-                .contextMenu {
-                    Button(bar.originalOn ? L("Process") : L("Original", as: "the picture"), action: bar.toggleOriginal)
-                }
+            ControlCluster(spacing: MacMetric.pt(6)) {
+                Button(action: bar.undo) { round("arrow.uturn.backward") }
+                    .disabled(!bar.canUndo).accessibilityLabel(L("Undo"))
+                Button(action: bar.redo) { round("arrow.uturn.forward") }
+                    .disabled(!bar.canRedo).accessibilityLabel(L("Redo"))
+            }
+            ControlCluster(spacing: MacMetric.pt(6)) {
+                Menu {
+                    Button(L("Undo"), action: bar.undo).disabled(!bar.canUndo)
+                        .keyboardShortcut("z", modifiers: .command)
+                    Button(L("Redo"), action: bar.redo).disabled(!bar.canRedo)
+                        .keyboardShortcut("z", modifiers: [.command, .shift])
+                    Button(L("Reset") + (bar.resetTitle.map { " " + $0 } ?? ""), action: bar.reset)
+                        .disabled(!bar.resetEnabled)
+                    Divider()
+                    Button(L("Copy Settings"), action: bar.copySettings)
+                    Button(L("Edit Combinations"), action: bar.presets)
+                    Divider()
+                    // The space the canvas shows its picture in (`CanvasGamut`, 2.2.1): a proof, never an edit. This is
+                    // the Mac's menu; the host's `DevelopWorkspace.moreMenu` has the same picker.
+                    Picker(L("Canvas Colour Space"), selection: Binding(get: { settings.canvasGamut },
+                                                                       set: { settings.canvasGamut = $0 })) {
+                        ForEach(CanvasGamut.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("mac.develop.canvas-gamut")
+                    Divider()
+                    Button(L("Settings"), action: bar.settings)
+                } label: { round("ellipsis") }
+                    .menuIndicator(.hidden)
+                    .accessibilityLabel(L("Edit actions"))
+                    .accessibilityIdentifier("v5.edit-actions")
+                Button(action: bar.paste) { round("doc.on.clipboard") }
+                    .disabled(!bar.pasteEnabled)
+                    .accessibilityLabel(L("Paste Settings"))
+                    .accessibilityHint(bar.pasteHint)
+                    .accessibilityIdentifier("v5.paste")
+                Button(action: bar.compare) { round("rectangle.lefthalf.filled", selected: bar.compareOn) }
+                    .disabled(!bar.compareEnabled)
+                    .accessibilityLabel(L("Compare"))
+                    .accessibilityAddTraits(bar.compareOn ? .isSelected : [])
+                    .contextMenu {
+                        Button(bar.originalOn ? L("Process") : L("Original", as: "the picture"), action: bar.toggleOriginal)
+                    }
+            }
             CapsuleButton(title: L("Export"), height: disc, width: MacMetric.pt(84), action: bar.export)
                 .padding(.leading, MacMetric.pt(2))
         }
@@ -614,7 +618,7 @@ struct MacDevelopActions: View {
         Image(systemName: name).font(.system(size: disc * 0.42))
             .foregroundStyle(selected ? Theme.onSelection : Theme.text)
             .frame(width: disc, height: disc)
-            .background(selected ? Theme.accent : Theme.card, in: Circle())
+            .controlGround(Circle(), lit: selected ? Theme.accent : nil)
             .contentShape(Circle())
     }
 }

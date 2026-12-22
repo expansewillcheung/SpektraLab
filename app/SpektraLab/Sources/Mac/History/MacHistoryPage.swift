@@ -169,13 +169,14 @@ struct MacHistoryPage: View {
                         .lineLimit(1)
                         .padding(.horizontal, 20)
                         .frame(height: 36)
-                        .background(Capsule().fill(Theme.accent))
+                        .controlGround(Capsule(), prominent: Theme.accent,
+                                       dim: page.canGo(listing) ? 1 : Theme.disabledOpacity)
                         .contentShape(Capsule())
                 }
                 .buttonStyle(PressStyle(scale: 0.98))
-                .rowEnabled(page.canGo(listing))
                 .disabled(!page.canGo(listing))
                 .accessibilityIdentifier("history.go")
+                .glassControls()
             }
         }
         .padding(.horizontal, 20)
