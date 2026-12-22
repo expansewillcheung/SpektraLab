@@ -1,7 +1,7 @@
 # The Mac app, built, tested and packed on GitHub's own Macs, for work done without one.
 #
 # Every push to a claude/ branch: the Debug app (what the checks run), the self-tests, and the Release app as a
-# download (the run's page, Artifacts, "SpektraLab-app"). The in-app checks are ~20 more jobs, so a commit asks for
+# download (the run's page, Artifacts, "SpektraLab-app"). The in-app checks take hours of a Mac, so a commit asks for
 # them in its message: `[checks]` for all, `[checks: masks,lut]` for some (.github/scripts/mac_checks.py). A branch
 # takes this up by carrying this file and that script; nothing in the app changes for it.
 #
@@ -39,7 +39,7 @@ jobs:
     outputs:
       checks: ${{ steps.plan.outputs.checks }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: plan
         env:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
@@ -47,11 +47,13 @@ jobs:
         run: python3 .github/scripts/mac_checks.py plan | tee -a "$GITHUB_OUTPUT"
 
   build:
-    name: Build
+    name: Build and self-tests
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 240
+    outputs:
+      built: ${{ steps.kept.outcome == 'success' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - &xcode
         name: Xcode 27 and the Metal toolchain
         run: |
@@ -76,7 +78,8 @@ jobs:
       - name: Keep the Debug build for the tests
         working-directory: app/SpektraLab
         run: tar -czf "$RUNNER_TEMP/debug-build.tgz" --exclude 'build/engine-macosx/obj' --exclude 'build/engine-macosx/air' build/engine-macosx build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app
-      - uses: actions/upload-artifact@v4
+      - id: kept
+        uses: actions/upload-artifact@v4
         with:
           name: debug-build
           path: ${{ runner.temp }}/debug-build.tgz
@@ -126,37 +129,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  selftest:
-    name: Self-tests
-    needs: build
-    runs-on: xcode-27
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-      - *xcode
-      - &unpack
-        uses: actions/download-artifact@v4
-        with:
-          name: debug-build
-          path: ${{ runner.temp }}
-      - &fixtures
-        name: The build and the fixtures
-        working-directory: app/SpektraLab
-        run: |
-          tar -xzf "$RUNNER_TEMP/debug-build.tgz"
-          tools/setup_tests.sh
+      # The self-tests here and not in a job of their own: a second wait for a Mac costs more than they do.
+      - name: Fixtures
+        if: always()
+        run: app/SpektraLab/tools/setup_tests.sh
       - name: gate.py's own rules
+        if: always()
         working-directory: app/SpektraLab
         run: python3 tools/gate.py self-test
       - name: gate.py selftest
         if: always()
         working-directory: app/SpektraLab
         run: python3 -u tools/gate.py selftest --jobs 2 2>&1 | tee build/selftest.log
-      - &logs
-        if: always()
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: logs-${{ matrix.check || 'selftest' }}
+          name: logs-selftest
           path: |
             app/SpektraLab/build/*.log
             app/SpektraLab/build/*-check/**/*.log
@@ -167,22 +155,41 @@ jobs:
           retention-days: 14
 
   check:
-    name: Check ${{ matrix.check }}
+    name: Checks (${{ matrix.check }})
     needs: [plan, build]
-    if: needs.plan.outputs.checks != '[]'
+    # The self-tests may be red and the build still good: what the checks need is the build.
+    if: ${{ !cancelled() && needs.build.outputs.built == 'true' && needs.plan.outputs.checks != '[]' }}
     runs-on: xcode-27
-    timeout-minutes: 150
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
         check: ${{ fromJSON(needs.plan.outputs.checks) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - *xcode
-      - *unpack
-      - *fixtures
+      - uses: actions/download-artifact@v4
+        with:
+          name: debug-build
+          path: ${{ runner.temp }}
+      - name: The build and the fixtures
+        working-directory: app/SpektraLab
+        run: |
+          tar -xzf "$RUNNER_TEMP/debug-build.tgz"
+          tools/setup_tests.sh
       - name: The check
         env:
           CHECK: ${{ matrix.check }}
         run: python3 -u .github/scripts/mac_checks.py run "$CHECK" 2>&1 | tee app/SpektraLab/build/check.log
-      - *logs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-checks-${{ strategy.job-index }}
+          path: |
+            app/SpektraLab/build/*.log
+            app/SpektraLab/build/*-check/**/*.log
+            app/SpektraLab/build/*-check/**/*.json
+            app/SpektraLab/build/*-check/**/*.png
+            ~/Library/Logs/DiagnosticReports/*.ips
+          if-no-files-found: ignore
+          retention-days: 14
