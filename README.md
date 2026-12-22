@@ -11,6 +11,9 @@
 > - **Apple's RAW 9 decoder** on macOS 27, on a Mac with a Neural Engine, for the cameras it supports. Others are decoded as before.
 > - **Culling**: focus, closed eyes, gaze and exposure are looked at on this Mac, similar frames are grouped and the best is
 >   suggested. It never deletes a picture.
+> - **Culling by hand**: `Z`, Space or a click for 100 %, `C` for two side by side, `⇧P` keeps one of a burst, stars and colour labels, undo.
+> - **Previous settings and quick export**: `⌥⌘P` gives the selected photographs the last one's settings; `⌥⇧⌘D` exports with the last recipe.
+> - **Auto**: an exposure, a white balance, a film and a crop suggested on this Mac; nothing changes until you tick it ([how](app/SpektraLab/AUTO.md)).
 > - **People**: faces grouped on this Mac, to name, merge, hide and filter by.
 > - **Performance**: Apple's vImage and more cores in the repair finder, watermarks and tiles; a shorter GPU blur; in a batch export, a file is written while the next picture renders.
 >
