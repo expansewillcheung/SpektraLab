@@ -108,7 +108,9 @@ enum Reference {
         let s = -2 * 0.2126 * q.x - (0.7152 - 0.0722) * g
         let back = l + SIMD3<Float>(q.x + 0.5 * s, 0.5 * (s + g), 0.5 * (s - g))
         let e = min(max(chroma / 0.2, 0), 1)
-        return back * (1 + 0.5 * lift * (e * e * (3 - 2 * e)))
+        let ease: Float = e * e * (3 - 2 * e)
+        let gain: Float = 1 + 0.5 * lift * ease
+        return back * gain
     }
     static func tone(_ c0: SIMD3<Float>, _ u: Layer2Uniforms) -> SIMD3<Float> {
         var c = c0 * u.wbGain
@@ -129,7 +131,9 @@ enum Reference {
         let ls = min(max(position(l, u.midGrey), 0), 1)
         let wS = (1 - ls) * (1 - ls), wH = ls * ls, wM = max(1 - wS - wH, 0)
         c += u.cbMaster + u.cbShadows * wS + u.cbMidtones * wM + u.cbHighlights * wH
-        c *= 1 + u.cbLum.x + u.cbLum.y * wS + u.cbLum.z * wM + u.cbLum.w * wH
+        let lows: Float = u.cbLum.y * wS + u.cbLum.z * wM
+        let lum: Float = 1 + u.cbLum.x + lows + u.cbLum.w * wH
+        c *= lum
         return c
     }
     static func curve(_ t: [Float], _ x: Float, _ row: Int) -> Float {

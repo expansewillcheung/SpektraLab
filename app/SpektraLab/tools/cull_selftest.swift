@@ -103,6 +103,11 @@ import Foundation
         hold(dark?.eyes(blurred, luma: 0.02) == nil && dark?.eyes(blurred, luma: 0.5) == 0.1, "too dark to see is not blurred")
         let tones = CullTones(grey: [0, 0, 255, 255])
         hold(tones.clipped == 0.5 && tones.crushed == 0.5 && abs(tones.spread - 0.5) < 1e-9, "tones")
+        // vImage's histogram against a count by hand, and a picture with nothing in it.
+        let p = bytes(t), sorted = p.sorted(), of = CullTones(grey: p)
+        hold(of.median == Double(sorted[(p.count + 1) / 2 - 1]) / 255, "the median is the middle value (\(of.median))")
+        hold(of.clipped == Double(p.filter { $0 >= 253 }.count) / Double(p.count) && of.crushed == Double(p.filter { $0 <= 3 }.count) / Double(p.count), "clipped and crushed are counts")
+        hold(CullTones(grey: []).clipped == 0, "an empty picture has no tones and does not stop")
     }
 
     static func issues() {

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "digital_intermediate.hpp"   // film_host_develop
+#include "parallel.hpp"
 
 namespace spk {
 
@@ -348,7 +349,8 @@ void build_gamut(const SpectralConstants& scan, const double lo[3], const double
     for (int axis = 0; axis < 3; ++axis)
         for (int end = 0; end < 2; ++end) {
             const int a1 = (axis + 1) % 3, a2 = (axis + 2) % 3;
-            for (int i = 0; i <= S; ++i)
+            parallel_rows(size_t(S) + 1, [&](size_t row) {
+                const int i = int(row);
                 for (int j = 0; j <= S; ++j) {
                     double cmy[3], lab[3];
                     cmy[axis] = end ? hi[axis] : lo[axis];
@@ -360,6 +362,7 @@ void build_gamut(const SpectralConstants& scan, const double lo[3], const double
                     p[1] = std::hypot(lab[1], lab[2]);
                     p[2] = std::atan2(lab[2], lab[1]) * 180.0 / kPi;
                 }
+            });
             const auto raster = [&](const double* A, const double* B, const double* C) {
                 if (A[1] < 1e-4 || B[1] < 1e-4 || C[1] < 1e-4) return;   // hue undefined at the neutral corners
                 const double h0 = A[2], h1 = h0 + wrap180(B[2] - h0), h2 = h0 + wrap180(C[2] - h0);

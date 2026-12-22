@@ -6,6 +6,7 @@
 
 #include "cam16.hpp"      // reinhard_knee
 #include "camera_filters.hpp"
+#include "parallel.hpp"
 #include "spectral.hpp"   // standard_illuminant, illuminant_to_xy, band_pass_filter
 
 namespace spk {
@@ -237,10 +238,13 @@ bool tc_lut_weights(const Colour& colour, const Blob& blob, const Profile& film,
 bool build_tc_lut(const Colour& colour, const Blob& blob, const Profile& film,
                   const SettingsParams& settings, const GamutCompressSpec& compress,
                   const Vec& sensitivity, Vec& out, size_t& side, std::string& error) {
+    // Read where it lies unless the blur below needs the spectra widened.
     Vec spectra;
     uint32_t dims[4] = {0, 0, 0, 0};
     uint32_t ndim = 0;
-    if (!blob.get("hanatos/spectra_lut", spectra, dims, ndim, error)) return false;
+    const uint8_t* half = settings.spectral_gaussian_blur > 0.0
+        ? nullptr : blob.half_view("hanatos/spectra_lut", dims, ndim);
+    if (!half && !blob.get("hanatos/spectra_lut", spectra, dims, ndim, error)) return false;
     if (ndim != 3 || dims[0] != dims[1] || dims[2] != kNumWavelengths) {
         error = "hanatos/spectra_lut has the wrong shape";
         return false;
@@ -283,13 +287,18 @@ bool build_tc_lut(const Colour& colour, const Blob& blob, const Profile& film,
 
     // raw_lut[i, j, m] = sum_l spectra[i, j, l] * weights[l, m]
     out.assign(side * side * 3, 0.0);
-    for (size_t cell = 0; cell < side * side; ++cell) {
-        const double* sp = &spectra[cell * n_lambda];
-        double acc[3] = {0, 0, 0};
-        for (size_t l = 0; l < n_lambda; ++l)
-            for (int c = 0; c < 3; ++c) acc[c] += sp[l] * weights[3 * l + size_t(c)];
-        for (int c = 0; c < 3; ++c) out[3 * cell + size_t(c)] = acc[c];
-    }
+    parallel_rows(side, [&](size_t i) {
+        double wide[kNumWavelengths];
+        for (size_t cell = i * side; cell < (i + 1) * side; ++cell) {
+            const double* sp = half ? wide : &spectra[cell * n_lambda];
+            if (half)
+                for (size_t l = 0; l < n_lambda; ++l) wide[l] = half_to_double(half + 2 * (cell * n_lambda + l));
+            double acc[3] = {0, 0, 0};
+            for (size_t l = 0; l < n_lambda; ++l)
+                for (int c = 0; c < 3; ++c) acc[c] += sp[l] * weights[3 * l + size_t(c)];
+            for (int c = 0; c < 3; ++c) out[3 * cell + size_t(c)] = acc[c];
+        }
+    });
 
     if (settings.apply_hanatos2025_adaptation_surface && film.data.adaptation_surface_rows == 3) {
         Vec sd;
@@ -325,7 +334,7 @@ bool build_tc_lut(const Colour& colour, const Blob& blob, const Profile& film,
     spectral_locus_xy(colour, locus);
 
     Vec remapped(out.size(), 0.0);
-    for (size_t i = 0; i < side; ++i)
+    parallel_rows(side, [&](size_t i) {
         for (size_t j = 0; j < side; ++j) {
             const double tc[2] = {double(i) / double(side - 1), double(j) / double(side - 1)};
             double xy[2], compressed[2], tc2[2];
@@ -337,6 +346,7 @@ bool build_tc_lut(const Colour& colour, const Blob& blob, const Profile& film,
                 remapped[3 * (i * side + j) + size_t(c)] =
                     bilinear_nearest(out, side, side, size_t(c), ci, cj);
         }
+    });
     out.swap(remapped);
     return true;
 }

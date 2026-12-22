@@ -2,8 +2,9 @@
 //
 //  The owner, 2026-10-24: "sequential batch export should also be there" (on the one Mac export page,
 //  `MacExportPage`). The batch is the window's own `ExportService` batch — one scheduler job per frame,
-//  each developed again from its original at the recipe's size, the next not begun until the one before
-//  has ended (`ExportService.run` awaits each job's outcome) — so nothing here is a second way to make
+//  each developed again from its original at the recipe's size, the next not rendered until the one before
+//  has been (`ExportService.run` awaits each job's outcome; a picture's file may still be being written
+//  while the next is rendered, `FileWrites`) — so nothing here is a second way to make
 //  a file. What the Mac adds is where the files go and what is said of each:
 //
 //  - **Save to Files is a folder, chosen once for the batch** (Finder's open panel, on the page). On the

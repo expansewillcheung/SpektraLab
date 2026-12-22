@@ -5,6 +5,7 @@
 
 #include "hanatos.hpp"
 #include "latitude_fit.hpp"   // slm::kMidgray
+#include "parallel.hpp"
 #include "printing.hpp"
 #include "spectral.hpp"
 
@@ -183,11 +184,14 @@ bool di_inside_pointer(double x, double y) { return inside_pointer(x, y); }
 void film_host_develop(const Params& params, const Vec& tc_lut, size_t side, const Mat3& tc_b,
                        const double* rgb, size_t n, double* cmy) {
     const FilmHost host(params, tc_lut, side, tc_b);
-    for (size_t i = 0; i < n; ++i) {
-        double raw[3];
-        host.raw(rgb + 3 * i, raw);
-        host.develop(raw, cmy + 3 * i);
-    }
+    constexpr size_t kBlock = 256;
+    parallel_rows((n + kBlock - 1) / kBlock, [&](size_t b) {
+        for (size_t i = b * kBlock; i < std::min(n, (b + 1) * kBlock); ++i) {
+            double raw[3];
+            host.raw(rgb + 3 * i, raw);
+            host.develop(raw, cmy + 3 * i);
+        }
+    });
 }
 
 bool di_constants(const Colour& colour, const Blob& blob, const Params& params,

@@ -174,11 +174,15 @@ protocol FrameSource: AnyObject {
     /// PRD-E's 场景 layers for this job (`SceneLayerWire.Ask`, captured at submit): handed to the session by
     /// `spk_set_scene_layers` before it renders, under the stamp its wire names. Nil: none, and the wire names none.
     func sceneLayers(_ job: RenderJob) -> SceneLayerWire.Ask?
+    /// Whether the host is still writing an earlier job's file: its memory moves while this one's is measured, so the
+    /// job's peak is not one to learn from.
+    var isWritingBeside: Bool { get }
 }
 
 extension FrameSource {
     /// One source a frame, for a host whose decode never changes.
     func sourceKey(_ job: RenderJob) -> String { "" }
+    var isWritingBeside: Bool { false }
     /// One print a job, for a host with no pair to print.
     func printLayers(_ job: RenderJob) -> [[String: ParamValue]] { [] }
     func cut(_ job: RenderJob, layer index: Int, _ layer: RenderedPixels, into base: RenderedPixels) throws {}
@@ -579,7 +583,8 @@ final class SpkEngine: DevelopEngine, @unchecked Sendable {
         let idleBefore = memory().idlePool
         // From rest: nothing in the pool to reuse, and the footprint of the job
         // before this one has had its two seconds to come back.
-        let fromRest = idleBefore < (16 << 20) && (lastEnded == 0 || started - lastEnded >= 2_000_000_000)
+        // And no file of an export's still being written beside it.
+        let fromRest = idleBefore < (16 << 20) && (lastEnded == 0 || started - lastEnded >= 2_000_000_000) && !source.isWritingBeside
         defer { lastEnded = Self.now() }
         let footprintBefore = MemoryProbe.footprint()
         let watch = RunWatch { [weak self] in self?.cancelAgain(job.id) }

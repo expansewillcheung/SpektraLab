@@ -287,12 +287,13 @@ final class EngineHost: FrameSource, @unchecked Sendable {
     let device: MTLDevice
     /// The engine, for the output transform's numbers. Set once, before any job.
     weak var engine: SpkEngine?
-    /// Called on the engine's queue; whoever sets it hops to where it lives.
+    /// Called on the engine's queue (an export whose file failed: on its writer's); whoever sets it hops to where it lives.
     var onDelivery: (@Sendable (Delivery) -> Void)?
 
     private let lock = NSLock()
     private var requests: [UUID: Request] = [:]
-    private var exports: [UUID: ExportOutcome] = [:]
+    /// The exports' files, written beside the engine's queue.
+    private let writes = FileWrites<ExportOutcome>()
     private var cards: [UUID: CGImage] = [:]
     private var feeds: [UUID: Feed] = [:]
     /// A slide's export's map, made of its two renditions (`takeHDRRendition`), until the export takes it.
@@ -380,18 +381,27 @@ final class EngineHost: FrameSource, @unchecked Sendable {
         return requests[jobID]
     }
 
-    /// What became of an export job's file, once: nil for a job that never
-    /// reached its delivery (cancelled, failed in the engine), or was not an
-    /// export. Set before the job's `run` returns, so whoever waited for the
-    /// job's end finds it here.
-    func takeExport(_ jobID: UUID) -> ExportOutcome? {
-        lock.lock(); defer { lock.unlock() }
-        return exports.removeValue(forKey: jobID)
+    /// What became of an export job's file, once, when it is written (`FileWrites`): nil for a job that never
+    /// reached its delivery (cancelled, failed in the engine), or was not an export. Asked after the job's `run`
+    /// has returned.
+    func takeExport(_ jobID: UUID) async -> ExportOutcome? { await writes.take(jobID) }
+
+    /// Whether an export's picture of `bytes` is written beside the engine's next job (`FileWrites.fits`).
+    private static func mayWriteBeside(_ bytes: UInt64) -> Bool {
+        #if DEBUG
+        if let writesBeside { return writesBeside }
+        #endif
+        return FileWrites<ExportOutcome>.fits(bytes, available: MemoryProbe.read().appAvailable)
     }
 
-    private func exported(_ jobID: UUID, _ outcome: ExportOutcome) {
-        lock.lock(); exports[jobID] = outcome; lock.unlock()
-    }
+    #if DEBUG
+    /// A check's (`MacExportOverlapCheck`): every export beside, or every one in line, whatever the memory.
+    nonisolated(unsafe) static var writesBeside: Bool?
+    #endif
+
+    /// The memory the exports' files take while they are written.
+    var writingBytes: UInt64 { writes.held }
+    var isWritingBeside: Bool { writes.held > 0 }
 
     /// A card's picture, once: nil for a job that never reached its delivery.
     /// Set before the job's `run` returns.
@@ -1043,6 +1053,8 @@ final class EngineHost: FrameSource, @unchecked Sendable {
                 onDelivery?(.fullView(job: job.id, frame: r.frameID, ask: ask, bytes: bytes))
                 return
             }
+            // One finished picture at a time beside its file: the last export's is written before this one's is made.
+            if case .export = r.purpose { writes.room() }
             if transformer == nil { transformer = try OutputTransformer(device: device) }
             guard let transformer, let engine else { throw EngineError.failed("the engine has gone") }
             // A page's picture is Display P3 at 16 bits; a file is in its recipe's space, at its own depth.
@@ -1115,28 +1127,21 @@ final class EngineHost: FrameSource, @unchecked Sendable {
                 // where that rendition was not made. The map is never the export's failure: one that cannot be
                 // made or written leaves today's file, and the log says why.
                 let gainMap = order.gainMap ? exportMap(job, order, pixels, image: image, turns: r.turnsAfter) : nil
-                let written: ExportWriter.Written
-                do {
-                    written = try ExportWriter.write(image, format: order.format, quality: order.quality, to: order.url,
-                                                     metadataFrom: order.metadataFrom, gainMap: gainMap, layout: order.hdrLayout,
-                                                     ppi: order.ppi)
-                } catch where gainMap != nil {
-                    log.error("the file with its gain map was not written (\(String(describing: error), privacy: .public)); written again without it")
-                    written = try ExportWriter.write(image, format: order.format, quality: order.quality, to: order.url,
-                                                     metadataFrom: order.metadataFrom, ppi: order.ppi)
+                // The camera's metadata is read here, while the export still holds its original (`ExportService.reading`);
+                // the encode and the write go beside this queue where the Mac has room (`FileWrites`).
+                let carried = order.metadataFrom.map(ExportWriter.metadata(from:))
+                let bytes = UInt64(image.bytesPerRow) * UInt64(image.height)
+                let picture = image, onDelivery = self.onDelivery, frameID = r.frameID, log = self.log
+                writes.write(job.id, bytes: bytes, beside: Self.mayWriteBeside(bytes)) {
+                    do {
+                        return .written(try Self.export(picture, order, metadata: carried, gainMap: gainMap, log: log))
+                    } catch {
+                        let message = "\(error)"
+                        log.error("the picture of \(job.kind.rawValue, privacy: .public) could not be made: \(message, privacy: .public)")
+                        onDelivery?(.failed(job: job.id, frame: frameID, message: message))
+                        return .failed(Self.words(error))
+                    }
                 }
-                if gainMap != nil {
-                    Log.note(.export, "written with a gain map", ["hdr": written.hdr ?? "dropped", "write_s": (written.seconds * 100).rounded() / 100,
-                                                                  "phases": written.phases, "picture": "\(image.bitsPerComponent)/\(image.bitsPerPixel) bpc/bpp, info \(image.bitmapInfo.rawValue), \((image.colorSpace?.name as String?) ?? "?")"])
-                }
-                #if DEBUG
-                if let gainMap, written.hdr != nil { HDRGainMap.exportWitness?(written.url, gainMap) }
-                #endif
-                let layered = order.layers.map { ", \($0.layers.count) finished-stage mask layer\($0.layers.count == 1 ? "" : "s")" } ?? ""
-                let edited = (order.adjustments.map { $0.isActive ? ", edited after the print (" + $0.changedTools.map(\.rawValue).joined(separator: ", ") + ")" : "" } ?? "") + layered
-                let hdr = written.hdr.map { ", HDR " + $0 } ?? ""
-                log.info("exported \(order.url.lastPathComponent, privacy: .public): \(written.size.width) x \(written.size.height), \(order.format.rawValue, privacy: .public) \(order.format.bitDepth)-bit in \(order.colour.engineName, privacy: .public)\(edited, privacy: .public)\(hdr, privacy: .public), \(Double(written.bytes) / 1_048_576, format: .fixed(precision: 1)) MB, written in \(written.seconds, format: .fixed(precision: 2)) s")
-                exported(job.id, .written(written))
             case .card:
                 // Kept for the service to take when the job has ended (`takeCard`), as an export's file is.
                 let made = try Self.card(image, size: StockPreviewSize.cover(PixelSize(width: image.width, height: image.height)))
@@ -1156,11 +1161,42 @@ final class EngineHost: FrameSource, @unchecked Sendable {
             else { message = "\(error)" }
             log.error("the picture of \(job.kind.rawValue, privacy: .public) could not be made: \(message, privacy: .public)")
             if case .export = r.purpose {
-                // The page's own words; the engine's and the encoder's are in the log.
-                exported(job.id, .failed((error as? ExportWriter.Failure)?.text ?? "The picture could not be made into a file"))
+                writes.ended(job.id, .failed(Self.words(error)))
             }
             onDelivery?(.failed(job: job.id, frame: r.frameID, message: message))
         }
+    }
+
+    /// An export's finished picture into its file: with its gain map, or without where that cannot be written.
+    private static func export(_ image: CGImage, _ order: ExportOrder, metadata: [CFString: Any]?, gainMap: HDRGainMap.Attachment?,
+                               log: Logger) throws -> ExportWriter.Written {
+        let written: ExportWriter.Written
+        do {
+            written = try ExportWriter.write(image, format: order.format, quality: order.quality, to: order.url,
+                                             metadata: metadata, gainMap: gainMap, layout: order.hdrLayout,
+                                             ppi: order.ppi)
+        } catch where gainMap != nil {
+            log.error("the file with its gain map was not written (\(String(describing: error), privacy: .public)); written again without it")
+            written = try ExportWriter.write(image, format: order.format, quality: order.quality, to: order.url,
+                                             metadata: metadata, ppi: order.ppi)
+        }
+        if gainMap != nil {
+            Log.note(.export, "written with a gain map", ["hdr": written.hdr ?? "dropped", "write_s": (written.seconds * 100).rounded() / 100,
+                                                          "phases": written.phases, "picture": "\(image.bitsPerComponent)/\(image.bitsPerPixel) bpc/bpp, info \(image.bitmapInfo.rawValue), \((image.colorSpace?.name as String?) ?? "?")"])
+        }
+        #if DEBUG
+        if let gainMap, written.hdr != nil { HDRGainMap.exportWitness?(written.url, gainMap) }
+        #endif
+        let layered = order.layers.map { ", \($0.layers.count) finished-stage mask layer\($0.layers.count == 1 ? "" : "s")" } ?? ""
+        let edited = (order.adjustments.map { $0.isActive ? ", edited after the print (" + $0.changedTools.map(\.rawValue).joined(separator: ", ") + ")" : "" } ?? "") + layered
+        let hdr = written.hdr.map { ", HDR " + $0 } ?? ""
+        log.info("exported \(order.url.lastPathComponent, privacy: .public): \(written.size.width) x \(written.size.height), \(order.format.rawValue, privacy: .public) \(order.format.bitDepth)-bit in \(order.colour.engineName, privacy: .public)\(edited, privacy: .public)\(hdr, privacy: .public), \(Double(written.bytes) / 1_048_576, format: .fixed(precision: 1)) MB, written in \(written.seconds, format: .fixed(precision: 2)) s")
+        return written
+    }
+
+    /// Why an export has no file, in the page's own words; the engine's and the encoder's are in the log.
+    private static func words(_ error: Error) -> String {
+        (error as? ExportWriter.Failure)?.text ?? "The picture could not be made into a file"
     }
 
     // MARK: an export's gain map

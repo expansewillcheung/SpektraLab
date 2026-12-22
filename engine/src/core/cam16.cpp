@@ -1,9 +1,8 @@
 #include "cam16_bake.hpp"
 #include "cam16.hpp"
+#include "parallel.hpp"
 
 #include <array>
-#include <system_error>
-#include <thread>
 #include <vector>
 #include <cmath>
 
@@ -260,19 +259,7 @@ bool cam16_setup_for(const Colour& colour, const std::string& cs, Cam16Setup& ou
             out.c_max_table[li * kCmaxNH + hi_] = lo;
         }
     };
-    // Disjoint rows, at most four workers, all joined before returning. This
-    // parallelises immutable setup, not images. Resource-constrained hosts may
-    // refuse a thread; join what started before recomputing serially.
-    try {
-        std::vector<std::jthread> workers;
-        workers.reserve(3);
-        for (size_t t = 1; t < 4; ++t) workers.emplace_back([&, t] {
-            for (size_t li = t; li < kCmaxNL; li += 4) row(li);
-        });
-        for (size_t li = 0; li < kCmaxNL; li += 4) row(li);
-    } catch (const std::system_error&) {
-        for (size_t li = 0; li < kCmaxNL; ++li) row(li);
-    }
+    parallel_rows(kCmaxNL, row);
     return true;
 }
 
