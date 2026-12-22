@@ -2,7 +2,7 @@
 """gen_project.py -- write SpektraLab.xcodeproj (and its shared scheme) from this file.
 
     gen_project.py [--team TEAMID] [--bundle-id ID] [--no-engine] [--version 2.4.2] [--build N]
-                   [--mac-idiom pad|mac] [--unhardened]
+                   [--mac-idiom pad|mac] [--unhardened] [--brand NAME]
 
 The project is generated rather than kept, so what it builds is readable here and
 adding a source file needs no project edit:
@@ -50,10 +50,12 @@ and copies the folder into the app. Where they are not -- a clean checkout, CI
 """
 import argparse
 import hashlib
+import json
 import os
 import shutil
 import subprocess
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
@@ -129,6 +131,43 @@ def logs_info_plist(logs: bool) -> str:
     return "build/Info-logs.plist"
 
 
+def branded(name: str | None) -> dict | None:
+    """The build's own name and icon (`brand/<name>/`): a published fork may not carry SpektraLab's (README, Trademark).
+    The parts the name is written in are made in build/, from SpektraLab's own; None is SpektraLab itself."""
+    if not name:
+        return None
+    folder = HERE / "brand" / name
+    brand = json.loads((folder / "brand.json").read_text())
+    out = HERE / "build" / "brand"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    # The Logo the Light Table's poster draws, in a copy of the asset catalog.
+    shutil.copytree(HERE / "Resources" / "Assets.xcassets", out / "Assets.xcassets")
+    for picture in ("logo@2x.png", "logo@3x.png"):
+        shutil.copyfile(folder / picture, out / "Assets.xcassets" / "Logo.imageset" / picture)
+    shutil.copytree(folder / f"{name}.icon", out / f"{name}.icon")
+    # The name in every language: what Finder shows, and (CFBundleName) the menu bar.
+    words = json.loads((HERE / "Resources" / "InfoPlist.xcstrings").read_text())
+    shown = words["strings"]["CFBundleDisplayName"]
+    for language in shown["localizations"].values():
+        language["stringUnit"]["value"] = brand["name"]
+    words["strings"]["CFBundleName"] = shown
+    (out / "InfoPlist.xcstrings").write_text(json.dumps(words, ensure_ascii=False, indent=2))
+    return brand
+
+
+def brand_info_plist(plist: str, brand: dict | None) -> str:
+    """`plist` with the brand's keys (`Brand` in Localization.swift reads them), in build/Info-brand.plist."""
+    if not brand:
+        return plist
+    text = (HERE / plist).read_text()
+    end = text.rstrip().rfind("</dict>")
+    keys = "".join(f"\t<key>{k}</key>\n\t<string>{escape(v)}</string>\n" for k, v in
+                   (("CFBundleName", brand["name"]), ("SPKBrandName", brand["name"]), ("SPKBrandHome", brand["home"])))
+    (HERE / "build" / "Info-brand.plist").write_text(text[:end] + keys + text[end:])
+    return "build/Info-brand.plist"
+
+
 def commit() -> str:
     """An explicitly supplied public revision; private checkout history is never embedded by default."""
     revision = os.environ.get("SPK_SOURCE_REVISION", "")
@@ -161,7 +200,10 @@ def main() -> None:
                     help="the diagnosing Release build: do NOT strip the executable's symbol table, so the engine "
                          "and scheduler can be read and debugged. The shipped build (default) strips it. See "
                          "tools/harden.sh")
+    ap.add_argument("--brand", default=None, metavar="NAME",
+                    help="build under another name and icon (brand/NAME/), as a published fork must")
     args = ap.parse_args()
+    brand = branded(args.brand)
     logs_url, logs_key = logs_endpoint()
     # The engine, where `tools/build_engine_mac.sh` has left one (`build/engine-macosx`).
     def engine_built() -> bool:
@@ -173,7 +215,7 @@ def main() -> None:
     engine = not args.no_engine and engine_built()
     # The Mac app's own id (app/SpektraLab): not the 1.x desktop app's com.hanze.filmify,
     # so neither its preferences nor its library are shared.
-    bundle = args.bundle_id or ("com.spektralab.mac." + args.team.lower() if args.team else "com.spektralab.mac.local")
+    bundle = args.bundle_id or (brand and brand["bundle_id"]) or ("com.spektralab.mac." + args.team.lower() if args.team else "com.spektralab.mac.local")
 
     prepare_samples()
 
@@ -200,6 +242,11 @@ def main() -> None:
         ("Resources/InfoPlist.xcstrings", "text.json.xcstrings"),
         ("build/SampleFrames", "folder"),
     ]
+    if brand:
+        swap = {"Resources/Assets.xcassets": "build/brand/Assets.xcassets",
+                "Resources/SpektraLab.icon": f"build/brand/{args.brand}.icon",
+                "Resources/InfoPlist.xcstrings": "build/brand/InfoPlist.xcstrings"}
+        resources = [(swap.get(p, p), k) for p, k in resources]
     resources = [(p, k) for p, k in resources if (HERE / p).exists()]
 
     objects = []   # (id, comment, body)
@@ -338,17 +385,17 @@ def main() -> None:
         "SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD": "NO",
         "GENERATE_INFOPLIST_FILE": "YES",
         # A build with a log server has the log's two keys besides (`logs_info_plist`).
-        "INFOPLIST_FILE": logs_info_plist(bool(logs_url)),
+        "INFOPLIST_FILE": brand_info_plist(logs_info_plist(bool(logs_url)), brand),
         # One name in every language (the owner, 2026-10-22: "The initial name is unified as
         # SpektraLab for all languages as this is the only trademark we hold"); InfoPlist.xcstrings
         # says it again per language, and tools/app_name_check.py holds both.
-        "INFOPLIST_KEY_CFBundleDisplayName": "SpektraLab",
+        "INFOPLIST_KEY_CFBundleDisplayName": q(brand["name"]) if brand else "SpektraLab",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         # The Mac window is resizable; no device-orientation metadata is needed.
         "INFOPLIST_KEY_UIUserInterfaceStyle": "Dark",
         "INFOPLIST_KEY_UIStatusBarStyle": "UIStatusBarStyleLightContent",
         "INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace": "YES",
-        "ASSETCATALOG_COMPILER_APPICON_NAME": APP,
+        "ASSETCATALOG_COMPILER_APPICON_NAME": args.brand or APP,
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "CURRENT_PROJECT_VERSION": args.build,
         "MARKETING_VERSION": args.version,

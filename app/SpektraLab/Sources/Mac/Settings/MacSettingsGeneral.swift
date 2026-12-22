@@ -46,7 +46,11 @@ struct MacSettingsGeneral: View {
             agents
             updates
             MacSettingsGroup(title: L("About")) {
-                MacSettingsValueRow(label: L("Version"), value: "SpektraLab " + diagnostics.build.text)
+                MacSettingsValueRow(label: L("Version"), value: Brand.name + " " + diagnostics.build.text)
+                if Brand.name != Brand.original {
+                    MacSettingsCaption(L("An unofficial app based on SpektraLab. It is not affiliated with SpektraLab or endorsed by it."),
+                                       color: Theme.secondaryText)
+                }
                     .macSettingsItem("About", "This app")
                 MacSettingsRow(label: L("Licences and credits"), last: true)
                     .macSettingsItem("Licences and credits", "Licences")

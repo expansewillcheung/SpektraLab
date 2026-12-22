@@ -27,8 +27,8 @@ import Foundation
 import UIKit
 
 enum LightTableShare {
-    static let site = "spektralab.app"
-    static let address = "https://spektralab.app/"
+    static let site = Brand.home.map { ($0.host() ?? "") + $0.path() } ?? "spektralab.app"
+    static let address = Brand.home?.absoluteString ?? "https://spektralab.app/"
     /// Pixels along the picture's long side (`LONG`).
     static let long = LightTableExportPlan.posterLong
     static let ink = UIColor(red: 0x1d / 255, green: 0x1d / 255, blue: 0x1f / 255, alpha: 1)
@@ -81,7 +81,7 @@ enum LightTableShare {
             icon.draw(in: CGRect(x: plan.logo.x * k, y: plan.logo.y * k, width: s, height: s))
             ctx.restoreGState()
         }
-        text("SpektraLab", at: CGPoint(x: plan.name.x * k, y: plan.name.y * k), size: plan.nameSize * k, weight: .semibold, color: ink, fit: fit)
+        text(Brand.name, at: CGPoint(x: plan.name.x * k, y: plan.name.y * k), size: plan.nameSize * k, weight: .semibold, color: ink, fit: fit)
         text(tagline, at: CGPoint(x: plan.line.x * k, y: plan.line.y * k), size: plan.smallSize * k, weight: .regular, color: ink2, fit: fit)
 
         // the code on a white card, whole modules on whole pixels, and where it goes

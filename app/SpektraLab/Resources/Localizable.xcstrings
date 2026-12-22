@@ -6183,6 +6183,28 @@
         }
       }
     },
+    "An unofficial app based on SpektraLab. It is not affiliated with SpektraLab or endorsed by it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpektraLab を基にした非公式アプリです。SpektraLab とは提携しておらず、承認も受けていません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "基于 SpektraLab 的非官方应用，与 SpektraLab 无关联，也未获其认可。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "基於 SpektraLab 的非官方應用程式，與 SpektraLab 無關聯，也未獲其認可。"
+          }
+        }
+      }
+    },
     "Analyze" : {
       "localizations" : {
         "ja" : {

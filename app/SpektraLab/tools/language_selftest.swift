@@ -29,6 +29,11 @@ struct LanguageSelfTest {
         for (list, want) in asks {
             expect(AppLanguage.derived(from: list) == want, "\(list) asks for \(want.rawValue), not \(AppLanguage.derived(from: list).rawValue)")
         }
+        // A fork's build under its own name: the app's sentences take it, the credits stay SpektraLab's.
+        expect(Brand.name == "SpektraLab" && L("Copied into SpektraLab") == "Copied into SpektraLab", "with no brand, SpektraLab")
+        expect(Brand.named("已拷贝到 SpektraLab", key: "Copied into SpektraLab", as: "Silverbath") == "已拷贝到 Silverbath", "a sentence takes the build's name")
+        let credit = "SpektraLab engine"
+        expect(Brand.named("SpektraLab 引擎", key: credit, as: "Silverbath") == "SpektraLab 引擎", "a credit keeps SpektraLab's")
         expect(AppLanguage.allCases.map(\.ownName) == ["English", "简体中文", "繁體中文", "日本語"], "each language is named in itself")
         // Japanese is not Chinese: until 2026-10-22 `isChinese` was `self != .english`.
         expect(AppLanguage.allCases.filter(\.isChinese) == [.simplified, .traditional], "only the two Chinese are Chinese")

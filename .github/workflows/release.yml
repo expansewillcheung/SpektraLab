@@ -1,0 +1,163 @@
+# A release: the Mac app under this fork's own name (app/SpektraLab/brand/Silverbath), as a DMG on the Releases page.
+#
+#   git tag v0.1.0 && git push origin v0.1.0
+#
+# The tag is the version. The DMG is built on an Xcode 27 Mac, opened there once, and published from Linux, the only job
+# that may write to the repository. A tag with a hyphen (v0.1.0-beta.1) is a pre-release, which Check for Updates does
+# not offer. Started by hand (Run workflow, once this file is on the default branch), it builds the DMG as an artifact
+# and publishes nothing.
+#
+# Signed ad hoc: there is no Apple developer certificate here, so macOS asks before the first opening. The notes and
+# the README say how. The tests are mac-app.yml's; tag a commit it has passed.
+
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to write in the app, e.g. 0.1.0 (nothing is published)'
+        default: '0.0.0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NAME: Silverbath
+  VERSION: ${{ inputs.version || github.ref_name }}
+
+jobs:
+  dmg:
+    name: DMG
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0      # the engine's own last commit is written into its resources
+
+      - name: Xcode 27 and the Metal toolchain
+        run: |
+          x=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -v -i -E "candidate|beta" | sort -V | tail -1)
+          [ -n "$x" ] || { echo "::error::no Xcode 27 on this runner image"; exit 1; }
+          sudo xcode-select -s "$x"
+          xcodebuild -version
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+
+      - name: Engine for Mac Catalyst
+        run: app/SpektraLab/tools/build_engine_mac.sh
+
+      # Universal, as gen_project.py's Release is: Apple silicon and Intel.
+      - name: App (Release)
+        working-directory: app/SpektraLab
+        run: |
+          VERSION=${VERSION#v}
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::not a version: $VERSION"; exit 1; }
+          SPK_SOURCE_REVISION="${GITHUB_SHA:0:7}" python3 gen_project.py --brand "$NAME" \
+            --version "${VERSION%%-*}" --build "$GITHUB_RUN_NUMBER" \
+            --update-feed "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/mac.json"
+          xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Release \
+            -destination 'generic/platform=macOS,variant=Mac Catalyst' -jobs 3 -quiet \
+            -derivedDataPath build/DerivedData build
+
+      - name: DMG
+        run: |
+          VERSION=${VERSION#v}
+          built=app/SpektraLab/build/DerivedData/Build/Products/Release-maccatalyst/SpektraLab.app
+          stage="$RUNNER_TEMP/stage"; out="$RUNNER_TEMP/out"; mkdir -p "$stage" "$out"
+          ditto "$built" "$stage/$NAME.app"
+          # The fork's name in every place macOS reads one, never SpektraLab's (README, Trademark).
+          for key in CFBundleDisplayName CFBundleName; do
+            for plist in Info.plist Resources/{en,zh-Hans,zh-Hant,ja}.lproj/InfoPlist.strings; do
+              found=$(plutil -extract $key raw "$stage/$NAME.app/Contents/$plist")
+              [ "$found" = "$NAME" ] || { echo "::error::$plist: $key is $found"; exit 1; }
+            done
+          done
+          codesign --verify --deep --strict --verbose=2 "$stage/$NAME.app"
+          lipo -archs "$stage/$NAME.app/Contents/MacOS/SpektraLab"
+          ln -s /Applications "$stage/Applications"
+          mkdir "$stage/Licenses"; cp license/* "$stage/Licenses/"
+          cp vendor/libraw/LICENSE.LGPL "$stage/Licenses/LibRaw-LICENSE.LGPL"; cp vendor/libraw/COPYRIGHT "$stage/Licenses/LibRaw-COPYRIGHT"
+          dmg="$out/$NAME-$VERSION.dmg"
+          # hdiutil says "Resource busy" now and then on a hosted Mac: three tries.
+          for try in 1 2 3; do
+            hdiutil create -volname "$NAME" -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dmg" && break
+            [ $try = 3 ] && exit 1; sleep 10
+          done
+          hdiutil verify "$dmg"
+
+      - name: Open it once, from the DMG
+        run: |
+          VERSION=${VERSION#v}
+          mkdir -p "$RUNNER_TEMP/open" "$RUNNER_TEMP/shots" "$RUNNER_TEMP/volume"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/volume" "$RUNNER_TEMP/out/$NAME-$VERSION.dmg"
+          ditto "$RUNNER_TEMP/volume/$NAME.app" "$RUNNER_TEMP/open/$NAME.app"
+          hdiutil detach "$RUNNER_TEMP/volume"
+          open -n "$RUNNER_TEMP/open/$NAME.app"
+          sleep 30
+          screencapture -x "$RUNNER_TEMP/shots/first-window.png" || echo "::warning::no screen capture"
+          pgrep -f "$RUNNER_TEMP/open/$NAME.app/Contents/MacOS/SpektraLab" || { echo "::error::the app did not stay open"; exit 1; }
+
+      # What Check for Updates reads (Sources/Services/UpdateCheck.swift), and the checksum.
+      - name: Manifest
+        run: |
+          VERSION=${VERSION#v}
+          cd "$RUNNER_TEMP/out"
+          shasum -a 256 "$NAME-$VERSION.dmg" | tee "$NAME-$VERSION.dmg.sha256"
+          python3 - "$NAME-$VERSION.dmg" "$VERSION" <<'PY'
+          import hashlib, json, os, sys
+          dmg, version = sys.argv[1:]
+          repo = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/releases"
+          json.dump({"version": version.split("-")[0], "build": os.environ["GITHUB_RUN_NUMBER"],
+                     "url": f"{repo}/download/v{version}/{dmg}", "notes": f"{repo}/tag/v{version}",
+                     "sha256": hashlib.sha256(open(dmg, "rb").read()).hexdigest(), "minimum_macos": "14.0"},
+                    open("mac.json", "w"), indent=1)
+          PY
+          cat mac.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg
+          path: ${{ runner.temp }}/out
+          compression-level: 0
+          retention-days: 30
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-window
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 14
+
+  publish:
+    name: Publish
+    needs: dmg
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmg
+          path: dmg
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=${VERSION#v}
+          (cd dmg && sha256sum -c ./*.sha256)
+          pre=(); case "$VERSION" in *-*) pre=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" dmg/*.dmg dmg/*.sha256 dmg/mac.json --verify-tag \
+            --title "$NAME $VERSION" --notes-file .github/release-notes.md "${pre[@]}"

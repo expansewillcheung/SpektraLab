@@ -177,7 +177,7 @@ enum ExportWriter {
         var properties = source.map(metadata(from:)) ?? [:]
         properties[kCGImagePropertyOrientation] = 1
         var tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
-        tiff[kCGImagePropertyTIFFSoftware] = "SpektraLab"
+        tiff[kCGImagePropertyTIFFSoftware] = Brand.name
         tiff[kCGImagePropertyTIFFOrientation] = 1
         // LZW: lossless, and a 16-bit film scan is otherwise 6 bytes a pixel on disk.
         if format == .tiff { tiff[kCGImagePropertyTIFFCompression] = 5 }

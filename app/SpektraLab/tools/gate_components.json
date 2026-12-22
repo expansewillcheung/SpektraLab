@@ -398,6 +398,7 @@
     "Resources/",
     "SampleSources/",
     "gen_project.py",
+    "brand/",
     "tools/check_app.sh"
    ],
    "checks": [

@@ -2,6 +2,22 @@
 
 **English** · [简体中文](README.zh-CN.md) · [spektralab.app](https://spektralab.app)
 
+> **This is an unofficial fork** of [JamesQiu2005/SpektraLab](https://github.com/JamesQiu2005/SpektraLab), not affiliated
+> with it or endorsed by it. Its own builds are called **Silverbath** and carry their own icon ([Trademark](#trademark)).
+>
+> **What the fork adds**
+> - **Liquid Glass** on the controls that float, on macOS 26 and later. The panels around the picture stay opaque and
+>   neutral, so that colour is judged against grey.
+> - **Apple's RAW 9 decoder** on macOS 27, on a Mac with a Neural Engine, for the cameras it supports. Others are decoded as before.
+> - **Culling**: focus, closed eyes, gaze and exposure are looked at on this Mac, similar frames are grouped and the best is
+>   suggested. It never deletes a picture.
+> - **People**: faces grouped on this Mac, to name, merge, hide and filter by.
+> - **Performance**: Apple's vImage and more cores in the repair finder, watermarks and tiles; a shorter GPU blur.
+>
+> **Download.** DMGs are on the [Releases](https://github.com/expansewillcheung/SpektraLab/releases) page once a version is
+> published. They are not signed with an Apple developer certificate: after the first double-click, go to **System
+> Settings › Privacy & Security** and click **Open Anyway**.
+
 A film-emulation darkroom for the Mac. Open a RAW, pick a film and a paper, and get a physically
 modelled print: light traced through the film's dye layers and the paper's, with grain, halation,
 DIR couplers and the enlarger's filter pack, at full resolution in about a second.
@@ -98,6 +114,10 @@ lens profiles, spektrafilm's Python reference). They do not fail; the last lines
 each would need. The engine's colour is held by a generated chart (`engine/tests/chart_checks.py`) on any Mac; the parity
 harnesses (`engine/tests/parity_*.py`), which compare it with spektrafilm itself, need a checkout of spektrafilm:
 [`docs/agents/BUILD-AND-TEST.md`](docs/agents/BUILD-AND-TEST.md) says how.
+
+**Without a Mac.** Every push to a `claude/` branch is built, self-tested and packed on GitHub's Macs
+([`mac-app.yml`](.github/workflows/mac-app.yml)); `[checks]` in the commit message also runs the checks in the running app.
+Pushing a tag such as `v0.1.0` builds the DMG and publishes it ([`release.yml`](.github/workflows/release.yml)).
 
 ## Layout
 
