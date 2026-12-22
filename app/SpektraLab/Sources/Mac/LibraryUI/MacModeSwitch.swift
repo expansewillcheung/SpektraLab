@@ -61,7 +61,11 @@ struct MacModeSwitch: View {
             }
         }
         .rowEnabled(!standsDown)
-        .background { Color.clear.frame(height: MacMetric.pt(LiquidGlass.isAvailable ? 28 : 26)).controlGround(Capsule()) }
+        // The words are the glass's own content, not a view in front of it: a glass container lifts its glass over what
+        // is beside it, and a capsule in a `background` covered the three words (seen on macOS 26 and 27, 2026-12-22).
+        .frame(height: MacMetric.pt(LiquidGlass.isAvailable ? 28 : 26))
+        .controlGround(Capsule())
+        .frame(height: MacMetric.pt(30))
     }
 }
 
