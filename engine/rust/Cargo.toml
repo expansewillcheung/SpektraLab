@@ -1,0 +1,42 @@
+[package]
+name = "spektralab_engine"
+version = "2.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "The SpektraLab engine, derived from spektrafilm by Andrea Volpato"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+bytemuck = "1"
+memmap2 = "0.9"
+libc = "0.2"
+
+[target.'cfg(not(target_vendor = "apple"))'.dependencies]
+ash = "0.38"
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-metal = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-text = "0.3"
+block2 = "0.6"
+dispatch2 = "0.3"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+needless_range_loop = "allow"
+too_many_arguments = "allow"
+
+[profile.release]
+opt-level = 2
+codegen-units = 16
+# Panics are caught at the C interface and become SPK_ERR_INTERNAL, so they must unwind.
+panic = "unwind"

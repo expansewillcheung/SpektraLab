@@ -1,0 +1,26 @@
+//! The setup maths: no GPU, no pixels.
+pub mod blob;
+pub mod cam16;
+pub mod camera_filters;
+pub mod cfmt;
+pub mod cm;
+pub mod colour;
+pub mod curves;
+pub mod diffusion_psf;
+pub mod digital_intermediate;
+pub mod halation_psf;
+pub mod hanatos;
+pub mod hdr_curves;
+pub mod json;
+pub mod latitude_fit;
+pub mod minilab;
+pub mod negative_hue;
+pub mod numeric;
+pub mod parallel;
+pub mod params;
+pub mod print_lut;
+pub mod printing;
+pub mod profile;
+pub mod scan_hdr;
+pub mod setup_cache;
+pub mod spectral;
