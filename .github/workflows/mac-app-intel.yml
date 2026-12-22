@@ -31,7 +31,7 @@ jobs:
         mac: [macos-26-intel, macos-15]
     runs-on: ${{ matrix.mac }}
     concurrency:                  # each job its own: a newer push replaces only the same job
-      group: xcode26-app-${{ matrix.mac }}-${{ github.ref }}
+      group: xcode26-one-${{ matrix.mac }}-${{ github.ref }}
       cancel-in-progress: true
     timeout-minutes: 240
     steps:
