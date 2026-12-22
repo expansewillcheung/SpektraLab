@@ -412,7 +412,12 @@ enum MacPairEntryCheck {
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
             ctx.interpolationQuality = .high
             ctx.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
-            return (0..<(side * side)).flatMap { [Double(px[4 * $0]), Double(px[4 * $0 + 1]), Double(px[4 * $0 + 2])] }
+            var out: [Double] = []
+            out.reserveCapacity(side * side * 3)
+            for i in 0..<(side * side) {
+                for c in 0..<3 { out.append(Double(px[4 * i + c])) }
+            }
+            return out
         }
         guard let x = blocks(a), let y = blocks(b) else { return (255, 255) }
         var sum = 0.0, worst = 0.0
