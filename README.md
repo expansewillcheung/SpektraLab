@@ -12,7 +12,7 @@
 > - **Culling**: focus, closed eyes, gaze and exposure are looked at on this Mac, similar frames are grouped and the best is
 >   suggested. It never deletes a picture.
 > - **People**: faces grouped on this Mac, to name, merge, hide and filter by.
-> - **Performance**: Apple's vImage and more cores in the repair finder, watermarks and tiles; a shorter GPU blur.
+> - **Performance**: Apple's vImage and more cores in the repair finder, watermarks and tiles; a shorter GPU blur; in a batch export, a file is written while the next picture renders.
 >
 > **Download.** DMGs are on the [Releases](https://github.com/expansewillcheung/SpektraLab/releases) page once a version is
 > published. They are not signed with an Apple developer certificate: after the first double-click, go to **System

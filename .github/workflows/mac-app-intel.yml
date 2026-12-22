@@ -3,7 +3,7 @@
 # The sources compile against the macOS 26 SDK. What such a build lacks is macOS 27's own: the system's face grouping
 # (SFace does it instead), and whatever AppKit gives only an app linked with 27. So it is an app to try and to test, and
 # mac-app.yml's, with Xcode 27, is the one to publish. The app is universal, so that the Intel Mac can open it once;
-# the self-tests run beside it, those that a virtual Intel Mac can.
+# the self-tests follow it, those that a virtual Mac can.
 #
 # "parts" is what only Xcode's tools make (the kernels, the icon, the strings): kept even when the app does not build.
 
@@ -33,7 +33,7 @@ jobs:
     concurrency:                  # each job its own: a newer push replaces only the same job
       group: xcode26-app-${{ matrix.mac }}-${{ github.ref }}
       cancel-in-progress: true
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 26 and the Metal toolchain
@@ -96,32 +96,12 @@ jobs:
             ~/Library/Logs/DiagnosticReports/*.ips
           if-no-files-found: ignore
           retention-days: 14
-      - name: The app was built
-        if: steps.app.outcome != 'success'
-        run: exit 1
-
-  selftest:
-    name: Self-tests (${{ matrix.mac }})
-    # Whichever of the two has a Mac to spare: macos-15 is Apple silicon, so there the arm64 half is what opens.
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-26-intel, macos-15]
-    runs-on: ${{ matrix.mac }}
-    concurrency:                  # each job its own: a newer push replaces only the same job
-      group: xcode26-selftest-${{ matrix.mac }}-${{ github.ref }}
-      cancel-in-progress: true
-    timeout-minutes: 150
-    steps:
-      - uses: actions/checkout@v5
-      - name: Xcode 26, the Metal toolchain and numpy
-        run: |
-          x=$(ls -d /Applications/Xcode_26*.app | grep -v -i -E "candidate|beta" | sort -V | tail -1)
-          sudo xcode-select -s "$x"
-          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
-          swift -e 'import Metal; print("Metal here:", MTLCreateSystemDefaultDevice()?.name ?? "none")' || true
-          app/SpektraLab/tools/setup_tests.sh || true     # it asks for Apple silicon and Xcode 27, which this is not
+      # In the same job, not one beside it: a second wait for a Mac costs more than they do.
+      - name: Fixtures
+        if: always()
+        run: app/SpektraLab/tools/setup_tests.sh || true     # it may ask for Apple silicon and Xcode 27, which this is not
       - name: gate.py selftest
+        if: always()
         working-directory: app/SpektraLab
         run: python3 -u tools/gate.py selftest --jobs 4 2>&1 | tee build/selftest.log
       - if: always()
@@ -134,3 +114,6 @@ jobs:
             ~/Library/Logs/DiagnosticReports/*.ips
           if-no-files-found: ignore
           retention-days: 14
+      - name: The app was built
+        if: always() && steps.app.outcome != 'success'
+        run: exit 1
