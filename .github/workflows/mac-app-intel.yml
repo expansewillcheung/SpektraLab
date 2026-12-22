@@ -1,0 +1,83 @@
+# The app for Apple silicon, built on GitHub's Intel Macs with Xcode 26: for the days when no Xcode 27 Mac is to be had.
+#
+# The sources compile against the macOS 26 SDK. What such a build lacks is macOS 27's own: the system's face grouping
+# (SFace does it instead), and whatever AppKit gives only an app linked with 27. So it is an app to try and to test, and
+# mac-app.yml's, with Xcode 27, is the one to publish. An Intel Mac cannot run it either: nothing is tested here.
+#
+# "parts" is what only Xcode's tools make (the kernels, the icon, the strings): kept even when the app does not build.
+
+name: Mac app (Xcode 26, Intel Macs)
+
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-app-intel-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Xcode 26 and the Metal toolchain
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app | grep -v -i -E "candidate|beta" | sort -V | tail -1)
+          sudo xcode-select -s "$x"
+          sw_vers; xcodebuild -version; swift --version
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Engine for Mac Catalyst
+        run: |
+          app/SpektraLab/tools/build_engine_mac.sh
+          # An archive of this Mac's GPU is of no use on another; the engine does without one.
+          rm -f app/SpektraLab/build/engine-macosx/EngineResources/spektralab.metalar
+      - name: App (Release, arm64)
+        id: app
+        continue-on-error: true
+        working-directory: app/SpektraLab
+        run: |
+          python3 gen_project.py --brand Silverbath --version 0.1.0 --build "$GITHUB_RUN_NUMBER" \
+            --update-feed "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/mac.json"
+          xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Release \
+            -destination 'generic/platform=macOS,variant=Mac Catalyst' ARCHS=arm64 \
+            -IDEBuildingContinueBuildingAfterErrors=YES -derivedDataPath build/DerivedData build > build/app.log 2>&1 \
+            || { grep -E "error:" build/app.log | sort -u | sed "s|$PWD/||" | head -150; exit 1; }
+      - name: Pack
+        if: always()
+        run: |
+          out="$RUNNER_TEMP/out"; mkdir -p "$out/parts"; cd app/SpektraLab
+          cp -R build/engine-macosx/EngineResources "$out/parts/"
+          app=build/DerivedData/Build/Products/Release-maccatalyst/SpektraLab.app
+          if [ "${{ steps.app.outcome }}" = success ]; then
+            codesign --verify --deep --strict --verbose=2 "$app"
+            ditto "$app" "$RUNNER_TEMP/Silverbath.app"
+            ditto -c -k --keepParent "$RUNNER_TEMP/Silverbath.app" "$out/Silverbath.zip"
+            shasum -a 256 "$out/Silverbath.zip"
+          elif [ -d "$app/Contents/Resources" ]; then
+            cp -R "$app/Contents/Resources" "$out/parts/Resources" || true
+          fi
+          cp build/app.log "$out/" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.os }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+      - name: The app was built
+        if: steps.app.outcome != 'success'
+        run: exit 1

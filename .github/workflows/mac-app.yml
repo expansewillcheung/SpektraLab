@@ -46,32 +46,6 @@ jobs:
           CHECKS_INPUT: ${{ inputs.checks }}
         run: python3 .github/scripts/mac_checks.py plan | tee -a "$GITHUB_OUTPUT"
 
-  # Compile errors early, on the Macs that are easier to get (macos-26, Xcode 26.6), while the real build waits for one
-  # with Xcode 27. Never a verdict: Xcode 26 gives up on a few of the app's expressions and lacks macOS 27's symbols, so
-  # what it reports is read by a person, and the job is green whatever it finds.
-  early:
-    name: Early compile errors (Xcode 26, not a verdict)
-    runs-on: macos-26
-    timeout-minutes: 60
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v5
-      - name: Metal toolchain
-        run: |
-          xcodebuild -version
-          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
-      - name: Engine for Mac Catalyst
-        run: app/SpektraLab/tools/build_engine_mac.sh
-      - name: App (Debug), past its errors
-        working-directory: app/SpektraLab
-        run: |
-          python3 gen_project.py
-          xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-            -destination 'platform=macOS,variant=Mac Catalyst' -jobs 3 \
-            -IDEBuildingContinueBuildingAfterErrors=YES -derivedDataPath build/DerivedData build > build/early.log 2>&1 \
-            && echo "BUILT with Xcode 26" || true
-          grep -E "error:" build/early.log | sort -u | sed "s|$PWD/||" | head -200
-
   build:
     name: Build and self-tests
     runs-on: xcode-27
