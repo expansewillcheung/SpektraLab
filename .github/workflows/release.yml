@@ -1,6 +1,6 @@
 # A release: the Mac app under this fork's own name (app/SpektraLab/brand/Silverbath), as a DMG on the Releases page.
 #
-#   git tag v0.1.0 && git push origin v0.1.0
+#   git tag v0.1.0 && git push origin v0.1.0      (or, on GitHub: Releases, Draft a new release, a new tag, Publish)
 #
 # The tag is the version. The DMG is built on an Xcode 27 Mac, opened there once, and published from Linux, the only job
 # that may write to the repository. A tag with a hyphen (v0.1.0-beta.1) is a pre-release, which Check for Updates does
@@ -165,5 +165,12 @@ jobs:
           pre=(); case "$VERSION" in *-*) pre=(--prerelease) ;; esac
           notes=.github/release-notes.md
           if [ -f "docs/releases/$GITHUB_REF_NAME.md" ]; then cat "docs/releases/$GITHUB_REF_NAME.md" <(echo) "$notes" > notes.md; notes=notes.md; fi
-          gh release create "$GITHUB_REF_NAME" dmg/*.dmg dmg/*.sha256 dmg/mac.json --verify-tag \
-            --title "$NAME $VERSION" --notes-file "$notes" "${pre[@]}"
+          # Made on GitHub's own page (Releases, Draft a new release), the tag comes with a release that has no files yet:
+          # it is given them, and the notes.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dmg/*.dmg dmg/*.sha256 dmg/mac.json --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$NAME $VERSION" --notes-file "$notes" "${pre[@]}"
+          else
+            gh release create "$GITHUB_REF_NAME" dmg/*.dmg dmg/*.sha256 dmg/mac.json --verify-tag \
+              --title "$NAME $VERSION" --notes-file "$notes" "${pre[@]}"
+          fi
