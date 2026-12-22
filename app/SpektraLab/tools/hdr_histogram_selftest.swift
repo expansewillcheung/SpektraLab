@@ -12,7 +12,7 @@
 //  - **The look's tables are made here** from the synthetic curve (Ks the curve, ρ its slope, κ 1, ρmax 2, the
 //    reference constants): the Mac's app never makes them (the engine does, `HDRSessionCurve`). The GPU check runs a second time on the curve this Mac's engine gave for Portra 400
 //    on Portra Endura (tools/engine_replies/hdr_curve_reply.json), whose tables are the engine's own.
-//  - **The GPU's half floats are read without `Float16`** (`HDRMath.half`, through `HDRHistogram`'s table): on
+//  - **The GPU's half floats are read without `Float16`** (by vImage in `HDRHistogram`; `HDRMath.half` for a value alone): on
 //    this arm64 Mac every one of the 65,536 bit patterns is held to `Float16`'s own value (x86_64 has no
 //    `Float16`, which is why the app does not use it).
 //  - **A non-finite value is no index**: an infinite or NaN half binned does not trap.

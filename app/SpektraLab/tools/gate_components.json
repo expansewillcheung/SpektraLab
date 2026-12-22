@@ -200,6 +200,8 @@
    ],
    "paths": [
     "Sources/Engine/Export*",
+    "Sources/Engine/FileWrites.swift",
+    "tools/export_overlap_check.sh",
     "Sources/Engine/Layer2Export.swift",
     "Sources/Features/Export/",
     "Sources/Mac/Export/MacExport*",
@@ -214,6 +216,7 @@
     "tools/print_layout_check.sh"
    ],
    "checks": [
+    "export_overlap",
     "export_preview",
     "print_layout"
    ]
@@ -483,6 +486,12 @@
    "full": "bash tools/edit_refresh_check.sh",
    "selftest": "bash tools/edit_refresh_check.sh --self-test",
    "quiet": 180
+  },
+  "export_overlap": {
+   "about": "an export's file written beside the next render (FileWrites, 2026-12-22): the same bytes as a batch in line, and a batch stopped during a write; the seconds are printed, not graded",
+   "run": "bash tools/export_overlap_check.sh",
+   "full": "bash tools/export_overlap_check.sh",
+   "quiet": 600
   },
   "export_preview": {
    "run": "bash tools/export_preview_check.sh",

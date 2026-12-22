@@ -155,3 +155,14 @@ extension UInt64 {
     /// Megabytes (2^20), as every figure in RFC-035 and RFC-036.
     var megabytes: Double { Double(self) / 1_048_576 }
 }
+
+extension MemoryReading {
+    /// This reading with `bytes` of it promised to a file being written (`FileWrites.held`).
+    func holding(_ bytes: UInt64) -> MemoryReading {
+        var r = self
+        r.appAvailable = appAvailable.subtractingOrZero(bytes)
+        r.free = free.subtractingOrZero(bytes)
+        r.inactive = inactive.subtractingOrZero(bytes.subtractingOrZero(free))
+        return r
+    }
+}
