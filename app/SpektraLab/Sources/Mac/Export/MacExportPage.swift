@@ -473,7 +473,7 @@ private struct MacExportScreen: View {
                 Text(L("\(run.problems.count - 5) more")).font(Theme.Font.ui(11.5, .medium)).foregroundStyle(Theme.danger)
             }
             if run.isFinished, let folder = run.folder, run.saved > 0 {
-                Button(L("Show in Finder")) { UIApplication.shared.open(folder) }
+                Button(L("Show in Finder")) { NSWorkspace.shared.open(folder) }
                     .font(Theme.Font.ui(12.5, .semibold)).foregroundStyle(Theme.accent)
                     .buttonStyle(.plain)
                     .help(MacExportFolder.place(folder))

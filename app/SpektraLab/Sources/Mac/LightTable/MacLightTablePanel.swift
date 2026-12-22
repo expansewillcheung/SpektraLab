@@ -9,7 +9,7 @@
 //  `Theme.panel` with the same boundary and corners (the glass does that itself).
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// A floating panel's ground: the table behind it blurred and tinted, a clear boundary, rounded corners.
 /// The panel swallows its own clicks (the blur is a view that takes them; the opaque fill is hit-tested).

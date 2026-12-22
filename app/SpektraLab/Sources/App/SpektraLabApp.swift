@@ -3,7 +3,7 @@
 //  `SPK_ENGINE` is set by gen_project.py after tools/build_engine_mac.sh.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// The executable's entry: an agent's client (`SpektraLab cli …`, `SpektraLab mcp`; ARCHITECTURE.md
 /// §7.16), else the app. Decided from the first argument before anything of UIKit's is touched: a client

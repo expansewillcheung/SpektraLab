@@ -30,7 +30,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import QuartzCore
-import UIKit
+import AppKit
 
 @MainActor
 enum MacMaskToolsCheck {

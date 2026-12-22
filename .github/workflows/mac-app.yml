@@ -70,12 +70,12 @@ jobs:
         run: |
           python3 gen_project.py
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-            -destination 'platform=macOS,variant=Mac Catalyst' -jobs 3 -quiet \
+            -destination 'platform=macOS' -jobs 3 -quiet \
             -derivedDataPath build/DerivedData build
 
       - name: Keep the Debug build for the tests
         working-directory: app/SpektraLab
-        run: tar -czf "$RUNNER_TEMP/debug-build.tgz" --exclude 'build/engine-macosx/obj' --exclude 'build/engine-macosx/air' build/engine-macosx build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app
+        run: tar -czf "$RUNNER_TEMP/debug-build.tgz" --exclude 'build/engine-macosx/obj' --exclude 'build/engine-macosx/air' build/engine-macosx build/DerivedData/Build/Products/Debug/SpektraLab.app
       - id: kept
         uses: actions/upload-artifact@v4
         with:
@@ -89,12 +89,12 @@ jobs:
         working-directory: app/SpektraLab
         run: |
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Release \
-            -destination 'generic/platform=macOS,variant=Mac Catalyst' ARCHS=arm64 -jobs 3 -quiet \
+            -destination 'generic/platform=macOS' ARCHS=arm64 -jobs 3 -quiet \
             -derivedDataPath build/DerivedData build
 
       - name: Pack the Release app
         run: |
-          app=app/SpektraLab/build/DerivedData/Build/Products/Release-maccatalyst/SpektraLab.app
+          app=app/SpektraLab/build/DerivedData/Build/Products/Release/SpektraLab.app
           codesign --verify --deep --strict --verbose=2 "$app"
           lipo -archs "$app/Contents/MacOS/SpektraLab"
           mkdir -p "$RUNNER_TEMP/out"

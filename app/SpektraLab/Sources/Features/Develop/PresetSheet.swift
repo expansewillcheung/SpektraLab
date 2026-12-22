@@ -39,7 +39,7 @@ struct PresetSheet: View {
                     combinations
                 }
             }
-            .navigationTitle(L("Edit Combinations")).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(L("Edit Combinations"))
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } } }
             .sheet(isPresented: $saving) { PresetSaveSheet(session: session).appEnvironment(model) }
             .alert(L("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
@@ -120,7 +120,7 @@ struct PresetSaveSheet: View {
                 SettingsGroupPicker(picked: $picked, edit: session.transferableSettings, offersLensCorrection: false, offersLUT: false)
                 if let error = model.presets.error { Text(error).foregroundStyle(.red) }
             }
-            .navigationTitle(L("Save Combination")).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(L("Save Combination"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(L("Save")) { save() }.disabled(!canSave) }

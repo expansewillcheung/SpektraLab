@@ -74,7 +74,7 @@ enum FeatureFlags {
     /// (the iPad's pages are unchanged in 2.5.0); a self-test compiled for macOS has them, as the Mac app does. An edit
     /// that carries a LUT draws it on every platform that reads it.
     static var luts: Bool {
-        #if os(iOS) && !targetEnvironment(macCatalyst)
+        #if os(iOS) && !os(macOS)
         return false
         #else
         return true

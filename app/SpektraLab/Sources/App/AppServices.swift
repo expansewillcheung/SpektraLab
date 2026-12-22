@@ -368,7 +368,7 @@ final class AppServices {
         // HDR is offered only while a screen can show it (`FeatureFlags.screenShowsHDR`): what the panels say, read
         // again whenever a screen changes (`HDRDisplays`, D5: a Mac's screens come and go, so once at launch is not enough).
         HDRDisplays.shared.start()
-        #if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
+        #if os(macOS)
         let onPhone = false
         #else
         let onPhone = true
@@ -472,7 +472,7 @@ final class AppServices {
                 guard let model else { return ["ok": false, "refused": false, "error": "SpektraLab is closing."] }
                 return await AgentExecutor(model: model).reply(tool, args)
             }
-            NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+            NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
                 AgentServer.shared.stop()
             }
         }
@@ -486,7 +486,7 @@ final class AppServices {
         // meanwhile: a library save waiting out its second and the steps in the history's line were lost. So the
         // writing is done on entering the background, which a quit always passes through (and a hidden app too, where
         // writing early costs nothing). `willTerminate` is kept for a quit that does post it.
-        for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
+        for name in [NSApplication.didHideNotification, NSApplication.willTerminateNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak model] _ in
                 guard Thread.isMainThread else { return }
                 MainActor.assumeIsolated { model?.settleForQuit() }

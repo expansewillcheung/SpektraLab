@@ -27,7 +27,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Observation
-import UIKit
+import AppKit
 
 @MainActor @Observable
 final class MaskFinding {
@@ -53,7 +53,7 @@ final class MaskFinding {
     /// shows that person on the picture and a click makes the layer at once.
     private(set) var peopleParts: [Int: MaskPart] = [:]
     /// The menu's squares of each person, from the photograph (key: the person's number).
-    private(set) var thumbnails: [Int: UIImage] = [:]
+    private(set) var thumbnails: [Int: FrameImage] = [:]
     /// The row under the pointer in 人's menu: 0 全部人物, n 人物 n; the picture shows it in the overlay.
     var hovered: Int?
     /// Layers whose found parts have no whole file, by layer (`FoundMaskKeeping.missing`): their rows are marked and
@@ -303,11 +303,11 @@ final class MaskFinding {
                                             kCGImageSourceThumbnailMaxPixelSize: 1024, kCGImageSourceCreateThumbnailWithTransform: true]
             guard let s = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateThumbnailAtIndex(s, 0, options as CFDictionary) else { return }
-            var out: [Int: UIImage] = [:]
+            var out: [Int: FrameImage] = [:]
             for (n, r) in squares {
                 let rect = CGRect(x: r.x * Double(image.width), y: r.y * Double(image.height),
                                   width: r.width * Double(image.width), height: r.height * Double(image.height)).integral
-                if let cut = image.cropping(to: rect) { out[n] = UIImage(cgImage: cut) }
+                if let cut = image.cropping(to: rect) { out[n] = FrameImage(cgImage: cut) }
             }
             let made = out
             await MainActor.run { if self.frame == source.frame { self.thumbnails = made } }

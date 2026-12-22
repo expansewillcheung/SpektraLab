@@ -24,7 +24,7 @@
 //    window where the new rows took it out.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// One strip as the desktop's grid: Develop's film cards, or its paper cards.
 struct StockGrid: View {
@@ -298,7 +298,7 @@ struct StockGridCard: View {
     private var picture: some View {
         Rectangle().fill(catalog.stock(card.stock)?.color ?? Theme.card)
             .frame(maxWidth: .infinity).frame(height: imageHeight)
-            .overlay { if let image = state?.image { Image(uiImage: image).resizable().scaledToFill() } }
+            .overlay { if let image = state?.image { Image(frame: image).resizable().scaledToFill() } }
             .overlay { if state?.isRendering == true { ProgressView().tint(.white).scaleEffect(0.6) } }
             .overlay(alignment: .topLeading) {
                 if StockPreviewRules.wearsCinePill(card) {
@@ -522,7 +522,7 @@ struct StripScrolling: ViewModifier {
     let shown: (StockGridLayout.Shown) -> Void
 
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
+        if #available(macOS 15.0, *) {
             content.modifier(StripScrollingSystem(ask: ask, reduceMotion: reduceMotion, at: at, shownAt: shownAt, shown: shown))
         } else {
             content
@@ -538,7 +538,7 @@ struct StripScrolling: ViewModifier {
 /// What the strip's content tells of where it is, before macOS 15 (`StripScrolling`); nothing on 15 and later.
 struct StripOffsetReader: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
+        if #available(macOS 15.0, *) {
             content
         } else {
             content.background(GeometryReader { g in
@@ -548,7 +548,7 @@ struct StripOffsetReader: ViewModifier {
     }
 }
 
-@available(iOS 18.0, *)
+@available(macOS 15.0, *)
 private struct StripScrollingSystem: ViewModifier {
     let ask: StripScrollAsk?
     let reduceMotion: Bool

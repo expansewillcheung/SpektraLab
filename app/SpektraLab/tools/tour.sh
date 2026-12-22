@@ -24,7 +24,7 @@ done
 out="${out:-$here/build/tour}"
 python3 "$here/gen_project.py" > /dev/null
 derived="${derived:-$here/build/DerivedData}"
-destination='platform=macOS,variant=Mac Catalyst'
+destination='platform=macOS'
 mkdir -p "$derived" "$out"
 out=$(cd "$out" && pwd)
 log="$derived/tour-build.log"
@@ -36,7 +36,7 @@ if ! xcodebuild -project "$here/SpektraLab.xcodeproj" -scheme SpektraLab -config
 fi
 rm -f "$out"/*.png
 # A copy with a bundle identifier of this run's own: the build's preferences are never reachable (tools/check_app.sh).
-source "$here/tools/check_app.sh"; check_app_isolate "$derived/Build/Products/Debug-maccatalyst/SpektraLab.app"
+source "$here/tools/check_app.sh"; check_app_isolate "$derived/Build/Products/Debug/SpektraLab.app"
 app="$bin"
 "$app" --tour "$out" 2>&1 | grep -E "^tour" &
 pid=$!

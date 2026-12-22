@@ -16,11 +16,11 @@
 //  that changed it stops every act after it. Keys (`key`, 2.4.1 E1) take the same road. The real cursor never moves (the app's `NSCursor` is its own while it is
 //  not frontmost). Not in a release build.
 
-#if targetEnvironment(macCatalyst) && DEBUG
+#if DEBUG
 import CoreGraphics
 import Foundation
 import ObjectiveC
-import UIKit
+import AppKit
 
 @MainActor
 enum MacHIDPost {

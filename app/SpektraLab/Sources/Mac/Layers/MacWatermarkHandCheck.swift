@@ -16,8 +16,8 @@
 //
 //  Where an act cannot be posted, each step says `UNREACHED` and is not a failure.
 
-#if targetEnvironment(macCatalyst) && DEBUG
-import UIKit
+#if DEBUG
+import AppKit
 
 extension MacWatermarkCanvasCheck {
     /// The stage's pointer view (`WatermarkPointerView`) in the key window.

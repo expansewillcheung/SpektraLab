@@ -22,10 +22,10 @@
 //
 //  `<dir>/report.json` and the captures are left for a look. Not in a release build.
 
-#if targetEnvironment(macCatalyst) && DEBUG
+#if DEBUG
 import Foundation
 import SwiftUI
-import UIKit
+import AppKit
 
 @MainActor
 enum MacStockGridCheck {

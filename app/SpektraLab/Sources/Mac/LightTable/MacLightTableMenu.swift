@@ -15,7 +15,7 @@
 //    responder chain to the window (`UIWindow` below), which hands them to the menu that made them.
 //  - Take Off is the page's own, with its Undo (6 s, the status line's pill); nothing is deleted.
 
-import UIKit
+import AppKit
 
 @MainActor
 final class MacLightTableMenu: NSObject, UIContextMenuInteractionDelegate {
@@ -54,11 +54,11 @@ final class MacLightTableMenu: NSObject, UIContextMenuInteractionDelegate {
         // The menu's commands travel the responder chain from the first responder: the table is it, so they reach
         // the window whatever had the keyboard (with none, AppKit shows them greyed).
         if !view.isFirstResponder { view.becomeFirstResponder() }
-        let right = UIKeyCommand(title: L("Rotate Right"), image: UIImage(systemName: "rotate.right"),
+        let right = UIKeyCommand(title: L("Rotate Right"), image: FrameImage(systemName: "rotate.right"),
                                  action: #selector(UIWindow.spkLightTableRotateRight(_:)), input: "r", modifierFlags: [])
-        let left = UIKeyCommand(title: L("Rotate Left"), image: UIImage(systemName: "rotate.left"),
+        let left = UIKeyCommand(title: L("Rotate Left"), image: FrameImage(systemName: "rotate.left"),
                                 action: #selector(UIWindow.spkLightTableRotateLeft(_:)), input: "r", modifierFlags: .shift)
-        let off = UIKeyCommand(title: L("Take Off"), image: UIImage(systemName: "minus.circle"),
+        let off = UIKeyCommand(title: L("Take Off"), image: FrameImage(systemName: "minus.circle"),
                                action: #selector(UIWindow.spkLightTableTakeOff(_:)), input: UIKeyCommand.inputDelete, modifierFlags: [])
         for k in [right, left, off] { k.wantsPriorityOverSystemBehavior = true }
         return UIMenu(children: [right, left, UIMenu(options: .displayInline, children: [off])])

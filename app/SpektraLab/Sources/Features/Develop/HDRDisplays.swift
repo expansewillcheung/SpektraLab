@@ -27,7 +27,7 @@
 import Foundation
 import Observation
 import ObjectiveC
-import UIKit
+import AppKit
 
 @MainActor @Observable
 final class HDRDisplays {
@@ -57,8 +57,8 @@ final class HDRDisplays {
         guard observers.isEmpty else { read(); return }
         read()
         // UIKit's screen notifications are deprecated for scenes: a scene coming forward, and on the Mac AppKit's own.
-        var names = [UIScene.didActivateNotification, UIApplication.didBecomeActiveNotification]
-        #if targetEnvironment(macCatalyst)
+        var names = [UIScene.didActivateNotification, NSApplication.didBecomeActiveNotification]
+        #if os(macOS)
         names += ["NSApplicationDidChangeScreenParametersNotification", "NSWindowDidChangeScreenNotification"].map { Notification.Name($0) }
         #endif
         observers = names.map {
@@ -92,7 +92,7 @@ final class HDRDisplays {
 
     func read() {
         var found: [Reading] = []
-        #if targetEnvironment(macCatalyst)
+        #if os(macOS)
         found = Self.appKitScreens()
         #endif
         let ui = UIScreen.main
@@ -115,7 +115,7 @@ final class HDRDisplays {
             "forced": Self.forced ?? 0, "hidden": Self.hiddenByArgument])
     }
 
-    #if targetEnvironment(macCatalyst)
+    #if os(macOS)
     /// Every screen AppKit knows (`NSScreen.screens`), with its EDR headroom, potential and now.
     static func appKitScreens() -> [Reading] {
         guard let cls: AnyClass = NSClassFromString("NSScreen"),

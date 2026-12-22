@@ -56,5 +56,5 @@ jobs:
         run: |
           python3 gen_project.py
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-            -destination 'platform=macOS,variant=Mac Catalyst' -jobs 4 \
+            -destination 'platform=macOS' -jobs 4 \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" build

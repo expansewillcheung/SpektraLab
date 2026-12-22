@@ -37,7 +37,7 @@
 
 import QuartzCore
 import SwiftUI
-import UIKit
+import AppKit
 
 struct ValueSlider: View {
     let title: String
@@ -450,11 +450,11 @@ struct SliderField: View {
                     guard abs(g.translation.width) >= abs(g.translation.height) || g.pointer else { return }
                     scrubbing = SliderScrub(at: g.start.x, value: scrub.value,
                                             factor: SliderScrub.factor(shift: g.modifiers.contains(.shift),
-                                                                       option: g.modifiers.contains(.alternate)))
+                                                                       option: g.modifiers.contains(.option)))
                     scrub.began()
                 }
                 MacCursor.resize(sideways: true)
-                let f = SliderScrub.factor(shift: g.modifiers.contains(.shift), option: g.modifiers.contains(.alternate))
+                let f = SliderScrub.factor(shift: g.modifiers.contains(.shift), option: g.modifiers.contains(.option))
                 if let next = scrubbing?.value(at: g.location.x, factor: f, scrub.mapping) { scrub.moved(next) }
             }, onEnd: { end in
                 if scrubbing != nil {

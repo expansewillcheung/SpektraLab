@@ -3,7 +3,7 @@
 //  The harness cannot prove the Metal canvas draws. Use MacWindowCapture for that.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// One page in one state, and the drawing it is held against.
 struct SnapshotPage: Identifiable {

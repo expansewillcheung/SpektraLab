@@ -22,7 +22,7 @@
 
 import CoreGraphics
 import ObjectiveC
-import UIKit
+import AppKit
 
 @MainActor
 enum MacDisplay {

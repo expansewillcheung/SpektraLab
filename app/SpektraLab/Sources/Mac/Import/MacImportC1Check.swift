@@ -28,7 +28,7 @@
 #if DEBUG
 import CryptoKit
 import Foundation
-import UIKit
+import AppKit
 
 @MainActor
 enum MacImportC1Check {

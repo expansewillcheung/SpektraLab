@@ -1,6 +1,6 @@
 // Return and Escape belong to the visible page's real primary and cancel actions.
 import SwiftUI
-import UIKit
+import AppKit
 
 extension View {
     @ViewBuilder

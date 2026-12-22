@@ -10,14 +10,14 @@ import SwiftUI
 @MainActor
 final class CullWholePictures {
     static let shared = CullWholePictures()
-    private var kept: [(path: String, image: UIImage)] = []
-    private var loading: [String: Task<UIImage?, Never>] = [:]
+    private var kept: [(path: String, image: FrameImage)] = []
+    private var loading: [String: Task<FrameImage?, Never>] = [:]
     /// Two beside each other, and the one before and after.
     static let limit = 4
 
-    func known(_ url: URL) -> UIImage? { kept.first { $0.path == url.path }?.image }
+    func known(_ url: URL) -> FrameImage? { kept.first { $0.path == url.path }?.image }
 
-    func picture(_ url: URL) async -> UIImage? {
+    func picture(_ url: URL) async -> FrameImage? {
         let path = url.path
         if let i = kept.firstIndex(where: { $0.path == path }) {
             let hit = kept.remove(at: i)
@@ -25,12 +25,12 @@ final class CullWholePictures {
             return hit.image
         }
         if let under = loading[path] { return await under.value }
-        let task = Task { () -> UIImage? in
+        let task = Task { () -> FrameImage? in
             guard let cg = try? await CullAnalyzer.off({ try CullAnalyzer.whole(url) }) else { return nil }
             // Cut as the fitted picture is, so a place in one is that place in the other.
             let reading: CameraCrop.Reading?
             if let known = MacCameraCrops.shared.known(url) { reading = known } else { reading = await MacCameraCrops.shared.read(url) }
-            return MacCameraCrops.cut(UIImage(cgImage: cg), reading)
+            return MacCameraCrops.cut(FrameImage(cgImage: cg), reading)
         }
         loading[path] = task
         let made = await task.value
@@ -51,13 +51,13 @@ struct CullPicture: View {
     /// The picture that comes next, read ahead while the look is close.
     var next: URL? = nil
     @Environment(\.displayScale) private var scale
-    @State private var whole: UIImage?
+    @State private var whole: FrameImage?
     @State private var failed = false
     /// Where the look stood when the drag began.
     @State private var dragged: CullPoint?
 
     /// The screen's pixels to a point of this page: scaled Catalyst draws a point at 77 % (`DevelopCanvas.pixelsPerPoint`).
-    private var perPoint: CGFloat { max(UIDevice.current.userInterfaceIdiom == .pad ? scale * 0.77 : scale, 0.1) }
+    private var perPoint: CGFloat { max(scale, 0.1) }
 
     var body: some View {
         GeometryReader { geo in
@@ -68,7 +68,7 @@ struct CullPicture: View {
                     let drawn = CGSize(width: whole.size.width / perPoint, height: whole.size.height / perPoint)
                     let x: CGFloat = CullCloseUp.origin(close.centre.x, drawn: drawn.width, pane: pane.width)
                     let y: CGFloat = CullCloseUp.origin(close.centre.y, drawn: drawn.height, pane: pane.height)
-                    Image(uiImage: whole).resizable().interpolation(.none)
+                    Image(frame: whole).resizable().interpolation(.none)
                         .frame(width: drawn.width, height: drawn.height)
                         .offset(x: x, y: y)
                 } else {

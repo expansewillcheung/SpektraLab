@@ -35,7 +35,7 @@
 #if DEBUG
 import Foundation
 import SwiftUI
-import UIKit
+import AppKit
 
 @MainActor
 enum MacVariantActsCheck {

@@ -12,7 +12,7 @@
 #if DEBUG || SPK_SLIDER_PROBE
 import QuartzCore
 import SwiftUI
-import UIKit
+import AppKit
 
 @MainActor
 enum SliderProbe {

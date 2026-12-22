@@ -16,7 +16,7 @@
 //  dark, at their own size.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// The page's figures at each size: the Mac's in Mac points (`MacMetric`), the window's in its own.
 @MainActor
@@ -252,7 +252,6 @@ private struct BackgroundPicker: View {
                     .font(style.font(style.controlText, .medium)).monospacedDigit()
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
-                    .textInputAutocapitalization(.characters)
                     .focused($typing)
                     .onSubmit(commit)
                     .padding(.horizontal, style.pt(8))
@@ -313,7 +312,7 @@ private struct AppearanceThumbnail: View {
 
     /// A token as it is in the mode `light`.
     private func tone(_ c: Color, _ light: Bool) -> Color {
-        Color(uiColor: UIColor(c).resolvedColor(with: UITraitCollection(userInterfaceStyle: light ? .light : .dark)))
+        Color(nsColor: NSColor(c).resolvedColor(with: UITraitCollection(userInterfaceStyle: light ? .light : .dark)))
     }
 
     private func window(light: Bool, in size: CGSize) -> some View {

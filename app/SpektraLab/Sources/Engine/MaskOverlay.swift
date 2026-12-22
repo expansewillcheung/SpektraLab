@@ -25,7 +25,7 @@ import CoreGraphics
 import CoreImage
 import Foundation
 import Metal
-import UIKit
+import AppKit
 
 @MainActor @Observable
 final class MaskOverlay {
@@ -62,7 +62,7 @@ final class MaskOverlay {
     }
 
     /// The picture made last, and where it is drawn (view points).
-    struct Made { var image: UIImage; var rect: CGRect; var key: String; var mode: Mode; var planeKey: String; var layer: UUID }
+    struct Made { var image: FrameImage; var rect: CGRect; var key: String; var mode: Mode; var planeKey: String; var layer: UUID }
     private(set) var made: Made?
     /// The plane `made` was made from: what a live stroke folds onto (`MaskLive`), so it needs no bake at the press.
     @ObservationIgnored private(set) var plane: MaskPlane?
@@ -116,7 +116,7 @@ final class MaskOverlay {
             let made = await Self.made(ask, timing: &timing, from: start)
             await MainActor.run {
                 if let (image, plane) = made, self.wanted != nil {
-                    self.made = Made(image: UIImage(cgImage: image), rect: Self.drawnRect(ask, image), key: ask.key, mode: ask.mode,
+                    self.made = Made(image: FrameImage(cgImage: image), rect: Self.drawnRect(ask, image), key: ask.key, mode: ask.mode,
                                      planeKey: ask.planeKey, layer: ask.layer.id)
                     self.plane = plane
                     self.lastMilliseconds = Date().timeIntervalSince(start) * 1000

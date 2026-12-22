@@ -22,7 +22,7 @@
 
 import MetalKit
 import SwiftUI
-import UIKit
+import AppKit
 
 final class LightTableMetalView: MTKView, MTKViewDelegate {
     let controller: LightTableController
@@ -31,7 +31,7 @@ final class LightTableMetalView: MTKView, MTKViewDelegate {
     /// The chosen film's ring, 4 points out, drawn over the picture and moved with it at every
     /// picture, so it follows the film as it eases, is carried and turned. Nil colour: no ring (the
     /// harness draws its own). The page's is `ringWhite`.
-    var ringColor: UIColor? { didSet { placeRing() } }
+    var ringColor: NSColor? { didSet { placeRing() } }
     private let ring = CAShapeLayer()
     /// A soft dark edge under the ring, so a light ring still reads on the lit pad.
     private let ringEdge = CAShapeLayer()
@@ -40,7 +40,7 @@ final class LightTableMetalView: MTKView, MTKViewDelegate {
     /// as the other icons)"): a warm light grey, lighter than the app's grey discs (`Theme.card`) and
     /// the secondary glyphs, a little under the app's white, so it reads as the selection without
     /// shouting; on the lit pad it is held by a soft dark edge (`ringEdge`).
-    static let ringWhite = UIColor(red: 0.906, green: 0.898, blue: 0.882, alpha: 1)
+    static let ringWhite = NSColor(red: 0.906, green: 0.898, blue: 0.882, alpha: 1)
 
     /// What was drawn while fingers were on the table: ticks of the display link, pictures put on the
     /// screen, and the gaps between them — so the log can say whether a pinch ran at 120 Hz.
@@ -101,7 +101,7 @@ final class LightTableMetalView: MTKView, MTKViewDelegate {
         // A picture of the old shape, while the host turns, is shown at its own size, not
         // stretched to the new one (the table is never drawn out of its proportions).
         layer.contentsGravity = .center
-        backgroundColor = controller.darkDesk ? .black : UIColor(red: 0.913, green: 0.913, blue: 0.922, alpha: 1)
+        backgroundColor = controller.darkDesk ? .black : NSColor(red: 0.913, green: 0.913, blue: 0.922, alpha: 1)
         isPaused = true
         enableSetNeedsDisplay = true
         autoResizeDrawable = true
@@ -109,7 +109,7 @@ final class LightTableMetalView: MTKView, MTKViewDelegate {
         matchScreenRate(UIScreen.main)
         ringEdge.fillColor = nil
         ringEdge.lineWidth = 4
-        ringEdge.strokeColor = UIColor(white: 0, alpha: 0.2).cgColor
+        ringEdge.strokeColor = NSColor(white: 0, alpha: 0.2).cgColor
         ringEdge.isHidden = true
         layer.addSublayer(ringEdge)
         ring.fillColor = nil
@@ -168,8 +168,8 @@ final class LightTableMetalView: MTKView, MTKViewDelegate {
                     l.lineWidth = 2.5
                     layer.addSublayer(l)
                 }
-                track.strokeColor = UIColor(white: 1, alpha: 0.25).cgColor
-                arc.strokeColor = UIColor(Theme.accent).cgColor
+                track.strokeColor = NSColor(white: 1, alpha: 0.25).cgColor
+                arc.strokeColor = NSColor(Theme.accent).cgColor
                 arc.lineCap = .round
                 arc.setAffineTransform(CGAffineTransform(rotationAngle: -.pi / 2))
                 developRings[r.id] = (track, arc)

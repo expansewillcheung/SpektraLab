@@ -49,7 +49,7 @@ struct MacSettingsDiagnostics: View {
             MacSettingsRow(label: L("Where"), detail: (ImportService.logs.path as NSString).abbreviatingWithTildeInPath,
                            caption: saved) {
                 HStack(spacing: MacMetric.pt(6)) {
-                    Button(L("Show in Finder")) { UIApplication.shared.open(ImportService.logs) }
+                    Button(L("Show in Finder")) { NSWorkspace.shared.open(ImportService.logs) }
                         .buttonStyle(MacSettingsButtonStyle())
                     Button(diagnostics.isPacking ? L("Making the Zip") : L("Export Log Zip")) { exportLog() }
                         .buttonStyle(MacSettingsButtonStyle())
@@ -90,7 +90,7 @@ struct MacSettingsDiagnostics: View {
 
     private func openPolicy() {
         guard !isSnapshot else { return }
-        UIApplication.shared.open(Diagnostics.policyURL)
+        NSWorkspace.shared.open(Diagnostics.policyURL)
     }
 
     // MARK: what the log holds

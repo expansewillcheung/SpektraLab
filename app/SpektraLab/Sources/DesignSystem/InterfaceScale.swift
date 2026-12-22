@@ -7,7 +7,7 @@
 //  The choice is stored under ui.scale and applied immediately.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 enum InterfaceScale: Int, CaseIterable, Identifiable {
     case p80 = 80, p100 = 100, p120 = 120, p150 = 150

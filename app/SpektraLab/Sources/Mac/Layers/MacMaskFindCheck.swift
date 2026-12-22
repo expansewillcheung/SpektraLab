@@ -40,7 +40,7 @@
 import CoreGraphics
 import CryptoKit
 import Foundation
-import UIKit
+import AppKit
 import Vision
 
 @MainActor

@@ -33,9 +33,9 @@
 //
 //  Not in a release build.
 
-#if targetEnvironment(macCatalyst) && DEBUG
+#if DEBUG
 import Foundation
-import UIKit
+import AppKit
 
 @MainActor
 enum MacHDRChoiceCheck {

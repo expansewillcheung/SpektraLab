@@ -21,9 +21,9 @@
 //  Where an act cannot be posted (no window, or an act brought the app to the front and the rest were stopped), each
 //  step says `UNREACHED` and is not a failure.
 
-#if targetEnvironment(macCatalyst) && DEBUG
+#if DEBUG
 import SwiftUI
-import UIKit
+import AppKit
 
 extension MacStockGridCheck {
     static func hand(_ model: AppServices, _ s: OpenFrameSession, out: URL, check: (Bool, String) -> Void,

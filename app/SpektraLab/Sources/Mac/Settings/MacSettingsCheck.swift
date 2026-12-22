@@ -42,7 +42,7 @@
 
 #if DEBUG
 import Foundation
-import UIKit
+import AppKit
 
 @MainActor
 enum MacSettingsCheck {
@@ -263,7 +263,7 @@ enum MacSettingsCheck {
             try? fm.copyItem(at: smoke, to: scratch.appending(path: "smoke.tif"))
         } else {
             let png = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 48)).pngData { c in
-                UIColor.orange.setFill()
+                NSColor.orange.setFill()
                 c.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
             }
             try? png.write(to: scratch.appending(path: "swatch.png"))

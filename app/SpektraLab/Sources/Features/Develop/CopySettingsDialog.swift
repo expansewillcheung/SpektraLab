@@ -42,7 +42,6 @@ struct CopySettingsDialog: View {
                 SettingsGroupPicker(picked: $picked, edit: model.openSession(frameID)?.transferableSettings ?? library.frame(frameID)?.edit ?? .default)
             }
             .navigationTitle(L("Copy Settings"))
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { router.dismissSheet() } }
                 ToolbarItem(placement: .confirmationAction) {

@@ -86,7 +86,7 @@ struct HighDynamicRangeGroup: View {
     /// The slider's name column: the slider's 92 pt at least, else the name's own width in the slider's type —
     /// "HDR Peak Brightness" is wider than 92 pt, and a name is never cut to "…" (memory `ui-text-fit-and-density`).
     static func labelWidth(_ title: String) -> CGFloat {
-        let font = UIFont.systemFont(ofSize: 13.5, weight: .semibold)
+        let font = NSFont.systemFont(ofSize: 13.5, weight: .semibold)
         return max(92, ((title as NSString).size(withAttributes: [.font: font]).width + 2).rounded(.up))
     }
 

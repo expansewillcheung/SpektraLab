@@ -32,7 +32,7 @@
 
 #if DEBUG
 import Foundation
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 
 @MainActor
@@ -205,7 +205,7 @@ enum MacImportDropCheck {
         let folder = work.appending(path: "Shoot")
         try? fm.createDirectory(at: folder.appending(path: "sub"), withIntermediateDirectories: true)
         let picture = UIGraphicsImageRenderer(size: CGSize(width: 48, height: 32)).image { ctx in
-            UIColor.orange.setFill()
+            NSColor.orange.setFill()
             ctx.fill(CGRect(x: 0, y: 0, width: 48, height: 32))
         }
         let jpeg = picture.jpegData(compressionQuality: 0.9) ?? Data()

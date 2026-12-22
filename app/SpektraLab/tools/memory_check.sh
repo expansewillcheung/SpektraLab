@@ -15,7 +15,7 @@
 # --no-grain: every frame developed with grain and glare off (the sharpness comparison).
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-out="$here/build/memory-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"; pics=""
+out="$here/build/memory-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"; pics=""
 edge=""; extra=()
 while [[ $# -gt 0 ]]; do
   case "$1" in

@@ -22,7 +22,7 @@
 //  While it is up the table's own keys stand down (the page's `adding`).
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct MacLightTableAddPage: View {
     /// The frames already on the table.
@@ -292,7 +292,7 @@ struct MacLightTableAddPage: View {
     }
 
     /// The library grid's click; a double click lays that frame down.
-    private func click(_ image: MacImage, _ flags: UIKeyModifierFlags, _ rows: [MacImage]) {
+    private func click(_ image: MacImage, _ flags: NSEvent.ModifierFlags, _ rows: [MacImage]) {
         guard pickable(image) else { return }
         let command = flags.contains(.command), shift = flags.contains(.shift)
         let now = Date()

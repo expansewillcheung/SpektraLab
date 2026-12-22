@@ -30,7 +30,7 @@
 //  sheets, so the page itself changes only in its Share button's action.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 extension LightTableExportKind {
     var title: String { self == .poster ? L("Poster") : L("Contact Sheet") }
@@ -280,7 +280,7 @@ enum LightTableExportPresenter {
         let host = UIHostingController(rootView: sheet)
         holder.host = host
         host.overrideUserInterfaceStyle = .dark
-        host.view.backgroundColor = UIColor(Theme.sheet)
+        host.view.backgroundColor = NSColor(Theme.sheet)
         host.modalPresentationStyle = .pageSheet
         if let s = host.sheetPresentationController {
             s.detents = [.custom(identifier: .init("lighttable.export")) { ctx in min(LightTableExportSheet.height, ctx.maximumDetentValue) }]

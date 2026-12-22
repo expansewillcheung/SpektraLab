@@ -10,7 +10,7 @@
 //  **Rotation** (°), typed. **删除**. **填充** under 不透明度: 原样 or one colour (`WatermarkFill`). Every change is one step of Undo, named by the history.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct WatermarkPage: View {
     let session: OpenFrameSession
@@ -185,7 +185,7 @@ struct WatermarkPage: View {
     /// The picker moved: the mark drawn live in the colour, one step at its rest.
     private func pick(_ colour: Color) {
         var r: CGFloat = 1, g: CGFloat = 1, b: CGFloat = 1, a: CGFloat = 1
-        UIColor(colour).resolvedColor(with: UITraitCollection.current).getRed(&r, green: &g, blue: &b, alpha: &a)
+        NSColor(colour).resolvedColor(with: UITraitCollection.current).getRed(&r, green: &g, blue: &b, alpha: &a)
         // `getRed` answers in extended sRGB: held to sRGB's own range, as the word is.
         let word = WatermarkFill.word(r: Double(r), g: Double(g), b: Double(b))
         guard word != placement.fill else { return }

@@ -41,7 +41,7 @@ extension EnvironmentValues {
 enum LiquidGlass {
     /// Whether this system has the material (macOS 26).
     static var isAvailable: Bool {
-        if #available(iOS 26.0, *) { return true }
+        if #available(macOS 26.0, *) { return true }
         return false
     }
 
@@ -50,7 +50,7 @@ enum LiquidGlass {
 
     /// A panel's glass. The panels lie over pictures and over the Light Table's white, with light words on them in
     /// Dark Mode: some of the panel's own colour is kept in the glass (the blur it replaces kept 0.38).
-    @available(iOS 26.0, *)
+    @available(macOS 26.0, *)
     static var panel: Glass { .regular.tint(Theme.panel.opacity(0.38)) }
 }
 
@@ -75,7 +75,7 @@ private struct ControlGroundModifier<S: Shape>: ViewModifier {
         }
     }
 
-    @available(iOS 26.0, *)
+    @available(macOS 26.0, *)
     private var glass: Glass {
         // Lit is an opaque fill, so the glass stands aside for it.
         if lit != nil { return .identity }
@@ -85,7 +85,7 @@ private struct ControlGroundModifier<S: Shape>: ViewModifier {
     }
 
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), ground == .glass {
+        if #available(macOS 26.0, *), ground == .glass {
             content
                 .opacity(dim)
                 .background { if let lit { shape.fill(lit) } }
@@ -132,7 +132,7 @@ private struct ClusterGround: ViewModifier {
     @Environment(\.accessibilityShowButtonShapes) private var borders
 
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), ground == .glass {
+        if #available(macOS 26.0, *), ground == .glass {
             content
                 .glassEffect(.regular, in: Capsule())
                 .overlay {
@@ -147,7 +147,7 @@ private struct ClusterGround: ViewModifier {
 private struct GlassControls: ViewModifier {
     let spacing: CGFloat
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(macOS 26.0, *) {
             // One container: glass cannot sample glass, so neighbours share what they sample.
             GlassEffectContainer(spacing: spacing) { content.environment(\.controlGround, .glass) }
         } else {
@@ -159,7 +159,7 @@ private struct GlassControls: ViewModifier {
 private struct GlassPanel<S: Shape>: ViewModifier {
     let shape: S
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(macOS 26.0, *) {
             content
                 .environment(\.controlGround, .onGlass)
                 .glassEffect(LiquidGlass.panel, in: shape)

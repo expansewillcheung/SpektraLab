@@ -13,7 +13,7 @@
 //    and Check Now, with what it found and the release's links (`UpdateCheck`).
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct MacSettingsGeneral: View {
     @Environment(Diagnostics.self) private var diagnostics

@@ -74,7 +74,7 @@
 //  (MacWindowCapture). Every step is printed. Not in a release build.
 
 #if DEBUG
-import UIKit
+import AppKit
 import notify
 
 @MainActor

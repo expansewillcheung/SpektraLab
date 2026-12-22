@@ -24,15 +24,15 @@ import CoreGraphics
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import Foundation
-import UIKit
+import AppKit
 
 enum LightTableShare {
     static let site = Brand.home.map { ($0.host() ?? "") + $0.path() } ?? "spektralab.app"
     static let address = Brand.home?.absoluteString ?? "https://spektralab.app/"
     /// Pixels along the picture's long side (`LONG`).
     static let long = LightTableExportPlan.posterLong
-    static let ink = UIColor(red: 0x1d / 255, green: 0x1d / 255, blue: 0x1f / 255, alpha: 1)
-    static let ink2 = UIColor(red: 0x6e / 255, green: 0x6e / 255, blue: 0x73 / 255, alpha: 1)
+    static let ink = NSColor(red: 0x1d / 255, green: 0x1d / 255, blue: 0x1f / 255, alpha: 1)
+    static let ink2 = NSColor(red: 0x6e / 255, green: 0x6e / 255, blue: 0x73 / 255, alpha: 1)
 
     /// The code's modules, row by row, true for a dark one: Core Image's, without its quiet zone.
     static func modules(_ text: String = address) -> [[Bool]]? {
@@ -74,10 +74,10 @@ enum LightTableShare {
 
         // the mark: the app's logo, its name, and its line. A shadow's offset is in the context's
         // base space, y up, whatever the CTM: the canvas's 0.35 mm down is −0.35 here.
-        if let icon = UIImage(named: "Logo") {
+        if let icon = FrameImage(named: "Logo") {
             let s = plan.logoSide * k
             ctx.saveGState()
-            ctx.setShadow(offset: CGSize(width: 0, height: -0.35 * u * k), blur: 1.6 * u * k, color: UIColor(white: 0, alpha: 0.14).cgColor)
+            ctx.setShadow(offset: CGSize(width: 0, height: -0.35 * u * k), blur: 1.6 * u * k, color: NSColor(white: 0, alpha: 0.14).cgColor)
             icon.draw(in: CGRect(x: plan.logo.x * k, y: plan.logo.y * k, width: s, height: s))
             ctx.restoreGState()
         }
@@ -93,8 +93,8 @@ enum LightTableShare {
             // edge, its bottom on the table's bottom edge
             let qx = (plan.codeWordsRight ? a.x - side : a.x).rounded(), qy = (plan.codeWordsRight ? a.y - side / 2 : a.y - side).rounded()
             ctx.saveGState()
-            ctx.setShadow(offset: CGSize(width: 0, height: -0.3 * u * k), blur: 1.4 * u * k, color: UIColor(white: 0, alpha: 0.12).cgColor)
-            ctx.setFillColor(UIColor.white.cgColor)
+            ctx.setShadow(offset: CGSize(width: 0, height: -0.3 * u * k), blur: 1.4 * u * k, color: NSColor(white: 0, alpha: 0.12).cgColor)
+            ctx.setFillColor(NSColor.white.cgColor)
             ctx.addPath(CGPath(roundedRect: CGRect(x: qx, y: qy, width: side, height: side), cornerWidth: 2 * u * k, cornerHeight: 2 * u * k,
                                transform: nil))
             ctx.fillPath()
@@ -118,12 +118,12 @@ enum LightTableShare {
 
     /// A line of words with its baseline at `p` (the canvas's `fillText`), left or right aligned;
     /// set smaller, never cut, when it is wider than `fit` points (the landscape poster's column).
-    private static func text(_ s: String, at p: CGPoint, size: Double, weight: UIFont.Weight, color: UIColor, right: Bool = false,
+    private static func text(_ s: String, at p: CGPoint, size: Double, weight: NSFont.Weight, color: NSColor, right: Bool = false,
                              fit: Double? = nil) {
-        var font = UIFont.systemFont(ofSize: size, weight: weight)
+        var font = NSFont.systemFont(ofSize: size, weight: weight)
         var a = NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color])
         if let fit, a.size().width > fit {
-            font = UIFont.systemFont(ofSize: size * fit / a.size().width, weight: weight)
+            font = NSFont.systemFont(ofSize: size * fit / a.size().width, weight: weight)
             a = NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color])
         }
         let width = a.size().width

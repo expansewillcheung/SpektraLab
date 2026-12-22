@@ -172,7 +172,7 @@ struct FilmFrame: Identifiable, Hashable, Sendable {
     /// The cards the page shows: the sheets on the Mac alone (a desktop's large
     /// format; a build for any other platform does not offer them).
     static var offered: [FilmFrame] {
-        #if targetEnvironment(macCatalyst)
+        #if os(macOS)
         return presets
         #else
         return presets.filter { !$0.isSheet }

@@ -1,5 +1,5 @@
 import CoreImage
-import UIKit
+import AppKit
 
 /// A bounded composition of the two source previews, before film and Layer 2.
 /// The rendered canvas supplies its gates so Original never shifts the piece
@@ -7,7 +7,7 @@ import UIKit
 @MainActor enum PairOriginalPreview {
     #if DEBUG
     /// Observes the actual canvas task in the simulator integration check.
-    static var onCanvasReady: ((UUID, UIImage?) -> Void)?
+    static var onCanvasReady: ((UUID, FrameImage?) -> Void)?
     #endif
     static func key(pair: HalfFramePair, frames: HalfFramePair.Frames,
                     rects: [HalfFramePair.Side: CGRect]?, aspect: CGFloat) -> String {
@@ -21,7 +21,7 @@ import UIKit
 
     static func make(pair: HalfFramePair, frames: HalfFramePair.Frames,
                      rects: [HalfFramePair.Side: CGRect]?, aspect: CGFloat,
-                     maxPixel: Int = 1600) async -> UIImage? {
+                     maxPixel: Int = 1600) async -> FrameImage? {
         guard let rects, aspect > 0, aspect.isFinite else { return nil }
         let width = max(1, Int(CGFloat(maxPixel) * min(1, aspect)))
         let height = max(1, Int(CGFloat(maxPixel) / max(1, aspect)))
@@ -48,6 +48,6 @@ import UIKit
         let context = CIContext(options: [.cacheIntermediates: false])
         defer { context.clearCaches() }
         guard let image = context.createCGImage(canvas, from: CGRect(origin: .zero, size: size), format: .RGBA8, colorSpace: space) else { return nil }
-        return UIImage(cgImage: image)
+        return FrameImage(cgImage: image)
     }
 }

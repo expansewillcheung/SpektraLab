@@ -584,7 +584,7 @@ private struct CullToggle: View {
 
 private struct CullFloat: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(macOS 26.0, *) {
             content.glassEffect(.regular, in: Capsule())
         } else {
             content.background(Theme.panel, in: Capsule())
@@ -596,12 +596,12 @@ private struct CullFloat: ViewModifier {
 struct CullFaceThumb: View {
     let face: CullFaceRef
     let side: CGFloat
-    @State private var image: UIImage?
+    @State private var image: FrameImage?
 
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: MacMetric.pt(6), style: .continuous).fill(Theme.plot)
-            if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: .fill) }
+            if let image { Image(frame: image).resizable().aspectRatio(contentMode: .fill) }
         }
         .frame(width: side, height: side)
         .clipShape(RoundedRectangle(cornerRadius: MacMetric.pt(6), style: .continuous))
@@ -613,19 +613,19 @@ struct CullFaceThumb: View {
 /// Faces cut out, kept while there is room. Four at a time: each is its picture read again.
 actor CullFacePictures {
     static let shared = CullFacePictures()
-    private let kept = NSCache<NSUUID, UIImage>()
+    private let kept = NSCache<NSUUID, FrameImage>()
     private var busy = 0
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
     init() { kept.countLimit = 1500 }
 
-    func picture(_ face: CullFaceRef) async -> UIImage? {
+    func picture(_ face: CullFaceRef) async -> FrameImage? {
         if let hit = kept.object(forKey: face.id as NSUUID) { return hit }
         if busy >= 4 { await withCheckedContinuation { waiting.append($0) } } else { busy += 1 }
         defer { if waiting.isEmpty { busy -= 1 } else { waiting.removeFirst().resume() } }
         // Scrolled away while it waited.
         guard !Task.isCancelled else { return nil }
-        let made: UIImage? = try? await CullAnalyzer.off {
+        let made: FrameImage? = try? await CullAnalyzer.off {
             let whole = try CullAnalyzer.picture(URL(fileURLWithPath: face.key))
             let w = Double(whole.width), h = Double(whole.height)
             // A square round the face, half as large again.
@@ -638,7 +638,7 @@ actor CullFacePictures {
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
             return UIGraphicsImageRenderer(size: CGSize(width: r.width * k, height: r.height * k), format: format).image { _ in
-                UIImage(cgImage: cut).draw(in: CGRect(x: 0, y: 0, width: r.width * k, height: r.height * k))
+                FrameImage(cgImage: cut).draw(in: CGRect(x: 0, y: 0, width: r.width * k, height: r.height * k))
             }
         }
         if let made { kept.setObject(made, forKey: face.id as NSUUID) }

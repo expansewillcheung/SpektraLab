@@ -19,7 +19,7 @@
 # again, as before 2026-11-25: a slide's card stays unstretched) are its own red runs: each must fail.
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-breakkey=""; breakedit=""; capture=0; selftest=0; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"; films=121; out="$here/build/stock-perf"; raws=()
+breakkey=""; breakedit=""; capture=0; selftest=0; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"; films=121; out="$here/build/stock-perf"; raws=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --app) app=$2; shift 2 ;;

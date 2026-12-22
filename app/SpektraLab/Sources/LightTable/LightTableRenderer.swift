@@ -27,7 +27,7 @@ import CoreGraphics
 import CoreText
 import Foundation
 import Metal
-import UIKit
+import AppKit
 
 final class LightTableRenderer: @unchecked Sendable {
     enum Failure: Error, CustomStringConvertible {
@@ -378,10 +378,10 @@ final class LightTableRenderer: @unchecked Sendable {
             CTFontGetGlyphsForCharacters(font, &chars, &glyphs, 1)
             return CTFontGetBoundingRectsForGlyphs(font, .horizontal, glyphs, nil, 1)
         }
-        let probe = UIFont.systemFont(ofSize: 100, weight: .medium) as CTFont
+        let probe = NSFont.systemFont(ofSize: 100, weight: .medium) as CTFont
         let b0 = zeroBounds(probe)
         let size = 100 * Double(ch) * 0.6 / Double(b0.maxY - b0.minY)
-        let font = UIFont.systemFont(ofSize: size, weight: .medium) as CTFont
+        let font = NSFont.systemFont(ofSize: size, weight: .medium) as CTFont
         let b = zeroBounds(font)
         // The canvas's baseline: the figure's middle at the cell's (`(ch + ascent − descent) / 2`).
         let base = (Double(ch) + Double(b.maxY) - Double(-b.minY)) / 2

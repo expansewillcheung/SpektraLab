@@ -254,7 +254,7 @@ actor SubjectFinder {
 
     static func failure(_ error: Error) -> Failure {
         if let f = error as? Failure { return f }
-        if #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *), let v = error as? VisionError {
+        if #available(macOS 15.0, *), let v = error as? VisionError {
             switch v {
             case .unsupportedComputeDevice(let s), .unsupportedComputeStage(let s), .unsupportedRequest(let s),
                  .unsupportedRevision(let s), .invalidModel(let s): return .unavailable(s)
@@ -429,14 +429,14 @@ actor SubjectFinder {
 /// The three requests, revision 1 pinned (`SubjectFinder`'s header).
 struct VisionDetector: MaskDetector {
     func subject(_ image: CGImage) async throws -> FoundPicture? {
-        guard #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *) else { throw SubjectFinder.Failure.unavailable("this system") }
+        guard #available(macOS 15.0, *) else { throw SubjectFinder.Failure.unavailable("this system") }
         let handler = ImageRequestHandler(image)
         guard let o = try await handler.perform(GenerateForegroundInstanceMaskRequest(.revision1)), !o.allInstances.isEmpty else { return nil }
         return try Self.picture(o.generateScaledMask(for: o.allInstances, scaledToImageFrom: handler))
     }
 
     func persons(_ image: CGImage) async throws -> [FoundPicture] {
-        guard #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *) else { throw SubjectFinder.Failure.unavailable("this system") }
+        guard #available(macOS 15.0, *) else { throw SubjectFinder.Failure.unavailable("this system") }
         let handler = ImageRequestHandler(image)
         guard let o = try await handler.perform(GeneratePersonInstanceMaskRequest(.revision1)) else { return [] }
         return try o.allInstances.sorted().map { try Self.picture(o.generateScaledMask(for: IndexSet(integer: $0), scaledToImageFrom: handler)) }

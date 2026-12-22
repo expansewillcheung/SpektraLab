@@ -11,7 +11,7 @@
 
 import Metal
 import SwiftUI
-import UIKit
+import AppKit
 
 // MARK: - a mask's thumbnail
 
@@ -24,14 +24,14 @@ final class MaskThumbnails {
     static let shared = MaskThumbnails()
     static let longEdge = 60
 
-    private var pictures: [String: UIImage] = [:]
+    private var pictures: [String: FrameImage] = [:]
     @ObservationIgnored private var asked: Set<String> = []
     /// Each layer's last picture: what its row shows while a tool's drag is under way (M1c step 0c: a thumbnail asked at
     /// every move was a bake on the same baker as the overlay's, and a picture for the main actor to hand the row, at
     /// every pointer event). The row catches up at the lift.
-    @ObservationIgnored private var lastOf: [UUID: UIImage] = [:]
+    @ObservationIgnored private var lastOf: [UUID: FrameImage] = [:]
 
-    func picture(_ layer: LocalLayer, source: PixelSize) -> UIImage? {
+    func picture(_ layer: LocalLayer, source: PixelSize) -> FrameImage? {
         let key = MaskBaker.planeKey(layer, source: source, maxLongEdge: Self.longEdge)
         if let p = pictures[key] { lastOf[layer.id] = p; return p }
         if MaskTools.shared.dragging, let held = lastOf[layer.id] { return held }
@@ -48,14 +48,14 @@ final class MaskThumbnails {
     }
 
     /// A plane's 16 bits as an 8-bit grey picture.
-    nonisolated static func image(_ plane: MaskPlane) -> UIImage? {
+    nonisolated static func image(_ plane: MaskPlane) -> FrameImage? {
         let bytes = plane.values.map { UInt8(min(255, (Double($0) / 65535 * 255).rounded())) }
         guard let provider = CGDataProvider(data: Data(bytes) as CFData),
               let cg = CGImage(width: plane.width, height: plane.height, bitsPerComponent: 8, bitsPerPixel: 8,
                                bytesPerRow: plane.width, space: CGColorSpaceCreateDeviceGray(),
                                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
                                provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
-        return UIImage(cgImage: cg)
+        return FrameImage(cgImage: cg)
     }
 }
 
@@ -347,7 +347,7 @@ struct MaskLayerRowView: View {
 
     @ViewBuilder private var thumbnail: some View {
         if let picture = thumbnails.picture(layer, source: source) {
-            Image(uiImage: picture).resizable().interpolation(.medium).aspectRatio(contentMode: .fill)
+            Image(frame: picture).resizable().interpolation(.medium).aspectRatio(contentMode: .fill)
         } else {
             // An empty mask, and one still being baked: all black (MASKS-SPEC §4.2).
             Color.black

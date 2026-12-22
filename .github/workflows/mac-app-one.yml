@@ -51,7 +51,7 @@ jobs:
           python3 gen_project.py --brand Silverbath --version 0.1.0 --build "$GITHUB_RUN_NUMBER" \
             --update-feed "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/mac.json"
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Release \
-            -destination 'generic/platform=macOS,variant=Mac Catalyst' \
+            -destination 'generic/platform=macOS' \
             -IDEBuildingContinueBuildingAfterErrors=YES -derivedDataPath build/DerivedData build > build/app.log 2>&1 \
             || { grep -E "error:" build/app.log | sort -u | sed "s|$PWD/||" | head -150; exit 1; }
       - name: Pack
@@ -59,7 +59,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/out"; mkdir -p "$out/parts"; cd app/SpektraLab
           cp -R build/engine-macosx/EngineResources "$out/parts/"
-          app=build/DerivedData/Build/Products/Release-maccatalyst/SpektraLab.app
+          app=build/DerivedData/Build/Products/Release/SpektraLab.app
           if [ "${{ steps.app.outcome }}" = success ]; then
             codesign --verify --deep --strict --verbose=2 "$app"
             ditto "$app" "$RUNNER_TEMP/Silverbath.app"
@@ -134,7 +134,7 @@ jobs:
         run: |
           python3 gen_project.py
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-            -destination 'platform=macOS,variant=Mac Catalyst' -quiet ${{ contains(github.event.head_commit.message, '[asan]') && '-enableAddressSanitizer YES' || '' }} \
+            -destination 'platform=macOS' -quiet ${{ contains(github.event.head_commit.message, '[asan]') && '-enableAddressSanitizer YES' || '' }} \
             -derivedDataPath build/DerivedData build
       - name: In-app checks
         if: always() && steps.debug.outcome == 'success'

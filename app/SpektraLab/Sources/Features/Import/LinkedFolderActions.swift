@@ -64,7 +64,7 @@ struct LinkedFolderMenu: View {
             Button(action: reconnect) { Label(L("Reconnect…"), systemImage: "link") }
             if folder.isConnected, let url = library.url(of: folder.id),
                let files = URL(string: "shareddocuments://" + (url.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? url.path)) {
-                Button { UIApplication.shared.open(files) } label: { Label(L("Show in Files"), systemImage: "folder") }
+                Button { NSWorkspace.shared.open(files) } label: { Label(L("Show in Files"), systemImage: "folder") }
             }
         }
         Button(role: .destructive, action: unlink) { Label(L("Unlink…"), systemImage: "minus.circle") }

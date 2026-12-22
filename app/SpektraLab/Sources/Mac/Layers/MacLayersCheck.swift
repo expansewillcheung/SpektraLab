@@ -22,7 +22,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 @MainActor
 enum MacLayersDrive {
@@ -379,7 +379,7 @@ enum MacLayersCheck {
     }
 
     private static func write(_ image: CGImage, to url: URL) {
-        try? UIImage(cgImage: image).pngData()?.write(to: url)
+        try? FrameImage(cgImage: image).pngData()?.write(to: url)
     }
 }
 #endif

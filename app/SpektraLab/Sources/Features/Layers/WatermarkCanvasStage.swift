@@ -32,17 +32,17 @@
 //    hand test, 2026-11-16); the lift develops them where they went.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// The marks' pixels the overlay lays: the library's, at a width the canvas can show sharp, made off the main actor
 /// once a mark and width.
 @MainActor @Observable
 final class WatermarkOverlayPixels {
     static let shared = WatermarkOverlayPixels()
-    private(set) var images: [String: UIImage] = [:]
+    private(set) var images: [String: FrameImage] = [:]
     @ObservationIgnored private var asked: Set<String> = []
 
-    func image(_ mark: UUID, width: Int, store: WatermarkStore, fill: String? = nil) -> UIImage? {
+    func image(_ mark: UUID, width: Int, store: WatermarkStore, fill: String? = nil) -> FrameImage? {
         let w = max(64, Int((Double(width) / 128).rounded(.up)) * 128)
         let key = "\(mark)|\(fill ?? "")|\(w)|\(store.info(mark)?.sha256 ?? "")"
         if let hit = images[key] { return hit }
@@ -52,7 +52,7 @@ final class WatermarkOverlayPixels {
         asked.insert(key)
         Task.detached(priority: .userInitiated) {
             // 填充 as the composite draws it (`WatermarkFill.filled`): the same pixels on the canvas and in the file.
-            let made = store.bitmap(mark, width: w).map { b in UIImage(cgImage: WatermarkFill.filled(b, fill) ?? b) }
+            let made = store.bitmap(mark, width: w).map { b in FrameImage(cgImage: WatermarkFill.filled(b, fill) ?? b) }
             await MainActor.run {
                 if let made { self.images[key] = made }
                 if self.images.count > 16 { self.images.removeAll(); self.asked.removeAll() }
@@ -134,7 +134,7 @@ struct WatermarkCanvasStage: View {
         let f = local(p)
         Group {
             if let image = WatermarkOverlayPixels.shared.image(p.mark, width: Int((f.size.width * scale).rounded()), store: store, fill: p.fill) {
-                Image(uiImage: image).resizable().interpolation(.high)
+                Image(frame: image).resizable().interpolation(.high)
             } else {
                 Color.clear
             }

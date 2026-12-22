@@ -19,7 +19,7 @@
 //  stops at the mark, which is how the drawing shows a value at its limit.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct TickRuler: View {
     enum Face { case thumb, dial }

@@ -1,6 +1,6 @@
 // A native picker for pictures, folders and library documents. UIKit's image-only fileImporter
 // greys out Capture One packages; unregistered .spkcatalog directories must also remain selectable.
-import UIKit
+import AppKit
 import ObjectiveC
 import UniformTypeIdentifiers
 

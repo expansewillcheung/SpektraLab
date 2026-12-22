@@ -30,7 +30,7 @@
 //  reader would race it). A job's record has the pool as the job saw it.
 
 import Foundation
-import UIKit
+import AppKit
 
 final class MemoryLog: @unchecked Sendable {
     /// What the app is doing, as the main thread last said it.
@@ -65,11 +65,11 @@ final class MemoryLog: @unchecked Sendable {
                 MainActor.assumeIsolated { run() }
             })
         }
-        on(UIApplication.didBecomeActiveNotification) { [weak self] in
+        on(NSApplication.didBecomeActiveNotification) { [weak self] in
             self?.mark("active")
             self?.resume()
         }
-        on(UIApplication.didEnterBackgroundNotification) { [weak self] in
+        on(NSApplication.didHideNotification) { [weak self] in
             self?.suspend()
             self?.mark("background")
             self?.session()

@@ -15,7 +15,7 @@
 //  app's plumbing on a Mac, not of a host.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct TourRequest {
     let directory: URL

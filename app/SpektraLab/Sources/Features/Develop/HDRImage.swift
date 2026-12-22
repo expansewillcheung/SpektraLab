@@ -34,7 +34,7 @@
 
 import ImageIO
 import SwiftUI
-import UIKit
+import AppKit
 
 private struct HDRLookKey: EnvironmentKey { static let defaultValue: HDRLook? = nil }
 
@@ -130,7 +130,7 @@ final class HDRScreen {
         // only then 16 — the canvas was remade weaker each time ("falls back to the old setting").
         guard let window else { return }
         var potential: Double, current: Double
-        #if targetEnvironment(macCatalyst)
+        #if os(macOS)
         // A window across two screens is AppKit's `window.screen`: the one with the larger part of it (v1; no
         // per-display presentation).
         if let r = HDRDisplays.reading(for: window) {
@@ -150,7 +150,7 @@ final class HDRScreen {
         let p = ProcessInfo.processInfo
         let hot = p.thermalState == .serious || p.thermalState == .critical
         var limited = false
-        if #available(iOS 26.0, macCatalyst 26.0, *) { limited = window.traitCollection.hdrHeadroomUsageLimit == .active }
+        if #available(macOS 26.0, *) { limited = window.traitCollection.hdrHeadroomUsageLimit == .active }
         // **Which headroom** (PRD-B, measured 2026-11-09 on this Mac's built-in XDR panel, an LG HDR 5K beside it
         // reporting no EDR): the XDR's potential reads 16 at every moment. Its current is **not** what the panel could
         // give: it follows what is on it. 1.0 until a layer asks for EDR, it ramped to 1.2 under the canvas, and when
@@ -199,9 +199,9 @@ final class HDRScreen {
     /// After these, the headroom is read again: the window on another display, a display changed or its colour
     /// profile, the power state.
     static let changes: [Notification.Name] = {
-        var n: [Notification.Name] = [UIScreen.brightnessDidChangeNotification, UIApplication.didBecomeActiveNotification,
+        var n: [Notification.Name] = [UIScreen.brightnessDidChangeNotification, NSApplication.didBecomeActiveNotification,
                                       Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification]
-        #if targetEnvironment(macCatalyst)
+        #if os(macOS)
         n += ["NSWindowDidChangeScreenNotification", "NSApplicationDidChangeScreenParametersNotification",
               "NSWindowDidChangeScreenProfileNotification", "NSScreenColorSpaceDidChangeNotification"].map { Notification.Name($0) }
         #endif
@@ -364,7 +364,7 @@ extension HDRImage {
         if let contentMode { i.aspectRatio(contentMode: contentMode) } else { i }
     }
 
-    init(_ image: UIImage, contentMode: ContentMode = .fit) {
+    init(_ image: FrameImage, contentMode: ContentMode = .fit) {
         self.init(image: image.cgImage ?? HDRImage.blank, contentMode: contentMode)
     }
     private static let blank: CGImage = {

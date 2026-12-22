@@ -13,8 +13,8 @@
 //  the pointer only while one is: with none it is not hit, and the canvas's own gestures have the picture.
 
 import SwiftUI
-import UIKit
-import UIKit.UIGestureRecognizerSubclass
+import AppKit
+import AppKit
 
 struct MaskPointer: UIViewRepresentable {
     /// A tool is lit: the view takes the pointer.
@@ -83,11 +83,11 @@ final class MaskPointerView: UIView {
         live.actions = ["bounds": NSNull(), "position": NSNull(), "frame": NSNull(), "hidden": NSNull(), "contents": NSNull()]
         layer.addSublayer(live)
         // The circle as the stage drew it (§6.2): a dark rim under a white one, the hardness's dashed circle, a cross.
-        shade.strokeColor = UIColor.black.withAlphaComponent(0.4).cgColor; shade.lineWidth = 3
-        rim.strokeColor = UIColor.white.cgColor; rim.lineWidth = 1.5
-        inner.strokeColor = UIColor.white.withAlphaComponent(0.85).cgColor; inner.lineWidth = 1; inner.lineDashPattern = [3, 3]
-        cross.strokeColor = UIColor.white.cgColor; cross.lineWidth = 1
-        cross.shadowColor = UIColor.black.cgColor; cross.shadowOpacity = 0.6; cross.shadowRadius = 0.5; cross.shadowOffset = .zero
+        shade.strokeColor = NSColor.black.withAlphaComponent(0.4).cgColor; shade.lineWidth = 3
+        rim.strokeColor = NSColor.white.cgColor; rim.lineWidth = 1.5
+        inner.strokeColor = NSColor.white.withAlphaComponent(0.85).cgColor; inner.lineWidth = 1; inner.lineDashPattern = [3, 3]
+        cross.strokeColor = NSColor.white.cgColor; cross.lineWidth = 1
+        cross.shadowColor = NSColor.black.cgColor; cross.shadowOpacity = 0.6; cross.shadowRadius = 0.5; cross.shadowOffset = .zero
         let c = UIBezierPath()
         c.move(to: CGPoint(x: -4, y: 0)); c.addLine(to: CGPoint(x: 4, y: 0))
         c.move(to: CGPoint(x: 0, y: -4)); c.addLine(to: CGPoint(x: 0, y: 4))

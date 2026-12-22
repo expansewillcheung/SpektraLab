@@ -27,11 +27,11 @@
 //
 //  `<dir>/report.json` and the files are left for a look. Not in a release build.
 
-#if targetEnvironment(macCatalyst) && DEBUG
+#if DEBUG
 import CoreGraphics
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 @MainActor
 enum MacWatermarkCheck {
@@ -116,7 +116,7 @@ enum MacWatermarkCheck {
             guard ok else { return nil }
             px = buf
             // The ISO gain map's type is macOS 15's (Mac Catalyst 18); on 14 a file is read without it.
-            let isoGainMap: CFString? = { if #available(iOS 18.0, *) { return kCGImageAuxiliaryDataTypeISOGainMap } else { return nil } }()
+            let isoGainMap: CFString? = { if #available(macOS 15.0, *) { return kCGImageAuxiliaryDataTypeISOGainMap } else { return nil } }()
             if let isoGainMap, let info = CGImageSourceCopyAuxiliaryDataInfoAtIndex(src, 0, isoGainMap) as? [CFString: Any],
                let data = info[kCGImageAuxiliaryDataInfoData] as? Data,
                let d = info[kCGImageAuxiliaryDataInfoDataDescription] as? [String: Any],

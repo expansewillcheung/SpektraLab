@@ -74,7 +74,7 @@ struct DevelopCanvas: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var sourceReady = false
     @State private var sourceLoading = true
-    @State private var pairOriginal: UIImage?
+    @State private var pairOriginal: FrameImage?
     @State private var holdCancelled = false
     private var requestsOriginal: Bool {
         showsOriginal || (allowsOriginalHold && holdingOriginal && !holdCancelled && pinchBase == nil && dragBase == nil && scenePhase == .active)
@@ -92,7 +92,7 @@ struct DevelopCanvas: View {
     /// where the preview still had pixels to spare, its part on screen was made at 1.69x the
     /// pixels shown, and 100 % was 130 %. PAGES.md, render-parity.
     private var pixelsPerPoint: CGFloat {
-        return UIDevice.current.userInterfaceIdiom == .pad ? displayScale * 0.77 : displayScale
+        return displayScale
     }
 
     @State private var zoom: CGFloat
@@ -447,7 +447,7 @@ struct DevelopCanvas: View {
 
     @ViewBuilder private func originalPicture(pointSize: CGFloat) -> some View {
         if frame.isPair, allowsOriginalHold, let pairOriginal {
-            Image(uiImage: pairOriginal).resizable().scaledToFit()
+            Image(frame: pairOriginal).resizable().scaledToFit()
         } else {
             DevelopedFrameView(frame: frame, edit: edit, pointSize: pointSize, showsOriginal: true,
                                developed: developed, originalInGate: allowsOriginalHold || showsSplit, cropsPrint: false)

@@ -32,7 +32,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 @MainActor
 enum MacPrintLayoutCheck {

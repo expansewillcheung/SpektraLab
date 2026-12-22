@@ -22,8 +22,8 @@
 
 import Foundation
 import Observation
-#if canImport(UIKit)
-import UIKit
+#if canImport(AppKit)
+import AppKit
 #endif
 
 /// One of the app's four languages. The raw value is the `.lproj`'s name and what

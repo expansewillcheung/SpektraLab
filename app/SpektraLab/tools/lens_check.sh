@@ -18,7 +18,7 @@
 # Exit 0 when both runs pass. A run under a minute developed nothing (trap 26): read run1.log.
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-out="$here/build/lens-check-app"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"
+out="$here/build/lens-check-app"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"
 keep=0; samples=""; adobe=0; only=""
 while [[ $# -gt 0 ]]; do
   case "$1" in

@@ -14,7 +14,7 @@
 # run1.log). `--keep` leaves the scratch home for a look.
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-out="$here/build/history-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"; keep=0
+out="$here/build/history-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"; keep=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) out=$2; shift 2 ;;

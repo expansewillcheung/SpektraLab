@@ -27,7 +27,7 @@
 //  The page's state and the import itself are `MacImportSession`'s; the scan is `MacImportScan`'s.
 
 import SwiftUI
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 
 /// One ask for the import page (`MacLibraryBrowser.importRequest`): the cover is presented by it and the
@@ -984,7 +984,7 @@ private struct MacImportBrowser: View {
     }
 
     /// The library grid's click: alone, ⌘ toggles, ⇧ the run; a double click shows the picture in the viewer.
-    private func click(_ image: MacImage, _ flags: UIKeyModifierFlags, _ rows: [MacImage]) {
+    private func click(_ image: MacImage, _ flags: NSEvent.ModifierFlags, _ rows: [MacImage]) {
         let command = flags.contains(.command), shift = flags.contains(.shift)
         let now = Date()
         if !command, !shift, let last = lastClick, last.id == image.id, now.timeIntervalSince(last.at) < 0.5 {

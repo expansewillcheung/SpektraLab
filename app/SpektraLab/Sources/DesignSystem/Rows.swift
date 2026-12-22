@@ -5,7 +5,7 @@
 //  Settings are all made of these.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// `group_box`: a rounded card that rows sit in.
 struct GroupBox<Content: View>: View {

@@ -518,7 +518,7 @@ struct StockPreviewRow: View {
         return StripCard(compact: compact, selected: selected, live: live) {
             Rectangle().fill(stock?.color ?? Theme.card)
             if let image = state?.image {
-                Image(uiImage: image).resizable().scaledToFill()
+                Image(frame: image).resizable().scaledToFill()
                     .frame(width: size.width, height: size.height).clipped()
             }
             StripCardCaption(title: card.shownName,

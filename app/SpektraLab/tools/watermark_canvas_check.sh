@@ -13,7 +13,7 @@
 # marks and preferences are never read or written. A run that prints nothing new for 300 s is killed and red.
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-raw=""; out="$here/build/watermark-canvas-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"; keep=0
+raw=""; out="$here/build/watermark-canvas-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"; keep=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) out=$2; shift 2 ;;

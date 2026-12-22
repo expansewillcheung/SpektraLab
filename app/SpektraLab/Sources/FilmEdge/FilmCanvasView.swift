@@ -21,7 +21,7 @@
 
 import CoreImage
 import SwiftUI
-import UIKit
+import AppKit
 
 struct FilmCanvasView: View, Animatable {
     enum Style { case guide, developed }
@@ -52,7 +52,7 @@ struct FilmCanvasView: View, Animatable {
 
     @Environment(\.displayScale) private var scale
     @Environment(\.isSnapshot) private var isSnapshot
-    @State private var image: UIImage?
+    @State private var image: FrameImage?
 
     nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
         get { AnimatablePair(nudge.width, nudge.height) }
@@ -100,7 +100,7 @@ struct FilmCanvasView: View, Animatable {
 struct FilmPainter {
     let geometry: FilmGeometry
     var style: FilmCanvasView.Style
-    var image: UIImage?
+    var image: FrameImage?
     var sourceSize: CGSize
     var framing: Geometry
     var handles: Bool
@@ -219,7 +219,7 @@ struct FilmPainter {
         // The cut is made in the corrected frame (`Keystone`), which no affine map reaches: the
         // picture is re-projected first, as the host's cut re-projects the decode (`HostCut`).
         let drawn = framing.hasPerspective ? Self.corrected(image, by: framing, sourceSize: sourceSize) : image
-        p.draw(Image(uiImage: drawn), in: CGRect(origin: .zero, size: sourceSize))
+        p.draw(Image(frame: drawn), in: CGRect(origin: .zero, size: sourceSize))
     }
 
     /// A picture re-projected by a geometry's Vertical and Horizontal, at its
@@ -228,7 +228,7 @@ struct FilmPainter {
     /// of it, and a homography conjugated by a scale is the same keystone at
     /// that scale, so the four corners are scaled across. One render a picture
     /// and perspective, kept: the guide is drawn again on every drag event.
-    static func corrected(_ image: UIImage, by g: Geometry, sourceSize: CGSize) -> UIImage {
+    static func corrected(_ image: FrameImage, by g: Geometry, sourceSize: CGSize) -> FrameImage {
         let key = "\(ObjectIdentifier(image).hashValue)|\(g.vertical)|\(g.horizontal)|\(sourceSize.width)x\(sourceSize.height)" as NSString
         // The entry holds the picture it was made of, so its address cannot be another's while it is kept.
         if let kept = correctedCache.object(forKey: key), kept.source === image { return kept.made }
@@ -250,15 +250,15 @@ struct FilmPainter {
         let frame = CGRect(origin: .zero, size: size)
         guard let made = filter?.outputImage?.cropped(to: frame).clampedToExtent().cropped(to: frame),
               let out = correctedContext.createCGImage(made, from: frame) else { return image }
-        let result = UIImage(cgImage: out, scale: image.scale, orientation: .up)
+        let result = FrameImage(cgImage: out, scale: image.scale, orientation: .up)
         correctedCache.setObject(Corrected(source: image, made: result), forKey: key)
         correctedCount = min(correctedCount + 1, correctedCache.countLimit)
         return result
     }
 
     private final class Corrected {
-        let source: UIImage, made: UIImage
-        init(source: UIImage, made: UIImage) { self.source = source; self.made = made }
+        let source: FrameImage, made: FrameImage
+        init(source: FrameImage, made: FrameImage) { self.source = source; self.made = made }
     }
 
     nonisolated(unsafe) private static let correctedCache: NSCache<NSString, Corrected> = {

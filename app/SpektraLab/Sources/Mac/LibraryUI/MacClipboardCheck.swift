@@ -33,7 +33,7 @@
 //  Not in a release build.
 
 #if DEBUG
-import UIKit
+import AppKit
 
 @MainActor
 enum MacClipboardCheck {

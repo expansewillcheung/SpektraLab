@@ -37,7 +37,7 @@ enum LightTableShaders {
 
     static func library(_ device: MTLDevice) throws -> MTLLibrary {
         let options = MTLCompileOptions()
-        if #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *) {
+        if #available(macOS 15.0, *) {
             options.mathMode = .safe
             options.mathFloatingPointFunctions = .precise
         } else {

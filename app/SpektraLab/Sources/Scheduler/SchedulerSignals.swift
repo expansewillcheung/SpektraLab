@@ -7,7 +7,7 @@
 //  `RenderQueue.frontend`.
 
 import Foundation
-import UIKit
+import AppKit
 
 @MainActor
 final class SchedulerSignals {

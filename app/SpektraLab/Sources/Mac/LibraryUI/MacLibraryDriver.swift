@@ -18,7 +18,7 @@
 #if DEBUG
 import notify
 import ObjectiveC
-import UIKit
+import AppKit
 
 @MainActor
 enum MacLibraryDriver {

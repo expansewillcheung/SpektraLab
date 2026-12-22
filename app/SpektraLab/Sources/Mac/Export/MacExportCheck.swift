@@ -38,7 +38,7 @@
 #if DEBUG
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 
 @MainActor

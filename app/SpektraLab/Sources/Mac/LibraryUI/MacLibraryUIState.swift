@@ -7,7 +7,7 @@
 
 import Observation
 import SwiftUI
-import UIKit
+import AppKit
 
 @MainActor
 enum MacLibraryUI {
@@ -29,7 +29,7 @@ extension CatalogSourcesStore: MacDevelopRefreshing {}
 /// point is drawn at 77 % of a Mac's, so a Mac figure is written `pt(x)`.
 @MainActor
 enum MacMetric {
-    static let scale: CGFloat = UIDevice.current.userInterfaceIdiom == .mac ? 1 : 0.77
+    static let scale: CGFloat = 1
     static func pt(_ mac: CGFloat) -> CGFloat { (mac / scale).rounded(.toNearestOrEven) }
     static func font(_ mac: CGFloat, _ weight: Font.Weight = .regular) -> Font { Theme.Font.ui(mac / scale, weight) }
 

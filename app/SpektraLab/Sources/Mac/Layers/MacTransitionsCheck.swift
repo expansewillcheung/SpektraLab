@@ -36,7 +36,7 @@
 import CoreFoundation
 import Foundation
 import QuartzCore
-import UIKit
+import AppKit
 
 /// The main run loop's awake spans, and the first commit at which a state reads as shown.
 @MainActor

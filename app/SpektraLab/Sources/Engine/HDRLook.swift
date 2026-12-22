@@ -88,7 +88,7 @@ extension HDRRendition {
         let peak = pow(max(look.curve.headroom, 1), min(1, max(0, weight)))
         if display { pageMakes &+= 1 }
         // A page's: UIKit's HDR form made on the GPU (`hg_apply_pq`), in the space ImageIO's own decode gives.
-        if display, #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *), let space = hdrSpace {
+        if display, #available(macOS 15.0, *), let space = hdrSpace {
             try run(image, tables: look.tables, sigma: pageSigma(image, look), into: .pq(out, weight: weight), device: device)
             let held = Unmanaged.passRetained(out as AnyObject)
             guard let provider = CGDataProvider(dataInfo: held.toOpaque(), data: out.contents(), size: w * h * 8,
@@ -127,7 +127,7 @@ extension HDRRendition {
     /// space — taken once from a decode of a 4 × 4 gain-mapped HEIF made here, as ImageIO makes it — and marked
     /// with its peak. Nil before macOS 15 or where the space cannot be had (the linear picture is shown).
     static func displayed(_ linear: CGImage, headroom: Double) -> CGImage? {
-        guard #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *), let space = hdrSpace else { return nil }
+        guard #available(macOS 15.0, *), let space = hdrSpace else { return nil }
         let w = linear.width, h = linear.height
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 16, bytesPerRow: w * 8, space: space,
                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder16Little.rawValue)
@@ -141,7 +141,7 @@ extension HDRRendition {
 
     /// The colour space ImageIO's HDR decode gives a gain-mapped picture on this system (see `displayed`).
     static let hdrSpace: CGColorSpace? = {
-        guard #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *) else { return nil }
+        guard #available(macOS 15.0, *) else { return nil }
         let n = 4
         guard let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
                                   space: CGColorSpace(name: CGColorSpace.displayP3)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)

@@ -29,7 +29,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import SwiftUI
-import UIKit
+import AppKit
 
 @MainActor
 enum MacBatchDevelopCheck {

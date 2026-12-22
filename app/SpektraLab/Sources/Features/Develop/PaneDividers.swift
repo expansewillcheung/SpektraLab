@@ -7,7 +7,7 @@
 //  Marked in place as "Mac change ".
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// A crop made in the develop page rather than on a page of its own (the owner: "we don't need another
 /// page that pops up"): the column's controls are the crop's, and the crop is over the picture, until
@@ -209,8 +209,8 @@ enum MacCursor {
 
     private static let eyedropperCursor: NSObject? = {
         let side: CGFloat = 22
-        let config = UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
-        guard let symbol = UIImage(systemName: "eyedropper", withConfiguration: config) else { return nil }
+        let config = FrameImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+        guard let symbol = FrameImage(systemName: "eyedropper", withConfiguration: config) else { return nil }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         let png = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).pngData { _ in

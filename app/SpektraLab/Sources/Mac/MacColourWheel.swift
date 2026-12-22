@@ -31,7 +31,7 @@
 //  The pointer is a crosshair over the disc and an up-down arrow over an arc.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// The wheel's arithmetic, free of views. Angles are in degrees, counterclockwise from the right, y up.
 enum MacColourWheel {
@@ -211,9 +211,9 @@ struct MacColourWheelControl: View {
         .onDisappear { if press.map({ !$0.spent }) == true { session.endedEdit() }; press = nil }
     }
 
-    private func handle(_ state: UIGestureRecognizer.State, _ p: CGPoint, _ flags: UIKeyModifierFlags,
+    private func handle(_ state: UIGestureRecognizer.State, _ p: CGPoint, _ flags: NSEvent.ModifierFlags,
                         _ layout: MacColourWheel.Layout) {
-        let fine = flags.contains(.alternate)
+        let fine = flags.contains(.option)
         switch state {
         case .began:
             let value = session.shownAdjustments.colorBalance[zone]

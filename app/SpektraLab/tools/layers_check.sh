@@ -14,7 +14,7 @@ set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 [[ $# -ge 2 ]] || { echo "usage: tools/layers_check.sh FIRST SECOND [--out DIR] [--app PATH]"; exit 2; }
 first=$1; second=$2; shift 2
-out="$here/build/layers-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"
+out="$here/build/layers-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) out=$2; shift 2 ;;

@@ -19,7 +19,7 @@
 //  The model is `LUTLibrary` (`Services/LUTStore.swift`); the pass is `Layer2LUT`.
 
 import SwiftUI
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 
 extension OpenFrameSession {

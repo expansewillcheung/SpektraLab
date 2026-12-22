@@ -30,7 +30,7 @@
 //  it was a key press earlier.
 
 import SwiftUI
-import UIKit
+import AppKit
 import ObjectiveC
 
 struct MacEditCommands: Commands {

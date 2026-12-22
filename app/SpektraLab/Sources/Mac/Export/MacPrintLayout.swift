@@ -90,7 +90,7 @@ struct MacPrintLayoutRows: View {
         }
         .alert(naming == .new ? L("New Print Recipe") : L("Rename Print Recipe"),
                isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
-            TextField(layout.paper.title, text: $name).textInputAutocapitalization(.words)
+            TextField(layout.paper.title, text: $name)
             Button(L("Cancel"), role: .cancel) { naming = nil }
             Button(L("Save")) { commitName() }
         } message: {

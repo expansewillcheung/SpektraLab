@@ -225,7 +225,7 @@ struct SheetHost: ViewModifier {
         content.sheet(item: item) { route in
             SheetLevel(level: level, opened: route).appEnvironment(model)
         }
-        .fullScreenCover(item: page) { route in
+        .windowCover(item: page) { route in
             MacExportRoute(level: level, opened: route)
                 .interfaceScaled(.macPoints)                  // at the interface scale (InterfaceScale.swift, 2026-10-24)
                 .modifier(SheetHost(level: level + 1))      // a sheet over it, as over the window's sheet

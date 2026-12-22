@@ -13,7 +13,7 @@ name: Mac app, on whichever Mac comes
 
 on:
   push:
-    branches: ['claude/**']
+    branches: ['claude/**', '!claude/project-thread-fztlju']   # the native app's branch has native.yml
   workflow_dispatch:
 
 permissions:

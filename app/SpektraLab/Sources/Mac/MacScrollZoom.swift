@@ -30,7 +30,7 @@
 
 import ObjectiveC
 import SwiftUI
-import UIKit
+import AppKit
 
 struct MacScrollZoom: UIViewRepresentable {
     enum Phase { case began, changed, ended }

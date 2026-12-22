@@ -17,7 +17,7 @@
 //  The scene adds them: `.commands { DevelopMenuCommands(model: model) }` on the app's WindowGroup.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// What Undo and Redo do on the page in front. No "can undo": the items are never greyed (above), and a value that
 /// changed with Undo's state made the scene hand the commands a new value at every drag's press and lift, and AppKit

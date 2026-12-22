@@ -14,7 +14,7 @@
 //    mask layer's habit expect: the watermark's way in is its own disc, not a menu on +.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct WatermarkLayerRowView: View {
     let row: LayerRow

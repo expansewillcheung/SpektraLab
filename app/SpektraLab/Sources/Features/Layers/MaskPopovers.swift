@@ -110,7 +110,7 @@ struct MaskPeopleMenu: View {
                     row(p.number, title: L("Person \(p.number)"), trailing: nil) {
                         Group {
                             if let t = finding.thumbnails[p.number] {
-                                Image(uiImage: t).resizable().interpolation(.medium).aspectRatio(contentMode: .fill)
+                                Image(frame: t).resizable().interpolation(.medium).aspectRatio(contentMode: .fill)
                             } else {
                                 Theme.card
                             }

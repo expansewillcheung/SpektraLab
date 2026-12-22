@@ -37,7 +37,7 @@
 import Foundation
 import MetricKit
 import Observation
-import UIKit
+import AppKit
 
 /// The log, from anywhere in the app: a record noted here is in the session's
 /// file. Nothing where no log is kept (the drawings' own library, the
@@ -253,10 +253,10 @@ final class Diagnostics {
                 MainActor.assumeIsolated { run() }
             })
         }
-        on(UIApplication.didBecomeActiveNotification) { Log.note(.app, "active") }
-        on(UIApplication.willResignActiveNotification) { Log.note(.app, "inactive") }
-        on(UIApplication.didEnterBackgroundNotification) { [weak self] in self?.left() }
-        on(UIApplication.willTerminateNotification) { [weak self] in
+        on(NSApplication.didBecomeActiveNotification) { Log.note(.app, "active") }
+        on(NSApplication.willResignActiveNotification) { Log.note(.app, "inactive") }
+        on(NSApplication.didHideNotification) { [weak self] in self?.left() }
+        on(NSApplication.willTerminateNotification) { [weak self] in
             Log.note(.app, "terminate")
             self?.store?.flush()
         }

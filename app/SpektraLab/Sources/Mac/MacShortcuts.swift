@@ -3,7 +3,7 @@
 // same registrations. A registration belongs to a view, so an outgoing page cannot unregister its
 // replacement's key. Plain and shift-only commands use the same path as command-modified commands.
 import SwiftUI
-import UIKit
+import AppKit
 
 enum MacShortcut: String, CaseIterable {
     case browser, column, grid, crop, lightTable, compare, copy, copyChoosing, paste, reset, export
@@ -17,19 +17,19 @@ enum MacShortcut: String, CaseIterable {
     case previousSettings, exportAgain
 
     var bindings: [MacKeySpec] {
-        func k(_ input: String, _ flags: UIKeyModifierFlags = []) -> MacKeySpec { MacKeySpec(input: input, flags: flags) }
+        func k(_ input: String, _ flags: NSEvent.ModifierFlags = []) -> MacKeySpec { MacKeySpec(input: input, flags: flags) }
         switch self {
         case .original: return [k(" ")]
         // Capture One's own on the Mac (PRD-G §3; its support pages, 2026-11-13). Delete Variant has none there.
         case .newVariant: return [k(UIKeyCommand.f2)]
         case .cloneVariant: return [k(UIKeyCommand.f3)]
         // The app's own two (2026-12-22): ⌥⌘P for Previous, and Export's key with ⌥, for export without the page.
-        case .previousSettings: return [k("p", [.command, .alternate])]
-        case .exportAgain: return [k("d", [.command, .alternate, .shift])]
+        case .previousSettings: return [k("p", [.command, .option])]
+        case .exportAgain: return [k("d", [.command, .option, .shift])]
         case .red: return [k("-")]
         case .yellow: return [k("*")]
         case .green: return [k("+")]
-        case .browser: return [k("b", .command), k("b", [.command, .alternate])]
+        case .browser: return [k("b", .command), k("b", [.command, .option])]
         case .column: return [k("t", .command), k("s", [.command, .control])]
         case .grid: return [k("g")]
         case .crop: return [k("c")]
@@ -53,9 +53,9 @@ enum MacShortcut: String, CaseIterable {
         case .first: return [k(UIKeyCommand.inputHome, .command)]
         case .last: return [k(UIKeyCommand.inputEnd, .command)]
         case .filters: return [k("f", [.command, .shift])]
-        case .libraryTab: return [k("1", [.command, .alternate]), k("1", .command)]
-        case .filtersTab: return [k("2", [.command, .alternate]), k("2", .command)]
-        case .infoTab: return [k("3", [.command, .alternate]), k("3", .command)]
+        case .libraryTab: return [k("1", [.command, .option]), k("1", .command)]
+        case .filtersTab: return [k("2", [.command, .option]), k("2", .command)]
+        case .infoTab: return [k("3", [.command, .option]), k("3", .command)]
         case .fit: return [k(",")]
         case .actualSize: return [k(".")]
         case .zoomIn: return [k("+", .command), k("=", .command)]
@@ -68,8 +68,8 @@ enum MacShortcut: String, CaseIterable {
         case .tableActual: return [k("."), k("1")]
         case .tableZoomIn: return [k("+", .command), k("=", .command), k("="), k("+")]
         case .tableZoomOut: return [k("-", .command), k("-")]
-        case .tableRight: return [k("r", [.command, .alternate]), k("r")]
-        case .tableLeft: return [k("l", [.command, .alternate]), k("r", .shift)]
+        case .tableRight: return [k("r", [.command, .option]), k("r")]
+        case .tableLeft: return [k("l", [.command, .option]), k("r", .shift)]
         }
     }
 
@@ -135,10 +135,10 @@ enum MaskKey: CaseIterable {
     case showMask, maskAlone, brush, eraser, smaller, larger, softer, harder, putDown
 
     var specs: [MacKeySpec] {
-        func k(_ input: String, _ flags: UIKeyModifierFlags = []) -> MacKeySpec { MacKeySpec(input: input, flags: flags) }
+        func k(_ input: String, _ flags: NSEvent.ModifierFlags = []) -> MacKeySpec { MacKeySpec(input: input, flags: flags) }
         switch self {
         case .showMask: return [k("m")]
-        case .maskAlone: return [k("m", .alternate), k("µ", .alternate)]
+        case .maskAlone: return [k("m", .option), k("µ", .option)]
         case .brush: return [k("b")]
         case .eraser: return [k("e")]
         case .smaller: return [k("[")]
@@ -180,8 +180,8 @@ struct MacShortcutButton: View {
 /// Includes every modifier, not just Shift: ⌘← and ← are different commands.
 struct MacKeySpec: Hashable {
     let input: String
-    let flags: UIKeyModifierFlags
-    init(input: String, flags: UIKeyModifierFlags = []) { self.input = input; self.flags = flags }
+    let flags: NSEvent.ModifierFlags
+    init(input: String, flags: NSEvent.ModifierFlags = []) { self.input = input; self.flags = flags }
     init(_ key: KeyEquivalent, modifiers: EventModifiers) {
         switch key {
         case .upArrow: input = UIKeyCommand.inputUpArrow
@@ -192,9 +192,9 @@ struct MacKeySpec: Hashable {
         case .escape: input = UIKeyCommand.inputEscape
         default: input = String(key.character)
         }
-        var flags: UIKeyModifierFlags = []
+        var flags: NSEvent.ModifierFlags = []
         if modifiers.contains(.command) { flags.insert(.command) }
-        if modifiers.contains(.option) { flags.insert(.alternate) }
+        if modifiers.contains(.option) { flags.insert(.option) }
         if modifiers.contains(.control) { flags.insert(.control) }
         if modifiers.contains(.shift) { flags.insert(.shift) }
         self.flags = flags
@@ -202,7 +202,7 @@ struct MacKeySpec: Hashable {
     init?(_ command: UIKeyCommand) {
         guard let input = command.input else { return nil }
         self.input = input
-        flags = command.modifierFlags.intersection([.command, .alternate, .control, .shift])
+        flags = command.modifierFlags.intersection([.command, .option, .control, .shift])
     }
     func hash(into h: inout Hasher) { h.combine(input); h.combine(flags.rawValue) }
 

@@ -16,7 +16,7 @@
 //  crosses a row. Mac only.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 extension View {
     /// Mac only: the wheel and the trackpad move the horizontal scroll view this content is in.
@@ -415,7 +415,7 @@ final class StripIndicator {
         self.scroll = scroll
         bar.accessibilityIdentifier = "v5.develop.grid.indicator"
         bar.isUserInteractionEnabled = false
-        bar.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.42) : UIColor(white: 0, alpha: 0.38) }
+        bar.backgroundColor = NSColor { $0.userInterfaceStyle == .dark ? NSColor(white: 1, alpha: 0.42) : NSColor(white: 0, alpha: 0.38) }
         bar.layer.cornerRadius = Self.width / 2
         bar.alpha = 0
         scroll.showsVerticalScrollIndicator = false

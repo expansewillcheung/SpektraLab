@@ -43,7 +43,7 @@ import Foundation
 import ImageIO
 import Metal
 import SwiftUI
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 
 @MainActor

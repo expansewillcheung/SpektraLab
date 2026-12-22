@@ -787,7 +787,7 @@ extension UIResponder {
 /// the field editing; Return, Esc and Tab still end it (`MacGestureCompat`).
 struct MacEndEditingOnClick: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *), !MacGestureCompat.forcedLegacy {
+        if #available(macOS 15.0, *), !MacGestureCompat.forcedLegacy {
             content.gesture(MacEndEditingRecognizer())
         } else {
             content
@@ -795,7 +795,7 @@ struct MacEndEditingOnClick: ViewModifier {
     }
 }
 
-@available(iOS 18.0, *)
+@available(macOS 15.0, *)
 struct MacEndEditingRecognizer: UIGestureRecognizerRepresentable {
     final class Tap: UITapGestureRecognizer, UIGestureRecognizerDelegate {
         override init(target: Any?, action: Selector?) {

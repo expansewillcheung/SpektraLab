@@ -17,7 +17,7 @@
 import Foundation
 import ImageIO
 import Observation
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 
 @MainActor
@@ -130,7 +130,7 @@ final class CatalogSourcesStore: MacLibraryData {
             save()
         }
         // On activation the selected source is looked at again (cheap when nothing changed).
-        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
                                                                 object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }

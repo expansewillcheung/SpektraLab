@@ -59,7 +59,7 @@ enum HDRGainMap {
     /// window was on. So this is the system's gate only (files, a slide's stretch: `HDRGain.isSlide`), and the
     /// screen's is `FeatureFlags.screenShowsHDR` (controls, the canvas: `HDRLook.of`, `HDRDisplays`).
     static var supported: Bool {
-        if #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *) { return true }
+        if #available(macOS 15.0, *) { return true }
         return false
     }
 
@@ -139,7 +139,7 @@ enum HDRGainMap {
     /// The map added to a destination the picture was already added to (`ExportWriter.write`'s `gainMap`).
     /// ImageIO's ISO gain map is macOS 15 (Catalyst 18); before, it is refused (the build's deployment floor is lower).
     static func attach(_ a: Attachment, to destination: CGImageDestination, gamma: Double = 1) throws {
-        guard #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *) else { throw Failure.write("ISO gain maps need iOS 18") }
+        guard #available(macOS 15.0, *) else { throw Failure.write("ISO gain maps need iOS 18") }
         let m = a.map
         guard m.codes.count == m.width * m.height else { throw Failure.write("\(m.codes.count) codes for a \(m.width) × \(m.height) map") }
         let description: [CFString: Any] = [kCGImagePropertyWidth: m.width, kCGImagePropertyHeight: m.height,
@@ -153,13 +153,13 @@ enum HDRGainMap {
 
     /// Whether a written file carries an ISO gain map.
     static func present(in source: CGImageSource) -> Bool {
-        guard #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *) else { return false }
+        guard #available(macOS 15.0, *) else { return false }
         return CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeISOGainMap) != nil
     }
 
     /// A written file's map, as its description gives it: width × height. Nil without one.
     static func size(in source: CGImageSource) -> (width: Int, height: Int)? {
-        guard #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *),
+        guard #available(macOS 15.0, *),
               let info = CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeISOGainMap) as? [CFString: Any],
               let d = info[kCGImageAuxiliaryDataInfoDataDescription] as? [CFString: Any],
               let w = d[kCGImagePropertyWidth] as? Int, let h = d[kCGImagePropertyHeight] as? Int else { return nil }

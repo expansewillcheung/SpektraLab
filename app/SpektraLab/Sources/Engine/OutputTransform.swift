@@ -169,7 +169,7 @@ final class OutputTransformer {
             let options = MTLCompileOptions()
             // Safe math, as the engine's own kernels are compiled: no reassociation, no contraction
             // the source does not ask for, and the library's precise functions.
-            if #available(iOS 18.0, macCatalyst 18.0, *) {
+            if #available(macOS 15.0, *) {
                 options.mathMode = .safe
                 options.mathFloatingPointFunctions = .precise
             } else {

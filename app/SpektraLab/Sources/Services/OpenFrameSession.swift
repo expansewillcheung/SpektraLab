@@ -65,7 +65,7 @@
 import CoreGraphics
 import Foundation
 import Observation
-import UIKit
+import AppKit
 import os
 
 @MainActor
@@ -195,7 +195,7 @@ final class OpenFrameSession {
     /// memory. Nil until the first lands — the page shows the frame's kept
     /// develop until then — and with an engine that makes no picture.
     private(set) var developed: DevelopedPicture?
-    @ObservationIgnored private var developedImage: UIImage?
+    @ObservationIgnored private var developedImage: FrameImage?
     @ObservationIgnored private var opened = false
     /// The neutral-grey eyedropper that is waiting for a click on the picture, if one is (`NeutralPick`,
     /// `pickNeutral(at:)`, 2026-11-11). Nil when no eyedropper is out.
@@ -685,7 +685,7 @@ final class OpenFrameSession {
     }
 
     /// The engine finished a develop of this page's.
-    func landed(_ image: UIImage, stamp: String) {
+    func landed(_ image: FrameImage, stamp: String) {
         // A late picture for a page that has closed (its frame left: `close`) is not this page's any more; laid on a
         // session that is taken up again later it would stand in for a newer develop.
         guard opened else { return }

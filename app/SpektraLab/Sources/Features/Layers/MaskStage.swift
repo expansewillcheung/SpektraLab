@@ -19,7 +19,7 @@
 //  overlay of its layer is left off: the live drawing is the whole overlay until the exact one of the stroke lands.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct MaskStage: View {
     let session: OpenFrameSession
@@ -87,7 +87,7 @@ struct MaskStage: View {
                 // read here meanwhile: each of the stroke's overlays landing would make this view again (measured:
                 // ~15 ms of the main actor every third frame of a stroke in a Debug build).
             } else if let made = overlay.made, made.layer == layer?.id, (alone && made.mode == .alone) || (overlayShown && made.mode == .overlay) {
-                Image(uiImage: made.image).resizable().interpolation(.medium)
+                Image(frame: made.image).resizable().interpolation(.medium)
                     .frame(width: made.rect.width, height: made.rect.height)
                     .position(x: made.rect.midX, y: made.rect.midY)
                     .allowsHitTesting(false)

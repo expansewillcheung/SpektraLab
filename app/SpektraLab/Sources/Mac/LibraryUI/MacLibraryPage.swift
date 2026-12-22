@@ -67,25 +67,25 @@ struct MacLibraryPage: View {
             // One page per request (`MacLibraryBrowser.importRequest`), presented once the last page is off
             // the screen (`importPresented`): a new one is a new flow, never the page a Cancel is still
             // taking down, and a page closes only its own request.
-            .fullScreenCover(item: Binding(get: { browser.importPresented }, set: { if $0 == nil, let up = browser.importPresented { browser.closeImport(up.id) } })) { request in
+            .windowCover(item: Binding(get: { browser.importPresented }, set: { if $0 == nil, let up = browser.importPresented { browser.closeImport(up.id) } })) { request in
                 MacImportFlow(store: store, request: request.id) { browser.closeImport(request.id) }
                     .id(request.id)
                     .interfaceScaled(.macPoints)
                     .appEnvironment(model)
             }
-            .fullScreenCover(isPresented: Binding(get: { browser.exportAsked }, set: { browser.exportAsked = $0 })) {
+            .windowCover(isPresented: Binding(get: { browser.exportAsked }, set: { browser.exportAsked = $0 })) {
                 MacExportPage(store: store, images: store.images.filter { browser.selection.contains($0.id) }) { browser.exportAsked = false }
                     .interfaceScaled(.macPoints)
                     .appEnvironment(model)
             }
-            .fullScreenCover(item: Binding(get: { MacCulling.shared.request }, set: { MacCulling.shared.request = $0 })) { request in
+            .windowCover(item: Binding(get: { MacCulling.shared.request }, set: { MacCulling.shared.request = $0 })) { request in
                 MacCullPage(store: store, request: request) { MacCulling.shared.request = nil }
                     .interfaceScaled(.macPoints)
                     .appEnvironment(model)
             }
             // The SpektraLab Library becoming a catalog, once (`MacLibraryMove`, 2026-10-24): offered at
             // the store's start while the app library has frames no catalog took.
-            .fullScreenCover(isPresented: Binding(get: { store.move.showsPage }, set: { if !$0 { store.move.dismiss() } })) {
+            .windowCover(isPresented: Binding(get: { store.move.showsPage }, set: { if !$0 { store.move.dismiss() } })) {
                 MacLibraryMovePage(move: store.move)
                     .interfaceScaled(.macPoints)
                     .appEnvironment(model)
@@ -112,7 +112,6 @@ struct MacLibraryPage: View {
                             dragStart = nil
                             PaneDividers.shared.save()   // the one column, kept for both pages
                         })
-                    .hoverEffect(.highlight)
             }
     }
 

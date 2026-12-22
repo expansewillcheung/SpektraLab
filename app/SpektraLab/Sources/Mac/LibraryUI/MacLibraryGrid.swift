@@ -12,7 +12,7 @@
 //  page's grid (`Sources/Mac/Import`, 2026-10-24).
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// What the browser's own bar shows. `.full` is the library's header — sidebar, viewer, loupe, sort,
 /// size, search, the count. `.slim` is the develop page's (the owner, 2026-10-26: the shared bar above
@@ -122,8 +122,8 @@ struct MacLibraryGrid: View {
 
     /// Which of the header's parts fit in `width` (this page's points).
     private func slimFit(width: CGFloat) -> (sort: Bool, slider: Bool, selection: Bool) {
-        func w(_ s: String, _ size: CGFloat, _ weight: UIFont.Weight) -> CGFloat {
-            ceil((s as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size / MacMetric.scale, weight: weight)]).width)
+        func w(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight) -> CGFloat {
+            ceil((s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size / MacMetric.scale, weight: weight)]).width)
         }
         let gap = MacMetric.pt(8)
         let count = w(countText, 13, .semibold)
@@ -365,7 +365,7 @@ struct MacLibraryGrid: View {
             .frame(width: layout.cellWidth, alignment: .center)
     }
 
-    private func click(_ image: MacImage, _ flags: UIKeyModifierFlags) {
+    private func click(_ image: MacImage, _ flags: NSEvent.ModifierFlags) {
         let command = flags.contains(.command), shift = flags.contains(.shift)
         let now = Date()
         // A second click on the same cell within the system's double-click time: open it.
@@ -644,7 +644,7 @@ struct MacFileThumb: View {
     let url: URL
     let box: CGSize
     @Environment(\.displayScale) private var scale
-    @State private var image: UIImage?
+    @State private var image: FrameImage?
     /// ImageIO could not make one (a file it cannot read, or cannot reach): said, not left loading.
     @State private var failed = false
 
@@ -652,7 +652,7 @@ struct MacFileThumb: View {
         let px = PictureLoading.maxPixel(points: max(box.width, box.height), scale: scale) ?? 256
         ZStack {
             if let image {
-                Image(uiImage: image).resizable().aspectRatio(contentMode: .fit)
+                Image(frame: image).resizable().aspectRatio(contentMode: .fit)
             } else {
                 RoundedRectangle(cornerRadius: 2, style: .continuous).fill(Theme.plot)
                     .frame(width: box.width * 0.9, height: box.width * 0.6)
@@ -712,14 +712,14 @@ final class MacCameraCrops {
     /// `image` (a file's preview, turned as the file says) cut to the camera's crop; as it is with none,
     /// with no reading, and where the preview is already of the crop and not of the whole picture (a
     /// camera that wrote its preview cut: `CameraCrop.previewIsCut`).
-    static func cut(_ image: UIImage, _ reading: CameraCrop.Reading?) -> UIImage {
+    static func cut(_ image: FrameImage, _ reading: CameraCrop.Reading?) -> FrameImage {
         guard let reading, let crop = reading.crop, let cg = image.cgImage else { return image }
         guard !CameraCrop.previewIsCut(width: cg.width, height: cg.height, reading) else { return image }
         let w = CGFloat(cg.width), h = CGFloat(cg.height)
         let r = CGRect(x: crop.x * w, y: crop.y * h, width: crop.width * w, height: crop.height * h).integral
             .intersection(CGRect(x: 0, y: 0, width: w, height: h))
         guard r.width >= 1, r.height >= 1, let out = cg.cropping(to: r) else { return image }
-        return UIImage(cgImage: out, scale: image.scale, orientation: image.imageOrientation)
+        return FrameImage(cgImage: out, scale: image.scale, orientation: image.imageOrientation)
     }
 }
 
@@ -982,7 +982,7 @@ struct MacMarquee {
     var now: CGPoint
     /// What was chosen when it began, and how it combines.
     var base: Set<MacImage.ID>
-    var flags: UIKeyModifierFlags
+    var flags: NSEvent.ModifierFlags
     var rect: CGRect {
         CGRect(x: min(start.x, now.x), y: min(start.y, now.y), width: abs(now.x - start.x), height: abs(now.y - start.y))
     }
@@ -991,7 +991,7 @@ struct MacMarquee {
     /// True when a marquee began (the grid then takes the keyboard back from a field).
     @MainActor
     static func drive(_ marquee: inout MacMarquee?, _ state: UIGestureRecognizer.State, _ point: (now: CGPoint, start: CGPoint),
-                      _ flags: UIKeyModifierFlags, layout: any MacGridGeometry, rows: [MacImage], browser: MacLibraryBrowser) -> Bool {
+                      _ flags: NSEvent.ModifierFlags, layout: any MacGridGeometry, rows: [MacImage], browser: MacLibraryBrowser) -> Bool {
         switch state {
         case .began:
             guard !layout.onPicture(point.start) else { marquee = nil; return false }
@@ -1032,7 +1032,7 @@ struct MacMarquee {
 
 /// A click with the modifier keys held as it landed (the event's own, through UIKit's tap recogniser).
 struct MacClick: ViewModifier {
-    let action: (UIKeyModifierFlags) -> Void
+    let action: (NSEvent.ModifierFlags) -> Void
     func body(content: Content) -> some View {
         content.macClick(action)
     }
@@ -1040,9 +1040,9 @@ struct MacClick: ViewModifier {
 
 /// A mouse or trackpad drag (a click held and moved; a scroll is the scroll view's): where it is now and
 /// where it began, in the view's own space, with the modifier keys.
-@available(iOS 18.0, *)
+@available(macOS 15.0, *)
 struct MacMarqueeRecognizer: UIGestureRecognizerRepresentable {
-    let action: (UIGestureRecognizer.State, (now: CGPoint, start: CGPoint), UIKeyModifierFlags) -> Void
+    let action: (UIGestureRecognizer.State, (now: CGPoint, start: CGPoint), NSEvent.ModifierFlags) -> Void
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let pan = UIPanGestureRecognizer()
         pan.maximumNumberOfTouches = 1
@@ -1068,7 +1068,7 @@ struct MacEmptyClick: ViewModifier {
 }
 
 /// A click and where it landed, in the view's own space.
-@available(iOS 18.0, *)
+@available(macOS 15.0, *)
 struct MacPointClickRecognizer: UIGestureRecognizerRepresentable {
     let action: (CGPoint) -> Void
     func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer { UITapGestureRecognizer() }
@@ -1092,9 +1092,9 @@ struct MacViewerGlyph: View {
     }
 }
 
-@available(iOS 18.0, *)
+@available(macOS 15.0, *)
 struct MacClickRecognizer: UIGestureRecognizerRepresentable {
-    let action: (UIKeyModifierFlags) -> Void
+    let action: (NSEvent.ModifierFlags) -> Void
     func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer { UITapGestureRecognizer() }
     func handleUIGestureRecognizerAction(_ recognizer: UITapGestureRecognizer, context: Context) {
         if recognizer.state == .ended { action(recognizer.modifierFlags) }

@@ -12,7 +12,7 @@
 # never moved); the owner's library and Capture One catalogs are never read, nor anything under ~/Documents. Exit 0 when every step held.
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-out="$here/build/import-c1-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"; keep=0
+out="$here/build/import-c1-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"; keep=0
 schema="$here/tools/fixtures/capture_one_16_8_schema.sql"
 while [[ $# -gt 0 ]]; do
   case "$1" in

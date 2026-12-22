@@ -116,7 +116,7 @@ struct DevelopWorkspace: View {
         .onChange(of: navigation.step) { _, _ in original = false; asksReset = false }
         .onChange(of: navigation.darkroom) { _, _ in original = false }
         .onChange(of: session.layer) { _, _ in original = false; asksReset = false }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in original = false; comparing = false }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in original = false; comparing = false }
         // Another frame on the same page (2.4.0 A2b, `DevelopPane.switchSession`): the page's own state as a page made
         // for it would start, the state the last frame's page carries (`switchFrame`'s opening) applied again.
         .onChange(of: frame.id) { _, _ in nextFrame() }

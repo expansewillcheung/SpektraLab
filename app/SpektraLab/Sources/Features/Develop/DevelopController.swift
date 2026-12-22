@@ -267,7 +267,7 @@ struct BrowserFilmstrip: View {
     /// The host's, for the Mac's multi-selection (`DevelopController.chosen`).
     @Environment(DevelopController.self) fileprivate var pad: DevelopController?
     /// A drag across the strip: where it began and is now (content space), and what was chosen before it.
-    @State private var sweep: (start: CGFloat, now: CGFloat, base: Set<LibraryFrame.ID>, flags: UIKeyModifierFlags)?
+    @State private var sweep: (start: CGFloat, now: CGFloat, base: Set<LibraryFrame.ID>, flags: NSEvent.ModifierFlags)?
     /// The strip's visible width: the empty space after the last tile is the strip's too.
     @State private var width: CGFloat = 0
 
@@ -355,7 +355,7 @@ extension BrowserFilmstrip {
             .accessibilityIdentifier("pad.filmstrip.\(index)")
     }
 
-    private func click(_ id: LibraryFrame.ID, _ flags: UIKeyModifierFlags) {
+    private func click(_ id: LibraryFrame.ID, _ flags: NSEvent.ModifierFlags) {
         guard let pad else { select(id); return }
         if flags.contains(.shift) { pad.extend(to: id, adding: flags.contains(.command)) }
         else if flags.contains(.command) { pad.toggle(id) }
@@ -401,7 +401,7 @@ extension BrowserFilmstrip {
 /// a sweep too, the tiles filling the strip's height.
 private struct MacStripChoosing: ViewModifier {
     let strip: BrowserFilmstrip
-    @Binding var sweep: (start: CGFloat, now: CGFloat, base: Set<LibraryFrame.ID>, flags: UIKeyModifierFlags)?
+    @Binding var sweep: (start: CGFloat, now: CGFloat, base: Set<LibraryFrame.ID>, flags: NSEvent.ModifierFlags)?
     let width: CGFloat
 
     func body(content: Content) -> some View {
@@ -425,7 +425,7 @@ private struct MacStripChoosing: ViewModifier {
             }
     }
 
-    private func drive(_ state: UIGestureRecognizer.State, _ point: (now: CGPoint, start: CGPoint), _ flags: UIKeyModifierFlags) {
+    private func drive(_ state: UIGestureRecognizer.State, _ point: (now: CGPoint, start: CGPoint), _ flags: NSEvent.ModifierFlags) {
         guard let pad = strip.pad else { return }
         switch state {
         case .began:

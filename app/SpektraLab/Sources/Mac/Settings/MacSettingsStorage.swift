@@ -200,7 +200,7 @@ struct MacSettingsStorage: View {
             everyLibraryGroup
             MacSettingsGroup(title: L("Where")) {
                 MacSettingsRow(label: (ImportService.root.path as NSString).abbreviatingWithTildeInPath, last: true) {
-                    Button(L("Show in Finder")) { UIApplication.shared.open(ImportService.root) }
+                    Button(L("Show in Finder")) { NSWorkspace.shared.open(ImportService.root) }
                         .buttonStyle(MacSettingsButtonStyle())
                 }
             }
@@ -310,7 +310,7 @@ struct MacSettingsStorage: View {
                 MacSettingsRow(label: (home.folder.path as NSString).abbreviatingWithTildeInPath, last: true) {
                     // Finder opens the folder itself, inside the package: the package opened would be the
                     // catalog, opened by whichever SpektraLab Finder picks.
-                    Button(L("Show in Finder")) { UIApplication.shared.open(home.folder) }
+                    Button(L("Show in Finder")) { NSWorkspace.shared.open(home.folder) }
                         .buttonStyle(MacSettingsButtonStyle())
                         .disabled(!(previews.home == home && previews.hasFolder))
                 }

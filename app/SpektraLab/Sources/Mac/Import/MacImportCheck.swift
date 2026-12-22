@@ -42,7 +42,7 @@
 #if DEBUG
 import CryptoKit
 import Foundation
-import UIKit
+import AppKit
 
 @MainActor
 enum MacImportCheck {
@@ -429,7 +429,7 @@ enum MacImportCheck {
         try? fm.createDirectory(at: folder.appending(path: "sub"), withIntermediateDirectories: true)
         for i in 0..<12 {
             let picture = UIGraphicsImageRenderer(size: CGSize(width: 96, height: 64)).image { ctx in
-                UIColor(hue: CGFloat(i) / 12, saturation: 0.7, brightness: 0.9, alpha: 1).setFill()
+                NSColor(hue: CGFloat(i) / 12, saturation: 0.7, brightness: 0.9, alpha: 1).setFill()
                 ctx.fill(CGRect(x: 0, y: 0, width: 96, height: 64))
             }
             let name = String(format: "p%02d", i)
@@ -474,14 +474,14 @@ enum MacImportCheck {
         r.record("9a checks against the selection", 0, ["title_checked": title, "filtered": "\(filtered)", "after_uncheck": s.importTitle])
         s.close()
 
-        #if targetEnvironment(macCatalyst)
+        #if os(macOS)
         await pageChecks(r, store: store, out: out, folder: folder, paths: paths)
         #else
         r.notRun.append("9b the page by a hand's events: Mac only")
         #endif
     }
 
-    #if targetEnvironment(macCatalyst)
+    #if os(macOS)
     /// 9b–9f, on the page presented over the library, by events posted into the app's own queue.
     private static func pageChecks(_ r: Report, store: any MacLibraryData, out: URL, folder: URL,
                                    paths: ([MacImage]) -> Set<String>) async {
@@ -846,7 +846,7 @@ enum MacImportCheck {
         try? fm.removeItem(at: folder)
         for dir in ["sub", "CaptureOne/Cache"] { try? fm.createDirectory(at: folder.appending(path: dir), withIntermediateDirectories: true) }
         let picture = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 48)).image { ctx in
-            UIColor.orange.setFill()
+            NSColor.orange.setFill()
             ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
         }
         let jpeg = picture.jpegData(compressionQuality: 0.9) ?? Data()

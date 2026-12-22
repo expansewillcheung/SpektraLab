@@ -1,7 +1,7 @@
 //  RootView.swift — the Library as home, and everything presented from it.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct RootView: View {
     @Environment(AppServices.self) private var model
@@ -16,7 +16,7 @@ struct RootView: View {
         .onChange(of: router.path) { old, new in NSLog("[navtrace] path %@ -> %@", String(describing: old), String(describing: new)) }
         #endif
         .modifier(SheetHost(level: 0, active: router.cover == nil))
-        .fullScreenCover(item: $router.cover) { cover in
+        .windowCover(item: $router.cover) { cover in
             CoverContent(route: cover)
                 .modifier(SheetHost(level: 0))
                 .appEnvironment(model)
@@ -61,7 +61,7 @@ struct RootView: View {
         .onAppear { MacBatchDevelopCheck.startIfAsked(model: model) }    // the Mac: `--batch-develop-check <dir>` (Develop with Defaults)
         .onAppear { MacRelinkCheck.startIfAsked(model: model) }          // the Mac: `--relink-check <dir>` (Locate Missing Originals)
         #endif
-        #if targetEnvironment(macCatalyst)
+        #if os(macOS)
         // The film and paper browser's cost (`--stock-perf-check <dir>`), in Release as in Debug: a scratch home only.
         .onAppear { MacStockPerfCheck.startIfAsked(model: model) }
         #endif

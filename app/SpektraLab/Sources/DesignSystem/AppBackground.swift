@@ -21,7 +21,7 @@
 //  every page redraws at once, its state kept. An reference device never reads any of this (`Theme.tone`).
 
 import SwiftUI
-import UIKit
+import AppKit
 import os
 
 enum AppBackground {
@@ -111,7 +111,7 @@ enum AppBackground {
     /// A `Color`'s sRGB value (what a colour picker hands back).
     static func hex(of color: Color) -> UInt32 {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        let ui = UIColor(color)
+        let ui = NSColor(color)
         let srgb = ui.cgColor.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)
         if let c = srgb?.components, c.count >= 3 { r = c[0]; g = c[1]; b = c[2] } else { ui.getRed(&r, green: &g, blue: &b, alpha: &a) }
         func byte(_ x: CGFloat) -> UInt32 { UInt32((min(max(x, 0), 1) * 255).rounded()) }

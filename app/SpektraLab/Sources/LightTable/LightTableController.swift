@@ -34,7 +34,7 @@ import Foundation
 import Metal
 import Observation
 import QuartzCore
-import UIKit
+import AppKit
 
 @MainActor
 @Observable

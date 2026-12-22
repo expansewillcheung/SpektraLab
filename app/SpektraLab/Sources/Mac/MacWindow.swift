@@ -3,7 +3,7 @@
 //  answers `.column` for any Mac window (WindowLayoutRule.swift), so a tall window is the column too —
 //  never the window's stack, never the host's pages.
 
-import UIKit
+import AppKit
 
 enum MacWindow {
     /// In the scene's points (scene points, drawn at 0.77 of a Mac point): 1,100 × 700 is 847 × 539 Mac

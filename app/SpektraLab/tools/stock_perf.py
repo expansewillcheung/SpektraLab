@@ -46,7 +46,7 @@ SHOWN = ["rendered", "from_memory", "from_disk", "plans", "card_bodies", "grid_b
 
 
 def app_path(config, root=HERE):
-    return os.path.join(root, "build", "DerivedData", "Build", "Products", f"{config}-maccatalyst", "SpektraLab.app")
+    return os.path.join(root, "build", "DerivedData", "Build", "Products", f"{config}", "SpektraLab.app")
 
 
 def parse(log):
@@ -169,7 +169,7 @@ def build_revision(rev, configs, base):
     step("project", ["python3", "gen_project.py"], app)
     for config in configs:
         step(f"{config} build", ["xcodebuild", "-project", "SpektraLab.xcodeproj", "-scheme", "SpektraLab", "-configuration", config,
-                                 "-destination", "platform=macOS,variant=Mac Catalyst", "-derivedDataPath", "build/DerivedData", "build"], app)
+                                 "-destination", "platform=macOS", "-derivedDataPath", "build/DerivedData", "build"], app)
     return sha, wt, app
 
 

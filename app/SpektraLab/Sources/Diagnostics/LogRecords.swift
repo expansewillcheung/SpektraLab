@@ -24,7 +24,7 @@
 //  A film or a paper is named as the app shows it, never by its profile's id.
 
 import Foundation
-import UIKit
+import AppKit
 
 extension Log {
     /// A frame, as the log names it: eight hex of its id.

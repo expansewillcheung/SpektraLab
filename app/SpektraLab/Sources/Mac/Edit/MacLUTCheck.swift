@@ -28,7 +28,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 @MainActor
 enum MacLUTCheck {
@@ -458,6 +458,6 @@ enum MacLUTCheck {
         return out
     }
 
-    private static func write(_ image: CGImage, _ url: URL) { try? UIImage(cgImage: image).pngData()?.write(to: url) }
+    private static func write(_ image: CGImage, _ url: URL) { try? FrameImage(cgImage: image).pngData()?.write(to: url) }
 }
 #endif

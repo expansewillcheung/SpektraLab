@@ -218,8 +218,8 @@ struct MacBatchDevelopStatus: View {
         let b = MacBatchDevelop.shared
         guard b.showsInStrip else { return 0 }
         let size = Self.size / MacMetric.scale
-        func w(_ s: String, _ weight: UIFont.Weight = .regular) -> CGFloat {
-            ceil((s as NSString).size(withAttributes: [.font: UIFont.monospacedDigitSystemFont(ofSize: size, weight: weight)]).width)
+        func w(_ s: String, _ weight: NSFont.Weight = .regular) -> CGFloat {
+            ceil((s as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)]).width)
         }
         let gap = MacMetric.pt(5)
         if b.isRunning { return MacMetric.pt(10) + gap + w(compact ? b.shortLine : b.line) + gap + w(L("Stop"), .medium) }

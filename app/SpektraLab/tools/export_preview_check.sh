@@ -17,7 +17,7 @@
 # 2026-12-01 (trap 16); it was seen red on 2.5.0 before the fix by hand, and --self-test does not break it again.
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-out="$here/build/export-preview-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"; keep=0; selftest=0
+out="$here/build/export-preview-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"; keep=0; selftest=0
 raw=""; refused=""
 while [[ $# -gt 0 ]]; do
   case "$1" in

@@ -34,7 +34,7 @@
 import Foundation
 import ImageIO
 import SwiftUI
-import UIKit
+import AppKit
 
 @MainActor
 enum MacLightTableCheck {
@@ -253,7 +253,7 @@ enum MacLightTableCheck {
                         ctx.cgContext.saveGState()
                         ctx.cgContext.clip(to: frame)
                         // only the table's own pixels: what is drawn over it stays (`lighter` keeps the brighter)
-                        UIImage(cgImage: still, scale: window.screen.scale, orientation: .up).draw(in: frame, blendMode: .lighten, alpha: 1)
+                        FrameImage(cgImage: still, scale: window.screen.scale, orientation: .up).draw(in: frame, blendMode: .lighten, alpha: 1)
                         ctx.cgContext.restoreGState()
                     }
                     metal = "laid in"
@@ -268,7 +268,7 @@ enum MacLightTableCheck {
     }
 
     /// The middle of `frame` is black in `image` (a Metal layer `drawHierarchy` could not see).
-    private static func isBlack(_ image: UIImage, in frame: CGRect) -> Bool {
+    private static func isBlack(_ image: FrameImage, in frame: CGRect) -> Bool {
         guard let cg = image.cgImage else { return false }
         let s = image.scale
         let probe = CGRect(x: (frame.midX - 20) * s, y: (frame.midY - 20) * s, width: 40 * s, height: 40 * s).integral
@@ -586,7 +586,7 @@ enum MacLightTableCheck {
             let image = table.still(size: table.viewport.size, scale: scale, inset: table.viewport.inset)
             table.still = false
             if let image {
-                try? UIImage(cgImage: image).pngData()?.write(to: out.appending(path: "measure-1to1-a6.png"))
+                try? FrameImage(cgImage: image).pngData()?.write(to: out.appending(path: "measure-1to1-a6.png"))
                 let half = table.model.half
                 let corner = table.viewport.toScreen(CGPoint(x: -half.width, y: half.height))
                 // a row 1 mm in from the top edge, from 2.5 mm in from each end (the left scale's own ticks are there)
@@ -880,19 +880,19 @@ enum MacLightTableCheck {
         let width: CGFloat = 220, row: CGFloat = 24
         let height = CGFloat(items.count) * row + 10
         let picture = UIGraphicsImageRenderer(size: CGSize(width: width, height: height)).image { ctx in
-            UIColor(white: 0.17, alpha: 1).setFill()
+            NSColor(white: 0.17, alpha: 1).setFill()
             UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: width, height: height), cornerRadius: 7).fill()
             var y: CGFloat = 5
             for item in items {
                 if item.title.isEmpty {
-                    UIColor(white: 1, alpha: 0.15).setFill()
+                    NSColor(white: 1, alpha: 0.15).setFill()
                     ctx.fill(CGRect(x: 10, y: y + row / 2, width: width - 20, height: 1))
                 } else {
-                    let a: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: UIColor.white]
+                    let a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.white]
                     (item.title as NSString).draw(at: CGPoint(x: 14, y: y + 4), withAttributes: a)
                     if let k = item.command as? UIKeyCommand {
                         let key = keyName(k)
-                        let ka: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: UIColor(white: 1, alpha: 0.5)]
+                        let ka: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor(white: 1, alpha: 0.5)]
                         let s = (key as NSString).size(withAttributes: ka)
                         (key as NSString).draw(at: CGPoint(x: width - 14 - s.width, y: y + 4), withAttributes: ka)
                     }

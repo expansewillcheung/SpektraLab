@@ -10,7 +10,7 @@
 //  a sheet under Catalyst is a window of its own. It is drawn by the app itself
 //  (drawHierarchy), so it needs no Screen Recording permission.
 
-import UIKit
+import AppKit
 import notify
 
 @MainActor

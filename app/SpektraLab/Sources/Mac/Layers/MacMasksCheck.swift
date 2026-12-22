@@ -36,7 +36,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Metal
-import UIKit
+import AppKit
 
 @MainActor
 enum MacMasksCheck {
@@ -668,7 +668,7 @@ enum MacMasksCheck {
             Language.shared.choose(lang)
             await pause(0.6)
             let size = MaskPageState.shared.noteSize
-            let font = UIFont.systemFont(ofSize: 11.5, weight: .regular)
+            let font = NSFont.systemFont(ofSize: 11.5, weight: .regular)
             let widths = [LayerStage.scene, .finished].map { Int((MaskRules.note($0) as NSString).size(withAttributes: [.font: font]).width.rounded(.up)) }
             r.check(size.height > 0 && size.height < font.lineHeight * 1.5,
                     "the \(stage.rawValue) note is one line in \(lang.rawValue)",
@@ -786,6 +786,6 @@ enum MacMasksCheck {
         return out
     }
 
-    static func write(_ image: CGImage, _ url: URL) { try? UIImage(cgImage: image).pngData()?.write(to: url) }
+    static func write(_ image: CGImage, _ url: URL) { try? FrameImage(cgImage: image).pngData()?.write(to: url) }
 }
 #endif

@@ -78,7 +78,7 @@ jobs:
         run: |
           python3 gen_project.py
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-            -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/DerivedData build -quiet
+            -destination 'platform=macOS' -derivedDataPath build/DerivedData build -quiet
 
       - name: gate.py full
         working-directory: app/SpektraLab

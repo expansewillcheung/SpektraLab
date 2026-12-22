@@ -30,7 +30,7 @@
 
 import Foundation
 import SwiftUI
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 
 @MainActor
@@ -343,7 +343,7 @@ struct MacImportDropZone: UIViewRepresentable {
             self.watch = watch
             super.init()
             // The app no longer in front: no drag of its is over it. (A backstop: the session's end is heard.)
-            for name in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
+            for name in [NSApplication.willResignActiveNotification, NSApplication.didHideNotification] {
                 observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                     MainActor.assumeIsolated { self?.interrupt("the app left the front") }
                 })

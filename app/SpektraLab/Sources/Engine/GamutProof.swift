@@ -19,7 +19,7 @@ import CoreGraphics
 import Foundation
 import Metal
 import Observation
-import UIKit
+import AppKit
 
 @MainActor
 @Observable
@@ -93,10 +93,10 @@ final class GamutProof {
     static var carriesMarks = true
     #endif
 
-    func proofed(_ image: UIImage, _ gamut: CanvasGamut?) -> UIImage {
+    func proofed(_ image: FrameImage, _ gamut: CanvasGamut?) -> FrameImage {
         guard let gamut, gamut.proofs, let cg = image.cgImage else { return image }
         let made = proofed(cg, gamut)
-        return made === cg ? image : UIImage(cgImage: made, scale: image.scale, orientation: image.imageOrientation)
+        return made === cg ? image : FrameImage(cgImage: made, scale: image.scale, orientation: image.imageOrientation)
     }
 
     #if SPK_ENGINE

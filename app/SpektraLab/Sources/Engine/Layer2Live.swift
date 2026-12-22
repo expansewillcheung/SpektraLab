@@ -44,7 +44,7 @@
 import CoreGraphics
 import Foundation
 import Observation
-import UIKit
+import AppKit
 import os
 
 @MainActor

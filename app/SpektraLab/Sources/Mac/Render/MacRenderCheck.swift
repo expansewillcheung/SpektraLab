@@ -35,7 +35,7 @@
 #if DEBUG
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 extension Notification.Name {
     /// A step along the develop page's strip (`DevelopWindowContent`), as ← → are: `object` the step.

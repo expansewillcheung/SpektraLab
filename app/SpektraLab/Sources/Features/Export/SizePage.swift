@@ -221,7 +221,6 @@ struct ExportSizePage: View {
                 HStack(spacing: 6) {
                     TextField("", text: edge == .long ? $longText : $shortText,
                               prompt: Text(hint[edge] ?? "").foregroundStyle(Theme.dim))
-                        .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                         .font(Theme.Font.ui(15, .medium)).monospacedDigit()
                         .foregroundStyle(Theme.text)
@@ -391,7 +390,6 @@ struct ExportSizePage: View {
     private func measureField(_ m: Measure) -> some View {
         let text = m == .width ? $widthText : $heightText
         return TextField("", text: text, prompt: Text(L("Free", as: "a print's side")).foregroundStyle(Theme.dim))
-            .keyboardType(.decimalPad)
             .multilineTextAlignment(.trailing)
             .font(Theme.Font.ui(15, .medium)).monospacedDigit()
             .foregroundStyle(Theme.text)
@@ -441,7 +439,6 @@ struct ExportSizePage: View {
                 Spacer(minLength: 6)
                 HStack(spacing: 6) {
                     TextField("", text: $ppiText, prompt: Text(String(recipe.ppi)).foregroundStyle(Theme.dim))
-                        .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                         .font(Theme.Font.ui(15, .medium)).monospacedDigit()
                         .foregroundStyle(Theme.text)

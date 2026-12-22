@@ -23,7 +23,7 @@
 #if DEBUG
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 @MainActor
 enum MacPairEntryCheck {
@@ -352,7 +352,7 @@ enum MacPairEntryCheck {
         for _ in 0..<300 where session.developedCGImage == nil { try? await Task.sleep(for: .milliseconds(100)) }
         if let canvas = session.developedCGImage {
             let edge = max(canvas.width, canvas.height)
-            try? UIImage(cgImage: canvas).pngData()?.write(to: out.appending(path: "canvas.png"))
+            try? FrameImage(cgImage: canvas).pngData()?.write(to: out.appending(path: "canvas.png"))
             if let file = await exported(model, pairID, longEdge: edge, as: out.appending(path: "export.png")) {
                 let d = difference(canvas, file)
                 r.check(d.mean <= 3 && d.worst <= 10, String(format: "A: the canvas is the export of the pair (16x16 block means: mean %.2f, worst %.2f codes; %dx%d against %dx%d)",

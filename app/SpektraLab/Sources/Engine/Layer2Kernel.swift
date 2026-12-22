@@ -54,7 +54,7 @@ enum Layer2Kernel {
     /// Safe math, as the engine's kernels and the output transform are compiled.
     static func options() -> MTLCompileOptions {
         let options = MTLCompileOptions()
-        if #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *) {
+        if #available(macOS 15.0, *) {
             options.mathMode = .safe
             options.mathFloatingPointFunctions = .precise
         } else {

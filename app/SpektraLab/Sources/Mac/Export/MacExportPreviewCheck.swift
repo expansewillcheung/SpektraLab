@@ -36,7 +36,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 @MainActor
 enum MacExportPreviewCheck {
@@ -164,7 +164,7 @@ enum MacExportPreviewCheck {
     }
 
     static func write(_ image: CGImage, _ url: URL) {
-        try? UIImage(cgImage: image).pngData()?.write(to: url)
+        try? FrameImage(cgImage: image).pngData()?.write(to: url)
     }
 
     // MARK: - the run

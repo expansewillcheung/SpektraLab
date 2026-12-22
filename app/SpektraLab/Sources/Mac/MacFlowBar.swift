@@ -16,7 +16,7 @@
 //  Mac only, `#if targetEnvironment(macCatalyst)`: PAGES.md.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct MacFlowBar: View {
     /// The bar's width: the column's.
@@ -79,8 +79,8 @@ struct MacFlowBar: View {
     }
 
     /// A line's width in the system font, as `Theme.Font.ui` draws it.
-    static func width(of text: String, size: CGFloat, weight: UIFont.Weight) -> CGFloat {
-        let font = UIFont.systemFont(ofSize: size, weight: weight)
+    static func width(of text: String, size: CGFloat, weight: NSFont.Weight) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: size, weight: weight)
         return ceil((text as NSString).size(withAttributes: [.font: font]).width)
     }
 }

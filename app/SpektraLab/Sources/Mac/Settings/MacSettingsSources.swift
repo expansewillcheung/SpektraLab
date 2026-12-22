@@ -373,7 +373,7 @@ struct MacSettingsSources: View {
     private func showInFinder(_ url: URL) {
         let isPackage = (try? url.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true
             || ["cocatalog", "spkcatalog"].contains(url.pathExtension.lowercased())
-        UIApplication.shared.open(isPackage ? url.deletingLastPathComponent() : url)
+        NSWorkspace.shared.open(isPackage ? url.deletingLastPathComponent() : url)
     }
 
     // MARK: folders linked the window's way

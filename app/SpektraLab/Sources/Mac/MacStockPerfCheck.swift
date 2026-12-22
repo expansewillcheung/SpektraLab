@@ -36,12 +36,12 @@
 //  argument, a scratch home (`CFFIXED_USER_HOME`) and a defaults suite of its own, so it can never touch a person's
 //  library or settings; without them it says so and exits.
 
-#if targetEnvironment(macCatalyst)
+#if os(macOS)
 import Darwin
 import Foundation
 import ImageIO
 import SwiftUI
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 
 @MainActor

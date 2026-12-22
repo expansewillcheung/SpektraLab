@@ -17,7 +17,7 @@
 # page: the frame in Develop with its watermark's row picked and at rest, the window captured into --out/captures.
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-raw=""; out="$here/build/watermark-export-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"; keep=0; memory=()
+raw=""; out="$here/build/watermark-export-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"; keep=0; memory=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) out=$2; shift 2 ;;

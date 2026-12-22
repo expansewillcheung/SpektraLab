@@ -14,7 +14,7 @@
 import ImageIO
 import Metal
 import SwiftUI
-import UIKit
+import AppKit
 
 enum LightTableHarness {
     /// The scene's frames: the demo library's given the formats the table must size, or a real
@@ -104,7 +104,7 @@ enum LightTableHarness {
         ctx.scaleBy(x: scale, y: -scale)
         ctx.translateBy(x: ring.centre.x, y: ring.centre.y)
         ctx.rotate(by: ring.angle)
-        ctx.setStrokeColor(UIColor(Theme.accent).cgColor)
+        ctx.setStrokeColor(NSColor(Theme.accent).cgColor)
         ctx.setLineWidth(1.5)
         ctx.addPath(CGPath(roundedRect: CGRect(x: -ring.size.width / 2, y: -ring.size.height / 2, width: ring.size.width, height: ring.size.height),
                            cornerWidth: 3, cornerHeight: 3, transform: nil))

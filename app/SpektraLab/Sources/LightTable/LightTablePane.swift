@@ -45,7 +45,7 @@
 
 import ImageIO
 import SwiftUI
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 
 struct LightTablePane: View {

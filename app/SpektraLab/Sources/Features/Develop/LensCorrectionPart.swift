@@ -22,7 +22,7 @@
 //    sliders). No 色像差, 衍射校正 or 锐度衰减 rows: nothing true stands behind them (decided 2026-11-13).
 
 import SwiftUI
-import UIKit
+import AppKit
 
 // MARK: - the part
 

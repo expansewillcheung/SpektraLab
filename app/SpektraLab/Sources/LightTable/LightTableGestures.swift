@@ -31,7 +31,7 @@
 //
 //  The page's own word for the loupe tool comes in as `loupeMode`.
 
-import UIKit
+import AppKit
 
 @MainActor
 final class LightTableGestures: NSObject, UIGestureRecognizerDelegate {

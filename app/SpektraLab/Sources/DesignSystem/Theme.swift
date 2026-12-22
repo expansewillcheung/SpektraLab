@@ -5,7 +5,7 @@
 //  interface through InterfaceScale, keeping controls and their contents together.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 enum Theme {
 
@@ -142,8 +142,8 @@ extension Theme {
     /// Mode and `light` in Light Mode (浅色模式, `AppAppearance`), resolved where it is drawn, by the traits
     /// it is drawn with.
     static func tone(dark: UInt32, light: UInt32) -> Color {
-        Color(uiColor: UIColor { traits in
-            UIColor(hex: traits.userInterfaceStyle == .light ? light : dark)
+        Color(nsColor: NSColor { traits in
+            NSColor(hex: traits.userInterfaceStyle == .light ? light : dark)
         })
     }
 
@@ -153,18 +153,18 @@ extension Theme {
     /// panel, card, plot, rule and wall keep their places around any ground. At the default ground,
     /// exactly `tone`.
     static func ground(dark: UInt32, light: UInt32) -> Color {
-        Color(uiColor: UIColor { traits in
+        Color(nsColor: NSColor { traits in
             _ = traits[AppGroundTrait.self]     // a chosen ground's change is a change of these traits
             let isLight = traits.userInterfaceStyle == .light
             let standard = isLight ? AppBackground.lightDefault : AppBackground.darkDefault
             let token = isLight ? light : dark
-            return UIColor(hex: AppBackground.derive(token, standard: standard, ground: AppBackground.ground(light: isLight),
+            return NSColor(hex: AppBackground.derive(token, standard: standard, ground: AppBackground.ground(light: isLight),
                                                      light: isLight))
         })
     }
 }
 
-extension UIColor {
+extension NSColor {
     /// `0xRRGGBB`, sRGB, as `Color(hex:)`.
     convenience init(hex: UInt32) {
         self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,

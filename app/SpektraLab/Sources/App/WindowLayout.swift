@@ -5,7 +5,7 @@
 //  needs its own room (a sheet, a pane) measures that.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// The root window's size, as it stands. Owned by `AppServices`, handed to every page and
 /// sheet with the app's other objects (`appEnvironment`), set by `RootView` from its geometry.
@@ -126,7 +126,7 @@ struct WindowControlsProbe: UIViewRepresentable {
         override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); measure() }
 
         func measure() {
-            guard #available(iOS 26.0, *), let shape else { return }
+            guard #available(macOS 26.0, *), let shape else { return }
             let plain = directionalEdgeInsets(for: .safeArea())
             let across = directionalEdgeInsets(for: .safeArea(cornerAdaptation: .horizontal))
             let down = directionalEdgeInsets(for: .safeArea(cornerAdaptation: .vertical))

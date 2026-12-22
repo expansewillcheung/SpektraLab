@@ -50,7 +50,7 @@ enum MemoryRelease {
         var out: [String: Int] = ["rendered_pictures_held": RenderedPictures.shared.count,
                                   "gamut_proofs_held": GamutProof.shared.keptCount,
                                   "corrected_pictures_held": FilmPainter.correctedCount]
-        #if targetEnvironment(macCatalyst)
+        #if os(macOS)
         out["rail_pictures_held"] = MacRailPictures.shared.count
         #endif
         for (holder, n) in released { out["released_" + holder] = n }

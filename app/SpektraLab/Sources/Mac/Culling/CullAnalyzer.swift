@@ -109,7 +109,7 @@ enum CullAnalyzer {
         try handler.perform([rectangles, saliency, print])
         // Asked by itself: a Mac the model does not run on refuses it, and the rest still stands.
         var aesthetics: Double?
-        if #available(iOS 18.0, macOS 15.0, *) {
+        if #available(macOS 15.0, *) {
             let taste = VNCalculateImageAestheticsScoresRequest()
             if (try? handler.perform([taste])) != nil { aesthetics = taste.results?.first.map { Double($0.overallScore) } }
         }
