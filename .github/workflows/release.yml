@@ -4,8 +4,9 @@
 #
 # The tag is the version. The DMG is built on an Xcode 27 Mac, opened there once, and published from Linux, the only job
 # that may write to the repository. A tag with a hyphen (v0.1.0-beta.1) is a pre-release, which Check for Updates does
-# not offer. Started by hand (Run workflow, once this file is on the default branch), it builds the DMG as an artifact
-# and publishes nothing.
+# not offer: it is built with Xcode 26 on an Intel Mac, which can be had at any hour (mac-app-intel.yml says what such
+# a build lacks). docs/releases/<tag>.md, where there is one, is what the release says before the installing notes.
+# Started by hand, it builds the DMG as an artifact and publishes nothing.
 #
 # Signed ad hoc: there is no Apple developer certificate here, so macOS asks before the first opening. The notes and
 # the README say how. The tests are mac-app.yml's; tag a commit it has passed.
@@ -39,23 +40,26 @@ env:
 jobs:
   dmg:
     name: DMG
-    runs-on: xcode-27
+    runs-on: ${{ contains(github.ref_name, '-') && github.event_name == 'push' && 'macos-26-intel' || 'xcode-27' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0      # the engine's own last commit is written into its resources
 
-      - name: Xcode 27 and the Metal toolchain
+      - name: Xcode and the Metal toolchain
         run: |
-          x=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -v -i -E "candidate|beta" | sort -V | tail -1)
-          [ -n "$x" ] || { echo "::error::no Xcode 27 on this runner image"; exit 1; }
+          x=$(ls -d /Applications/Xcode_2[67]*.app 2>/dev/null | grep -v -i -E "candidate|beta" | sort -V | tail -1)
+          [ -n "$x" ] || { echo "::error::no Xcode on this runner image"; exit 1; }
           sudo xcode-select -s "$x"
           xcodebuild -version
           xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
 
       - name: Engine for Mac Catalyst
-        run: app/SpektraLab/tools/build_engine_mac.sh
+        run: |
+          app/SpektraLab/tools/build_engine_mac.sh
+          # An archive of an Intel Mac's GPU is of no use on another; the engine does without one.
+          if [ "$(uname -m)" = x86_64 ]; then rm -f app/SpektraLab/build/engine-macosx/EngineResources/spektralab.metalar; fi
 
       # Universal, as gen_project.py's Release is: Apple silicon and Intel.
       - name: App (Release)
@@ -159,5 +163,7 @@ jobs:
           VERSION=${VERSION#v}
           (cd dmg && sha256sum -c ./*.sha256)
           pre=(); case "$VERSION" in *-*) pre=(--prerelease) ;; esac
+          notes=.github/release-notes.md
+          if [ -f "docs/releases/$GITHUB_REF_NAME.md" ]; then cat "docs/releases/$GITHUB_REF_NAME.md" <(echo) "$notes" > notes.md; notes=notes.md; fi
           gh release create "$GITHUB_REF_NAME" dmg/*.dmg dmg/*.sha256 dmg/mac.json --verify-tag \
-            --title "$NAME $VERSION" --notes-file .github/release-notes.md "${pre[@]}"
+            --title "$NAME $VERSION" --notes-file "$notes" "${pre[@]}"
