@@ -60,9 +60,15 @@ actor RepairFinding {
     func find(_ dust: Bool, in layer: RepairLayer, sensitivity: Double, source: FindSource, size: PixelSize) throws -> RepairLayer {
         let c = try canonical(source, size: size)
         var lum = [Float](repeating: 0, count: c.width * c.height)
-        for i in 0..<(c.width * c.height) {
-            lum[i] = log(max(0.2126 * c.pixels[i * 4] + 0.7152 * c.pixels[i * 4 + 1] + 0.0722 * c.pixels[i * 4 + 2], 0) + 1e-4)
-        }
+        let width = c.width
+        c.pixels.withUnsafeBufferPointer { px in lum.withUnsafeMutableBufferPointer { lum in
+            let px = px.baseAddress!, lum = lum.baseAddress!
+            DispatchQueue.concurrentPerform(iterations: c.height) { y in
+                for i in (y * width)..<((y + 1) * width) {
+                    lum[i] = log(max(0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2], 0) + 1e-4)
+                }
+            }
+        } }
         let found = RepairDetect.find(lum: lum, width: c.width, height: c.height, sensitivity: sensitivity, dust: dust, scratches: !dust)
         let L = Double(max(c.width, c.height))
         var out = layer

@@ -267,7 +267,7 @@ extension WatermarkComposite {
                     let inv = d.toPicture.inverted()
                     let op = Float(d.opacity)
                     let x0 = Int(box.minX), x1 = Int(box.maxX), y0 = Int(box.minY), y1 = Int(box.maxY)
-                    for y in y0..<y1 {
+                    rows(y0, y1) { y in
                         let cy = Double(y) + 0.5, cx = Double(x0) + 0.5
                         var mx = Double(inv.a) * cx + Double(inv.c) * cy + Double(inv.tx)
                         var my = Double(inv.b) * cx + Double(inv.d) * cy + Double(inv.ty)

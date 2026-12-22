@@ -187,6 +187,28 @@ struct Rules {
     }
 }
 
+/// The min and max filters against their definition — every pixel of the window looked at, its indices clamped to the
+/// picture — bit for bit: uneven sizes, windows wider than the picture, and the edges, which vImage's page is silent on.
+func morphology(_ c: inout Checker) {
+    var st: UInt64 = 11
+    for (w, h, k) in [(97, 61, 9), (97, 61, 51), (33, 40, 51), (40, 33, 3)] {
+        let p = (0..<(w * h)).map { _ -> Float in
+            st = st &* 6364136223846793005 &+ 1442695040888963407
+            return Float(st >> 40) / Float(1 << 24) * 10 - 9
+        }
+        let r = k / 2
+        var low = p, high = p
+        for y in 0..<h { for x in 0..<w {
+            for j in (y - r)...(y + r) { for i in (x - r)...(x + r) {
+                let v = p[min(max(j, 0), h - 1) * w + min(max(i, 0), w - 1)]
+                low[y * w + x] = min(low[y * w + x], v); high[y * w + x] = max(high[y * w + x], v)
+            } }
+        } }
+        c.expect(RepairDetect.erode(p, w, h, k) == low, "the min over \(k) x \(k) of a \(w) x \(h) picture is its definition's")
+        c.expect(RepairDetect.dilate(p, w, h, k) == high, "the max over \(k) x \(k) of a \(w) x \(h) picture is its definition's")
+    }
+}
+
 func run(_ c: inout Checker, _ r: Rules, here: String) {
     var total = Score(), cleanFinds = 0, cleanPixels = 0.0
     var frames: [(String, Frame)] = []
@@ -275,6 +297,7 @@ enum Main {
             exit(caught == Rules.broken.count ? 0 : 1)
         }
         var c = Checker()
+        morphology(&c)
         run(&c, Rules(), here: here)
         print("repair find checks: \(c.passed) passed, \(c.failed) failed")
         exit(c.failed == 0 ? 0 : 1)

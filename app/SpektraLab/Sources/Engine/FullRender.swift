@@ -133,17 +133,16 @@ enum FullRender {
                 for ty in 0..<header.down(level: level) {
                     if cancelled() { throw EngineError.cancelled }
                     band.withUnsafeMutableBufferPointer { b in
-                        b.update(repeating: 0)
-                        for row in 0..<min(T, lh - ty * T) {
-                            let y = ty * T + row
-                            for tx in 0..<across {
-                                let x0 = tx * T, n = min(T, lw - x0)
-                                let to = b.baseAddress! + (tx * T * T + row * T) * 4
-                                if level == 0 {
-                                    (to).update(from: pixels + (y * rowStride + x0) * 4, count: n * 4)
-                                } else {
-                                    (to).update(from: half + (y * hw + x0) * 4, count: n * 4)
-                                }
+                        let into = b.baseAddress!
+                        let from = level == 0 ? pixels : UnsafePointer(half), pitch = level == 0 ? rowStride : hw
+                        let tall = min(T, lh - ty * T)
+                        // A tile a thread: each is its own part of the band.
+                        DispatchQueue.concurrentPerform(iterations: across) { tx in
+                            let x0 = tx * T, n = min(T, lw - x0), to = into + tx * T * T * 4
+                            // An edge tile is padded with zeros; the band is used again, so they are written.
+                            if n < T || tall < T { to.update(repeating: 0, count: T * T * 4) }
+                            for row in 0..<tall {
+                                (to + row * T * 4).update(from: from + ((ty * T + row) * pitch + x0) * 4, count: n * 4)
                             }
                         }
                     }
@@ -193,25 +192,32 @@ enum FullRender {
                     rowStride: Int? = nil) throws {
             let T = header.tile
             let pitch = rowStride ?? w
-            var rows = [UInt16](repeating: 0, count: T * T * 4)
-            for ty in (y / T)...((y + h - 1) / T) {
-                for tx in (x / T)...((x + w - 1) / T) {
-                    let tileX = tx * T, tileY = ty * T
-                    let c0 = max(x, tileX), c1 = min(x + w, tileX + T)
-                    let r0 = max(y, tileY), r1 = min(y + h, tileY + T)
-                    // One read a tile: the rows of it this region takes, whole.
-                    let from = header.offset(level: level, tx: tx, ty: ty) + (r0 - tileY) * T * 8
-                    let count = (r1 - r0) * T * 8
-                    let got = rows.withUnsafeMutableBytes { pread(fd, $0.baseAddress!, count, off_t(from)) }
-                    guard got == count else { throw EngineError.failed("the full render could not be read") }
-                    rows.withUnsafeBufferPointer { b in
-                        for r in r0..<r1 {
-                            (into + ((r - y) * pitch + (c0 - x)) * 4)
-                                .update(from: b.baseAddress! + ((r - r0) * T + (c0 - tileX)) * 4, count: (c1 - c0) * 4)
-                        }
-                    }
+            let tx0 = x / T, ty0 = y / T
+            let across = (x + w - 1) / T - tx0 + 1, down = (y + h - 1) / T - ty0 + 1
+            let lock = NSLock()
+            var failed = false
+            // A tile a thread (`pread` keeps no place in the file): each writes its own part of `into`, and holds one
+            // tile while it does — half a megabyte a core.
+            DispatchQueue.concurrentPerform(iterations: across * down) { i in
+                let tx = tx0 + i % across, ty = ty0 + i / across
+                let tileX = tx * T, tileY = ty * T
+                let c0 = max(x, tileX), c1 = min(x + w, tileX + T)
+                let r0 = max(y, tileY), r1 = min(y + h, tileY + T)
+                // One read a tile: the rows of it this region takes, whole.
+                let from = header.offset(level: level, tx: tx, ty: ty) + (r0 - tileY) * T * 8
+                let count = (r1 - r0) * T * 8
+                let rows = UnsafeMutablePointer<UInt16>.allocate(capacity: count / 2)
+                defer { rows.deallocate() }
+                guard pread(fd, rows, count, off_t(from)) == count else {
+                    lock.lock(); failed = true; lock.unlock()
+                    return
+                }
+                for r in r0..<r1 {
+                    (into + ((r - y) * pitch + (c0 - x)) * 4)
+                        .update(from: rows + ((r - r0) * T + (c0 - tileX)) * 4, count: (c1 - c0) * 4)
                 }
             }
+            if failed { throw EngineError.failed("the full render could not be read") }
         }
     }
 }
