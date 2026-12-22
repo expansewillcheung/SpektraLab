@@ -6557,6 +6557,28 @@
         }
       }
     },
+    "Apply All" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべて適用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部应用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部套用"
+          }
+        }
+      }
+    },
     "Apply Film Emulation" : {
       "localizations" : {
         "ja" : {
@@ -6927,6 +6949,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自動"
+          }
+        }
+      }
+    },
+    "Auto suggestions" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動提案"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動建議"
           }
         }
       }
@@ -7785,6 +7829,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下層"
+          }
+        }
+      }
+    },
+    "Brighter than most finished photographs" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多くの完成写真より明るめです"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比多数成片偏亮"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比多數成片偏亮"
           }
         }
       }
@@ -9725,6 +9791,28 @@
         }
       }
     },
+    "Closer" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "より近くに"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更紧凑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更緊湊"
+          }
+        }
+      }
+    },
     "Cloudy" : {
       "localizations" : {
         "ja" : {
@@ -11111,6 +11199,28 @@
         }
       }
     },
+    "Crop shape" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切り抜きの比率"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裁剪比例"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裁切比例"
+          }
+        }
+      }
+    },
     "Crop, " : {
       "localizations" : {
         "ja" : {
@@ -11481,6 +11591,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "深色"
+          }
+        }
+      }
+    },
+    "Darker than most finished photographs" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多くの完成写真より暗めです"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比多数成片偏暗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比多數成片偏暗"
           }
         }
       }
@@ -13839,6 +13971,28 @@
         }
       }
     },
+    "Each one moves the page’s own control: adjust it there, or press it again to take it back." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どの提案もこのページの操作項目を動かします。そこで微調整でき、もう一度押すと元に戻ります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每项建议改动的都是本页原有的控件：可在那里继续微调，再点一次即可收回。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每項建議變動的都是本頁原有的控制項：可在那裡繼續微調，再按一次即可收回。"
+          }
+        }
+      }
+    },
     "Each photograph of a double exposure is corrected by its own edit" : {
       "localizations" : {
         "ja" : {
@@ -14961,6 +15115,28 @@
         }
       }
     },
+    "Eyes a third down" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目を上から三分の一に"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "眼睛在上三分之一"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "眼睛在上三分之一"
+          }
+        }
+      }
+    },
     "Face" : {
       "localizations" : {
         "ja" : {
@@ -14979,6 +15155,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "臉孔"
+          }
+        }
+      }
+    },
+    "Fast, for the night" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高感度で夜向き"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高感光度，适合夜景"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高感光度，適合夜景"
           }
         }
       }
@@ -16875,6 +17073,28 @@
         }
       }
     },
+    "For a landscape" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "風景向き"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适合风景"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "適合風景"
+          }
+        }
+      }
+    },
     "For example: %@" : {
       "localizations" : {
         "ja" : {
@@ -16893,6 +17113,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "範例：%@"
+          }
+        }
+      }
+    },
+    "For its colours" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色が鮮やか"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色彩鲜艳"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色彩鮮豔"
+          }
+        }
+      }
+    },
+    "For the street" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "街角向き"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适合街拍"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "適合街拍"
           }
         }
       }
@@ -17751,6 +18015,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "前往此步驟"
+          }
+        }
+      }
+    },
+    "Good as it is" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このままで良好"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无需调整"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無需調整"
           }
         }
       }
@@ -18723,6 +19009,28 @@
         }
       }
     },
+    "Holds a wide range of light" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "広い明暗差を保ちます"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "能容纳大光比"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "能容納大光比"
+          }
+        }
+      }
+    },
     "Holes" : {
       "localizations" : {
         "ja" : {
@@ -19291,6 +19599,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 SpektraLab 中"
+          }
+        }
+      }
+    },
+    "In black and white" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白黒で"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黑白"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黑白"
           }
         }
       }
@@ -20285,6 +20615,28 @@
         }
       }
     },
+    "Keeps the warm light" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暖かい光を残します"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留暖光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留暖光"
+          }
+        }
+      }
+    },
     "Kept here" : {
       "localizations" : {
         "ja" : {
@@ -20501,6 +20853,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外挑：兩個角向外挑出，如 6×6 片匣的片門。"
+          }
+        }
+      }
+    },
+    "Kind to skin" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "肌がやわらかく写ります"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "肤色柔和"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "膚色柔和"
           }
         }
       }
@@ -21495,6 +21869,28 @@
         }
       }
     },
+    "Levelled" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水平に"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拉平"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拉平"
+          }
+        }
+      }
+    },
     "LibRaw cannot read this file." : {
       "localizations" : {
         "ja" : {
@@ -22481,6 +22877,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "由較新版本的 SpektraLab 建立"
+          }
+        }
+      }
+    },
+    "Made for lamplight" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電灯の光のためのフィルム"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为灯光设计"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為燈光設計"
           }
         }
       }
@@ -25829,6 +26247,28 @@
         }
       }
     },
+    "Not for a black-and-white film" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白黒フィルムには不要です"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黑白胶片不需要"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黑白底片不需要"
+          }
+        }
+      }
+    },
     "Not found" : {
       "localizations" : {
         "ja" : {
@@ -25935,6 +26375,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "半格拼片不可用"
+          }
+        }
+      }
+    },
+    "Not on a turned or keystoned picture" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回転や遠近補正をした写真では使えません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旋转或校正过透视的照片不适用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旋轉或校正過透視的照片不適用"
           }
         }
       }
@@ -26397,6 +26859,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開"
+          }
+        }
+      }
+    },
+    "On a third" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三分割に"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主体在三分线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主體在三分線"
           }
         }
       }
@@ -29921,6 +30405,28 @@
         }
       }
     },
+    "Read this photograph on this Mac and suggest an exposure, a white balance, a film and a crop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この写真をこの Mac で読み取り、露出、ホワイトバランス、フィルム、切り抜きを提案します"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这台 Mac 上分析这张照片，建议曝光、白平衡、胶片和裁剪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這台 Mac 上分析這張照片，建議曝光、白平衡、底片和裁切"
+          }
+        }
+      }
+    },
     "Reading" : {
       "localizations" : {
         "ja" : {
@@ -30115,6 +30621,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在從「照片」讀取原始檔"
+          }
+        }
+      }
+    },
+    "Reading the photograph…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を読み取り中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在分析照片…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在分析照片…"
           }
         }
       }
@@ -31677,6 +32205,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如果某張臉是別人，請按右鍵點按它。"
+          }
+        }
+      }
+    },
+    "Room to look into" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視線の先に余白"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视线前方留白"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視線前方留白"
           }
         }
       }
@@ -34101,6 +34651,28 @@
         }
       }
     },
+    "Soft and even" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やわらかく穏やか"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "柔和平实"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "柔和平實"
+          }
+        }
+      }
+    },
     "Soft filter off" : {
       "localizations" : {
         "ja" : {
@@ -35289,6 +35861,72 @@
         }
       }
     },
+    "Suggest" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提案する"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给出建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提供建議"
+          }
+        }
+      }
+    },
+    "Suggest Again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度提案"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新建議"
+          }
+        }
+      }
+    },
+    "Suggests an exposure, a white balance, a film and a crop. Nothing changes until you choose." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "露出、ホワイトバランス、フィルム、切り抜きを提案します。選ぶまで何も変わりません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建议曝光、白平衡、胶片和裁剪。选中之前，照片不会有任何改动。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建議曝光、白平衡、底片和裁切。選取之前，照片不會有任何變動。"
+          }
+        }
+      }
+    },
     "Supporters" : {
       "localizations" : {
         "ja" : {
@@ -35725,6 +36363,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已取下"
+          }
+        }
+      }
+    },
+    "Takes out a cool cast" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "寒色かぶりを取ります"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去除偏冷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去除偏冷"
+          }
+        }
+      }
+    },
+    "Takes out a green cast" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "緑かぶりを取ります"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去除偏绿"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去除偏綠"
+          }
+        }
+      }
+    },
+    "Takes out a magenta cast" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マゼンタかぶりを取ります"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去除偏洋红"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去除偏洋紅"
+          }
+        }
+      }
+    },
+    "Takes out a warm cast" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暖色かぶりを取ります"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去除偏暖"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去除偏暖"
           }
         }
       }
@@ -36653,6 +37379,50 @@
         }
       }
     },
+    "The face is in the dark" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔が暗すぎます"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人脸太暗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人臉太暗"
+          }
+        }
+      }
+    },
+    "The face is too bright" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔が明るすぎます"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人脸太亮"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人臉太亮"
+          }
+        }
+      }
+    },
     "The face model is SFace by Yaoyao Zhong, from OpenCV Zoo, under Apache-2.0." : {
       "localizations" : {
         "ja" : {
@@ -37027,6 +37797,28 @@
         }
       }
     },
+    "The first of each kind, as one step of Undo" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各項目の最初の提案を、取り消し 1 回分としてまとめて適用します"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每类应用第一项，撤销时算作一步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每類套用第一項，還原時算作一步"
+          }
+        }
+      }
+    },
     "The frame's size and shape are the bottom exposure's." : {
       "localizations" : {
         "ja" : {
@@ -37045,6 +37837,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "畫幅的大小和比例取自下層曝光。"
+          }
+        }
+      }
+    },
+    "The framing is good as it is" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "構図はこのままで良好"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "构图无需调整"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "構圖無需調整"
           }
         }
       }
@@ -39931,6 +40745,28 @@
         }
       }
     },
+    "This photograph could not be read" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この写真を読み取れませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法分析这张照片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法分析這張照片"
+          }
+        }
+      }
+    },
     "This photograph has none" : {
       "localizations" : {
         "ja" : {
@@ -41797,6 +42633,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每張照片最多保留 256 步，存放在這台 Mac 上，結束 SpektraLab 後仍可復原。"
+          }
+        }
+      }
+    },
+    "Up to where the film’s highlights hold" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルムのハイライトが保てるところまで"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提亮到胶片高光能承受的程度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提亮到底片高光能承受的程度"
           }
         }
       }

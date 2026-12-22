@@ -1,0 +1,45 @@
+# Auto's self-tests on an Intel Mac, for the days when no Apple silicon runner is to be had. Dropped before the merge.
+name: Auto (try)
+on:
+  push:
+    branches: ['claude/project-thread-ykyoiq']
+permissions:
+  contents: read
+concurrency:
+  group: auto-try-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel, macos-26, macos-15]
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          x=$(ls -d /Applications/Xcode_26*.app | grep -v -i -E "candidate|beta" | sort -V | tail -1); sudo xcode-select -s "$x"; swift --version
+      - name: Pictures, CC0 or public domain, nobody living in them
+        run: |
+          mkdir -p "$RUNNER_TEMP/p" "$RUNNER_TEMP/sheet"; cd "$RUNNER_TEMP/p"
+          b=https://pd12m.s3.us-west-2.amazonaws.com/images
+          for i in sea-hill:cebc8fb4-acb9-5e44-adf6-4418e54e96cc stones:cd41dcfa-2e93-5209-a4f8-6b4bac48f6c2 lighthouse:6e2c2443-f0e5-55b4-9b0f-9a1bdef9d689 \
+                   sunset:142b0ef0-329f-53f8-b1f1-d491d17ea34d city-night:543353b7-696b-5423-b812-4e5342e82172 street:ad52de16-1e92-5536-b275-23f1448b3f1b \
+                   snow:cbd65f36-2c1d-590d-a381-d5e2f19c66d2 church:1c92b4d0-5580-5a3b-a9ea-107f1aa8176f boat:215736db-0550-556e-8417-65d65eed471a \
+                   painted-looks-right:eaa54a19-9bde-54f5-80fc-d323a029b4c1 painted-looks-left:bcc30807-a1db-5fb7-ae15-67b0fa7c948f painted-ahead:386786ec-38c1-59d1-8bfe-94a9c63118dc; do
+            curl -sSfL -o "${i%%:*}.jpg" "$b/${i#*:}.jpeg"
+          done
+      - name: Rules
+        working-directory: app/SpektraLab
+        run: mkdir -p build/tools && swiftc -O -parse-as-library Sources/Mac/Auto/AutoRules.swift tools/auto_selftest.swift -o build/tools/auto_selftest && build/tools/auto_selftest
+      - name: Measuring
+        if: always()
+        working-directory: app/SpektraLab
+        run: AUTO_SHEET="$RUNNER_TEMP/sheet" tools/auto_analyzer_selftest.sh ../../curated_RAW_test/*.NEF ../../curated_RAW_test/*.DNG ../../curated_RAW_test/*.ORF SampleSources/scene_raw_srgb.jpg "$RUNNER_TEMP"/p/*.jpg
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "auto-${{ matrix.os }}", path: "${{ runner.temp }}/sheet", retention-days: 3 }

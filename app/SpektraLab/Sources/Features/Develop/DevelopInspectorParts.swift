@@ -145,6 +145,7 @@ final class DevelopPanelPrefs {
     private static let effectsFoldKey = "develop.wide.effects.collapsed"
     private static let filmSizeFoldKey = "develop.wide.filmSize.collapsed"
     private static let layersFoldKey = "develop.wide.layers.collapsed"
+    private static let autoFoldKey = "develop.wide.auto.collapsed"
     private static let sideUnitKey = "develop.wide.filmSize.sideUnit"
     static let filmEdgeFilterKey = "develop.filmEdge.formatFilter"
 
@@ -153,6 +154,8 @@ final class DevelopPanelPrefs {
     var layersCollapsed: Bool { didSet { defaults.set(layersCollapsed, forKey: Self.layersFoldKey) } }
     var filmRowCollapsed: Bool { didSet { defaults.set(filmRowCollapsed, forKey: Self.filmFoldKey) } }
     var paperRowCollapsed: Bool { didSet { defaults.set(paperRowCollapsed, forKey: Self.paperFoldKey) } }
+    /// Auto, the suggestions over the strips (`AutoSection`): open until folded.
+    var autoCollapsed: Bool { didSet { defaults.set(autoCollapsed, forKey: Self.autoFoldKey) } }
     /// Decode, 片边 Film Edge and 日期后背
     /// Date Back fold on Film & Paper as the strips do (`ColumnSectionHeader`).
     var decodeCollapsed: Bool { didSet { defaults.set(decodeCollapsed, forKey: Self.decodeFoldKey) } }
@@ -177,6 +180,7 @@ final class DevelopPanelPrefs {
         histogramCollapsed = defaults.bool(forKey: Self.histogramFoldKey)
         filmRowCollapsed = defaults.bool(forKey: Self.filmFoldKey)
         paperRowCollapsed = defaults.bool(forKey: Self.paperFoldKey)
+        autoCollapsed = defaults.bool(forKey: Self.autoFoldKey)
         decodeCollapsed = defaults.bool(forKey: Self.decodeFoldKey)
         filmEdgeCollapsed = defaults.bool(forKey: Self.filmEdgeFoldKey)
         dateBackCollapsed = defaults.bool(forKey: Self.dateBackFoldKey)
