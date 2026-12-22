@@ -47,13 +47,16 @@ struct MaskMatrix: Equatable, Sendable, CustomStringConvertible {
     /// The affine map that takes (0, 0), (1, 0) and (0, 1) where `f` takes them: exact for an affine `f`.
     static func through(_ f: (CGPoint) -> CGPoint) -> MaskMatrix {
         let o = f(.zero), ex = f(CGPoint(x: 1, y: 0)), ey = f(CGPoint(x: 0, y: 1))
-        return MaskMatrix([Double(ex.x - o.x), Double(ey.x - o.x), Double(o.x), Double(ex.y - o.y), Double(ey.y - o.y), Double(o.y), 0, 0, 1])
+        let across: [Double] = [Double(ex.x - o.x), Double(ey.x - o.x), Double(o.x)]     // in rows: Xcode 26.3's compiler
+        let down: [Double] = [Double(ex.y - o.y), Double(ey.y - o.y), Double(o.y)]
+        let last: [Double] = [0, 0, 1]
+        return MaskMatrix(across + down + last)
     }
 
     /// `self` after `other`: (self ∘ other)(p) = self(other(p)).
     func after(_ other: MaskMatrix) -> MaskMatrix {
         var out = [Double](repeating: 0, count: 9)
-        for r in 0..<3 { for c in 0..<3 { out[3 * r + c] = (0..<3).reduce(0) { $0 + m[3 * r + $1] * other.m[3 * $1 + c] } } }
+        for r in 0..<3 { for c in 0..<3 { out[3 * r + c] = (0..<3).reduce(0.0) { (sum: Double, k: Int) -> Double in sum + m[3 * r + k] * other.m[3 * k + c] } } }
         return MaskMatrix(out)
     }
 

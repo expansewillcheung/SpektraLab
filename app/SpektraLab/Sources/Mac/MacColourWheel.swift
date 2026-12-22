@@ -124,7 +124,8 @@ enum MacColourWheel {
         /// A point at `angle` (counterclockwise from the right) `radius` out.
         func point(_ angle: Double, _ radius: CGFloat) -> CGPoint {
             let a = angle * .pi / 180
-            return CGPoint(x: centre.x + radius * cos(a), y: centre.y - radius * sin(a))
+            let across: Double = cos(a), up: Double = sin(a)
+            return CGPoint(x: centre.x + radius * CGFloat(across), y: centre.y - radius * CGFloat(up))
         }
 
         /// A view point's distance out and angle.

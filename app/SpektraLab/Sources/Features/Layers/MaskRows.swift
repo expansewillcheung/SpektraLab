@@ -257,7 +257,26 @@ struct MaskLayerRowView: View {
     private var off: Bool { row.eye == .off }
     private var ink: Color { picked ? Theme.onSelection : Theme.text }
 
+    // In three parts: as one chain it is more than Xcode 26.3's compiler takes.
     var body: some View {
+        spoken(pressed)
+        .onChange(of: nameFocused) { _, focused in if !focused, renaming { finishRenaming() } }
+        #if DEBUG
+        // Where the row is in the window, for `--masks-check` to open its menu as a secondary click does.
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { MaskRowFrames.frames[layer.id] = $0 }
+        #endif
+        // 重命名 from the head's ⋯, which is not this row's own menu.
+        .onChange(of: LayersStage.shared.renaming, initial: true) { _, id in
+            guard id == layer.id else { return }
+            LayersStage.shared.renaming = nil
+            startRenaming()
+        }
+    }
+
+    private var fill: Color { picked ? Theme.selection : hovering ? Theme.card.opacity(0.5) : .clear }
+
+    /// What the row shows, and what the pointer does on it.
+    private var pressed: some View {
         HStack(spacing: 0) {
             eye.frame(width: 20, height: 28)
             thumbnail
@@ -275,7 +294,7 @@ struct MaskLayerRowView: View {
         .frame(height: 28)
         .background {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(picked ? Theme.selection : hovering ? Theme.card.opacity(0.5) : .clear)
+                .fill(fill)
         }
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { startRenaming() }
@@ -284,6 +303,12 @@ struct MaskLayerRowView: View {
         .padding(.horizontal, 6)
         .frame(height: LayerRules.Metric.row)
         .contextMenu { MaskLayerMenu(session: session, layer: layer, rename: startRenaming) }
+    }
+
+    /// `line` as assistive apps meet it.
+    private func spoken(_ line: some View) -> some View {
+        let other: LayerStage = layer.stage == .scene ? .finished : .scene
+        return line
         .accessibilityElement(children: .combine)
         .accessibilityLabel(row.name)
         .accessibilityValue(value)
@@ -292,22 +317,9 @@ struct MaskLayerRowView: View {
         .accessibilityAction(named: L("Rename")) { startRenaming() }
         .accessibilityAction(named: L("Duplicate Layer")) { session.duplicateLayer(layer.id) }
         .accessibilityAction(named: L("Invert")) { session.setLayerInverted(layer.id, !layer.invert) }
-        .accessibilityAction(named: MaskRules.switchTitle(to: layer.stage == .scene ? .finished : .scene)) {
-            session.switchStage(layer.id, to: layer.stage == .scene ? .finished : .scene)
-        }
+        .accessibilityAction(named: MaskRules.switchTitle(to: other)) { session.switchStage(layer.id, to: other) }
         .accessibilityAction(named: L("Delete Layer")) { session.removeLayer(layer.id) }
         .accessibilityIdentifier("layers.row." + row.key)
-        .onChange(of: nameFocused) { _, focused in if !focused, renaming { finishRenaming() } }
-        #if DEBUG
-        // Where the row is in the window, for `--masks-check` to open its menu as a secondary click does.
-        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { MaskRowFrames.frames[layer.id] = $0 }
-        #endif
-        // 重命名 from the head's ⋯, which is not this row's own menu.
-        .onChange(of: LayersStage.shared.renaming, initial: true) { _, id in
-            guard id == layer.id else { return }
-            LayersStage.shared.renaming = nil
-            startRenaming()
-        }
     }
 
     /// "场景，不透明度 60 %，已启用" (MASKS-SPEC §9); and what the mark says, where the row wears it.

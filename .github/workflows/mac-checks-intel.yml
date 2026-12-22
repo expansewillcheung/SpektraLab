@@ -14,6 +14,9 @@ on:
       checks:
         description: 'In-app checks: all, or ids separated by commas'
         default: all
+      mac:
+        description: 'Runner: macos-26-intel, or macos-15 (Apple silicon, Xcode 26.3)'
+        default: macos-26-intel
 
 permissions:
   contents: read
@@ -46,7 +49,7 @@ jobs:
     name: Debug app
     needs: plan
     if: needs.plan.outputs.checks != '[]'
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.mac || 'macos-26-intel' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
@@ -77,7 +80,7 @@ jobs:
   check:
     name: Checks (${{ matrix.check }})
     needs: [plan, build]
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.mac || 'macos-26-intel' }}
     timeout-minutes: 350
     strategy:
       fail-fast: false
