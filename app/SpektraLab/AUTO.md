@@ -31,6 +31,19 @@ cards, Crop), taken back by a second press, and undone by ⌘Z as any step. *App
   rectangles; Vision's aesthetics score (macOS 15) orders the best six. A face is never cut, no side goes under 60 %, and a
   picture that is well framed is told so.
 
+### How good the model is
+
+1,500 photographs held out of the training, spoiled at random (`tools/autotone_train.py` prints this; 15,760 trained on):
+
+| mean error left | as spoiled | classical | AutoTone |
+|---|---|---|---|
+| colour cast | 11.5° | grey world 10.3°, shades of grey 7.2° | 4.1° (its surer half 2.9°) |
+| exposure | 0.95 EV | log-mean meter on 18 % 0.56 EV | 0.27 EV |
+
+It is measured on spoiled copies of the same kind of photograph it learnt from, not against a retoucher's own choices. Left alone,
+a finished picture was asked for −0.29 EV on average; that is taken off (`AutoCorrection.restingEV`). With the thresholds
+as they are, a quarter of finished photographs still get an exposure suggestion and a third a white balance one.
+
 ## Where it stands down
 
 Film Emulation off: no exposure, no film. A black-and-white film: no white balance. A film edge, a quarter turn, a

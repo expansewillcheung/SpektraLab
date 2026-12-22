@@ -30,7 +30,7 @@ enum Log {
     static func skip(_ what: String) { skipped += 1; print("skipped: \(what)") }
 
     /// PyTorch's answer to the picture drawn in `reference()` (`tools/autotone_train.py` prints it).
-    static let reference: [Double] = [0, 0, 0, 0, 0, 0]
+    static let reference: [Double] = [0.1303, -0.1413, -0.0383, -1.4499, -2.4505, -2.3283]
 
     static let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
 

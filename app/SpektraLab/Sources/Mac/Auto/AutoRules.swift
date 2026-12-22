@@ -52,10 +52,15 @@ struct AutoCorrection: Equatable, Sendable {
         self.exposureSpread = exposureSpread; self.redSpread = redSpread; self.blueSpread = blueSpread
     }
 
+    /// What the model asks of a photograph that needs nothing, taken off its answer. It learnt on copies whose tone curve had
+    /// been taken out, and reads a finished picture as a little bright: −0.29 EV over 1,500 held-out photographs left as they
+    /// were, and −0.39 at the middle of thirteen cameras' RAWs (2026-12-22). Left in, nearly every picture would be darkened.
+    static let restingEV = -0.3
+
     /// From the model's six numbers (the last three log variances); nil where they are not six finite ones.
     init?(model v: [Double]) {
         guard v.count == 6, v.allSatisfy(\.isFinite) else { return nil }
-        self.init(exposure: v[0], red: v[1], blue: v[2],
+        self.init(exposure: v[0] - Self.restingEV, red: v[1], blue: v[2],
                   exposureSpread: exp(v[3] / 2), redSpread: exp(v[4] / 2), blueSpread: exp(v[5] / 2))
     }
 }
@@ -190,8 +195,10 @@ struct AutoBalance: Equatable, Sendable {
 
 enum AutoRules {
     /// Under these a correction is not worth a develop.
-    static let leastEV = 0.2
-    static let leastCast = 2.0
+    /// Under these a suggestion is not worth its row. Of 1,500 finished photographs a quarter are asked for 0.3 EV and a third
+    /// for 4°, and 95 % of the casts over 8° are still found; at 0.2 EV and 2° it was half and two thirds.
+    static let leastEV = 0.3
+    static let leastCast = 4.0
     /// Where a face may lie, in stops about mid grey. **Wide on purpose**: skin runs over some two and a half stops from
     /// person to person, and a rule that put every face at one level would lighten dark skin and darken light skin. A
     /// face is moved only from outside the band, and only to its edge.

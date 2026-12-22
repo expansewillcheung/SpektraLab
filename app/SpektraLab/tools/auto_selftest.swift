@@ -63,6 +63,7 @@ import Foundation
         hold(AutoRules.exposure(scene(sure(0), faces: [face(0), passer])) == nil, "a passer-by's face sets nothing")
         hold(AutoCorrection(model: [0, 0, .nan, 0, 0, 0]) == nil && AutoCorrection(model: [1]) == nil, "a broken answer is none")
         near(AutoCorrection(model: [0, 0, 0, log(0.25), 0, 0])?.exposureSpread ?? 0, 0.5, 1e-9, "a log variance as a deviation")
+        near(AutoCorrection(model: [AutoCorrection.restingEV, 0, 0, 0, 0, 0])?.exposure ?? 9, 0, 1e-9, "what a finished picture is asked for is nothing")
     }
 
     static func balance() {
