@@ -90,6 +90,30 @@
    "component": "library"
   },
   {
+   "id": "auto_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$src/Mac/Auto/AutoRules.swift",
+    "$here/tools/auto_selftest.swift",
+    "-o",
+    "$out/auto_selftest"
+   ],
+   "run": "\"$out/auto_selftest\"",
+   "component": "develop"
+  },
+  {
+   "id": "auto_analyzer_selftest",
+   "run": "bash \"$here/tools/auto_analyzer_selftest.sh\"",
+   "weight": 60,
+   "reads": [
+    "../../curated_RAW_test/",
+    "SampleSources/scene_raw_srgb.jpg",
+    "Resources/AutoTone.mlpackage/"
+   ],
+   "component": "develop"
+  },
+  {
    "id": "relink_selftest",
    "build": [
     "-O",

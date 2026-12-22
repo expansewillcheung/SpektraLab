@@ -284,6 +284,10 @@
    "paths": [
     "Sources/Features/Develop/",
     "Sources/Features/Frame/",
+    "Sources/Mac/Auto/",
+    "Resources/AutoTone.mlpackage/",
+    "tools/auto_*",
+    "tools/autotone_*",
     "Sources/Engine/Layer2*",
     "Sources/Engine/HDR*",
     "Sources/Engine/FinishedCut.swift",
