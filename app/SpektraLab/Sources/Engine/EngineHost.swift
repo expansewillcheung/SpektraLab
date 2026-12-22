@@ -855,7 +855,7 @@ final class EngineHost: FrameSource, @unchecked Sendable {
             }
         }
         let pixels = try DigitalDecode.render(r.source, isRAW: r.isRAW, decode: r.decode, geometry: geometry,
-                                              canvas: job.canvas, device: device, layers: layers, lens: r.lens)
+                                              canvas: job.canvas, device: device, layers: layers, lens: r.lens, decoder: r.decodesWith)
         let ms = Double(DispatchTime.now().uptimeNanoseconds - started) / 1e6
         log.info("Apple's decode of \(r.source.lastPathComponent, privacy: .public), no film: \(pixels.size.width) x \(pixels.size.height) in \(ms, format: .fixed(precision: 0)) ms")
         return pixels

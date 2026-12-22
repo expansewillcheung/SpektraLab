@@ -6271,6 +6271,28 @@
         }
       }
     },
+    "Apple RAW 9 is macOS 27's newest decoder: a machine-learning model that removes noise as it builds the picture, for cleaner and sharper photographs at a longer decode. It needs macOS 27, and a camera it does not support yet is decoded by Apple (macOS)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple RAW 9 は macOS 27 の最新デコーダです。機械学習モデルが画像の生成と同時にノイズを除去するため、写真はよりクリアで鮮明になりますが、デコードに時間がかかります。macOS 27 が必要で、まだ対応していないカメラは Apple（macOS）がデコードします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple RAW 9 是 macOS 27 的最新解码器：由机器学习模型在还原画面的同时降噪，照片更干净、更清晰，但解码时间更长。它需要 macOS 27；尚不支持的相机由 Apple（macOS）解码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple RAW 9 是 macOS 27 的最新解碼器：由機器學習模型在還原畫面的同時降噪，照片更乾淨、更清晰，但解碼時間更長。它需要 macOS 27；尚不支援的相機由 Apple（macOS）解碼。"
+          }
+        }
+      }
+    },
     "Applies the preset" : {
       "localizations" : {
         "ja" : {
@@ -11371,6 +11393,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "解碼曲線"
+          }
+        }
+      }
+    },
+    "Decoded by Apple (macOS): RAW 9 does not support this camera yet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple（macOS）でデコードしました：RAW 9 はこのカメラにまだ対応していません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由 Apple（macOS）解码：RAW 9 尚不支持此相机。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由 Apple（macOS）解碼：RAW 9 尚不支援此相機。"
           }
         }
       }

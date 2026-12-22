@@ -83,12 +83,13 @@ struct AppSettingsSelfTest {
         let handWritten = AppSettings(defaults: both)
         expect(handWritten.hdrByDefault && !handWritten.edrByDefault, "edr: a store that says both reads as HDR's alone")
 
-        // RAW decoder (2.4.2): Apple's unless LibRaw was chosen; the choice is handed to the decode (`RawDecoderChoice
+        // RAW decoder (2.4.2): Apple's newest (RAW 9 where the system has it) unless another was chosen; the choice is handed to the decode (`RawDecoderChoice
         // .current`) at launch and on a change, and kept. Apple's keys carry no decoder word (2.4.1's, byte for byte).
         let decoder = suite("decoder")
         let d0 = AppSettings(defaults: decoder)
-        expect(d0.rawDecoder == .system && RawDecoderChoice.current == .system, "raw decoder: Apple's where nothing was kept")
+        expect(d0.rawDecoder == .standard && RawDecoderChoice.current == .standard, "raw decoder: Apple's newest where nothing was kept")
         expect(decoder.object(forKey: "settings.rawDecoder") == nil, "raw decoder: reading nothing writes no key")
+        d0.rawDecoder = .system
         expect(!DecodeSettings().pixelsKey.contains("decoder"), "raw decoder: Apple's pixels key is 2.4.1's")
         d0.rawDecoder = .libraw
         expect(RawDecoderChoice.current == .libraw && decoder.string(forKey: "settings.rawDecoder") == "libraw",
@@ -99,8 +100,27 @@ struct AppSettingsSelfTest {
         expect(d1.rawDecoder == .libraw && RawDecoderChoice.current == .libraw, "raw decoder: kept across a relaunch, and handed on")
         decoder.set("dcraw", forKey: "settings.rawDecoder")
         let d2 = AppSettings(defaults: decoder)
-        expect(d2.rawDecoder == .system && RawDecoderChoice.current == .system, "raw decoder: an unknown word reads as Apple's")
-        for name in ["fresh", "older", "dev", "both", "decoder"] { UserDefaults(suiteName: "app_settings_selftest.\(name)")?.removePersistentDomain(forName: "app_settings_selftest.\(name)") }
+        expect(d2.rawDecoder == .standard && RawDecoderChoice.current == .standard, "raw decoder: an unknown word reads as Apple's newest")
+        // The old default, written by every save before RAW 9, moves to RAW 9 once; Apple (macOS) chosen after that stays.
+        let old = suite("raw9")
+        old.set("system", forKey: "settings.rawDecoder")
+        let o1 = AppSettings(defaults: old)
+        expect(o1.rawDecoder == .standard, "raw decoder: a kept old default moves to RAW 9 where the system has it")
+        o1.rawDecoder = .system
+        expect(AppSettings(defaults: old).rawDecoder == .system, "raw decoder: Apple (macOS) chosen again stays")
+        old.set("raw9", forKey: "settings.rawDecoder")
+        expect(AppSettings(defaults: old).rawDecoder == .standard, "raw decoder: RAW 9 on a system without it reads as Apple (macOS)")
+        // A camera RAW 9 does not support is Apple (macOS)'s, under its keys.
+        RawDecoderChoice.current = .raw9
+        expect(DecodeSettings().pixelsKey.hasSuffix("|decoder=raw9.1"), "raw decoder: RAW 9's pixels key says so")
+        let unsupported = URL(fileURLWithPath: "/x/a.ORF"), supported = URL(fileURLWithPath: "/x/b.NEF")
+        RawDecoderChoice.lacksRaw9 = { $0 == unsupported }
+        expect(RawDecoderChoice.forFile(unsupported) == .system && RawDecoderChoice.forFile(supported) == .raw9,
+               "raw decoder: a file RAW 9 does not support is Apple (macOS)'s")
+        expect(!RawDecoderChoice.resolving(unsupported) { DecodeSettings().pixelsKey }.contains("decoder"), "raw decoder: and so are its keys")
+        RawDecoderChoice.lacksRaw9 = { _ in false }
+        RawDecoderChoice.current = .system
+        for name in ["fresh", "older", "dev", "both", "decoder", "raw9"] { UserDefaults(suiteName: "app_settings_selftest.\(name)")?.removePersistentDomain(forName: "app_settings_selftest.\(name)") }
         print("app settings checks: \(passed) passed, \(failed.count) failed")
         exit(failed.isEmpty ? 0 : 1)
     }

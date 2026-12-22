@@ -326,14 +326,33 @@ struct DecodeSettings: Codable, Equatable, Hashable, Sendable {
 /// proxy's name), as a word only LibRaw adds — so every key of Apple's decode is what it was, byte for byte, and a
 /// picture made by one decoder is never shown as the other's. The two decoders' colour differs (another camera matrix,
 /// another demosaic): that is the choice.
+///
+/// **Apple's RAW 9** (`raw9`, 2026-12-22): version 9 of Core Image's RAW decoder, macOS 27's, which demosaics and denoises
+/// in one Core ML model. An app opts in per file (`CIRAWFilter.supportedDecoderVersions`), so it is a choice of its own
+/// with a key word of its own; `system` stays the version Core Image opens a file with, its keys unchanged. A camera
+/// RAW 9 does not support is `system`'s, under `system`'s keys (`forFile`).
 enum RawDecoderChoice: String, CaseIterable, Sendable {
-    case system, libraw
+    case system, libraw, raw9
+
+    /// Whether this system has RAW 9 at all; whether it decodes a given file is asked of the file (`RawExposure.filter`).
+    static let hasRaw9: Bool = {
+        if #available(iOS 27.0, macCatalyst 27.0, macOS 27.0, *) { return true }
+        return false
+    }()
+    /// What an app nobody has chosen a decoder in uses: the newest Apple decoder this system has.
+    static var standard: RawDecoderChoice { hasRaw9 ? .raw9 : .system }
 
     /// The setting as the decode reads it: `AppSettings.rawDecoder` sets it at launch and on a change.
     nonisolated(unsafe) static var current = RawDecoderChoice.system
 
     /// What it adds to a key: "" for Apple's, so those keys are 2.4.1's.
-    var keyWord: String { self == .libraw ? "|decoder=libraw.1" : "" }
+    var keyWord: String {
+        switch self {
+        case .system: ""
+        case .libraw: "|decoder=libraw.1"
+        case .raw9: "|decoder=raw9.1"
+        }
+    }
 
     // MARK: a file's own decoder (2.5.0)
 
@@ -344,9 +363,26 @@ enum RawDecoderChoice: String, CaseIterable, Sendable {
     /// Apple's while LibRaw is chosen — so its request, its keys, its stamp, its proxy and its export all say Apple, and a
     /// switch of Settings to Apple finds those pixels already made. A file LibRaw has not been asked about is Settings'.
     /// Never for a helper that is missing or failed: that is a broken installation and stays a failure (`LibRawFailure`).
+    /// Under RAW 9, the same for a camera RAW 9 does not support (`Raw9Verdicts`).
     static func forFile(_ url: URL?) -> RawDecoderChoice {
-        guard current == .libraw, let url, refuses(url) else { return current }
-        return .system
+        guard let url else { return current }
+        switch current {
+        case .system: return .system
+        case .libraw: return refuses(url) ? .system : .libraw
+        case .raw9: return lacksRaw9(url) ? .system : .raw9
+        }
+    }
+
+    /// Whether RAW 9 is known not to support `url` (`Raw9Verdicts.lacks`, set at launch).
+    nonisolated(unsafe) static var lacksRaw9: (URL) -> Bool = { _ in false }
+    /// Asks the file whether RAW 9 supports it, where that is not known yet (`Raw9Verdicts.learn`, set at launch).
+    nonisolated(unsafe) static var learnRaw9: (URL) -> Void = { _ in }
+
+    /// `forFile` for a request about to be made: under RAW 9 the file is asked first (its header, tens of milliseconds,
+    /// once), so the request's keys name the decoder that will decode it. Not for a key made for every frame of a library.
+    static func settled(_ url: URL?) -> RawDecoderChoice {
+        if current == .raw9, let url { learnRaw9(url) }
+        return forFile(url)
     }
 
     /// The decoder a key made now names: the file's, inside `resolving` (where the router makes a frame's keys), else

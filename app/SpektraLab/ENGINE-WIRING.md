@@ -120,6 +120,10 @@ The engine takes scene-linear float32 in ProPhoto RGB, top row first, in a buffe
   mapping and extended range off; the camera's own noise reduction and sharpening as the file has them; lens
   correction only when the frame asks for it. **Made smaller by a scale after its decode, never by `scaleFactor`**,
   which under RAW 9 returned a quarter of a frame at twice the size and left a bright band at two edges.
+- **By Apple's RAW 9 where the file supports it** (Settings › Develop › RAW decoder, the default on macOS 27;
+  `RawExposure.filter`): the version is set before any other setting, since setting it resets them; the output is made
+  the size the library planned (`conformed`). A camera RAW 9 does not support is decoded by the version Core Image opens
+  it with, under that version's keys (`Raw9Verdicts`). The black repair (`RawBlack`) is not applied to RAW 9's output.
 - **The Core Image context's working space has sRGB's primaries** (extended, linear, half floats): RAW 9 decoded
   Bayer files in the wrong colour with any other.
 - **Rendered in bands into the one buffer**, each band in its own autorelease pool, and the context's caches cleared

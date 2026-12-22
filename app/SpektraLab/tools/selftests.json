@@ -60,6 +60,27 @@
    "component": "library"
   },
   {
+   "id": "raw9_verdicts_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$src/Engine/Raw9Verdicts.swift",
+    "$here/tools/raw9_verdicts_selftest.swift",
+    "-o",
+    "$out/raw9_verdicts_selftest"
+   ],
+   "run": "\"$out/raw9_verdicts_selftest\"",
+   "component": "render"
+  },
+  {
+   "id": "raw9_decode_check",
+   "run": "bash \"$here/tools/raw9_decode_check.sh\"",
+   "weight": 60,
+   "reads": [
+    "../../curated_RAW_test/"
+   ]
+  },
+  {
    "id": "libraw_verdicts_selftest",
    "build": [
     "-O",

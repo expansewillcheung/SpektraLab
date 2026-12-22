@@ -63,7 +63,8 @@ enum LensCorrection {
         let path = url.standardizedFileURL.path
         applied.withLock { $0[path] = r.word }
         let supported = filter.isLensCorrectionSupported
-        appleSupport.withLock { $0[path] = supported }
+        let nine = RawExposure.raw9(of: filter) == filter.decoderVersion
+        appleSupport.withLock { $0[path + (nine ? RawDecoderChoice.raw9.keyWord : "")] = supported }
         func coreImage(_ on: Bool) { if coreImageAlways || supported { filter.isLensCorrectionEnabled = on } }
         guard r.on else { coreImage(false); return .nobody }
         switch (r.base.corrector, r.settled) {
@@ -98,11 +99,13 @@ enum LensCorrection {
     /// A RAW's own filter decides whether Apple corrects it. The measured verdict is shared by
     /// camera, lens and focal length, so the proxy asks the file when it needs this distinction.
     static func appleSupportsLens(_ url: URL) -> Bool {
-        let path = url.standardizedFileURL.path
-        if let supported = appleSupport.withLock({ $0[path] }) { return supported }
-        guard let filter = CIRAWFilter(imageURL: url) else { return false }
+        // Each version of Apple's decoder has its own answer (LibRaw's keys ask Core Image's own version, as they did).
+        let decoder: RawDecoderChoice = RawDecoderChoice.of(url) == .raw9 ? .raw9 : .system
+        let key = url.standardizedFileURL.path + decoder.keyWord
+        if let supported = appleSupport.withLock({ $0[key] }) { return supported }
+        guard let filter = RawExposure.filter(url, decoder: decoder)?.filter else { return false }
         let supported = filter.isLensCorrectionSupported
-        appleSupport.withLock { $0[path] = supported }
+        appleSupport.withLock { $0[key] = supported }
         return supported
     }
 
