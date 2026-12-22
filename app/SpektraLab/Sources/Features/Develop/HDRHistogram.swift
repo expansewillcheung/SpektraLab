@@ -21,13 +21,13 @@
 //  No UIKit: the macOS checks compile this (tools/hdr_histogram_selftest.sh).
 //
 //  HDR port, 2026-11-06, `PRD/HDR-PORT-PLAN-2026-11-06.md` D7 (no separate amber zone). On the Mac:
-//  - **No `Float16`**: the GPU's half floats are read through a table of `HDRMath.half` (all 65,536 bit
-//    patterns, made once), since the x86_64 slice of a Release build has no `Float16` (the critic, 2026-11-06:
+//  - **No `Float16`**: vImage reads the GPU's half floats (until 2026-12-22 a table of `HDRMath.half` did), since the x86_64 slice of a Release build has no `Float16` (the critic, 2026-11-06:
 //    Debug builds the active arch only, so only Release would fail).
 //  - **A value that is not finite is never an index**: past white, the stop is held to the top bin before it
 //    becomes an `Int` (an infinite half, which no kernel should make, would trap there).
 //  - The curve (and its tables) is the session's, from the engine (`HDRLook`, `HDRSessionCurve`), not a file's.
 
+import Accelerate
 import CoreGraphics
 import Foundation
 
@@ -179,13 +179,6 @@ enum HDRHistogram {
         return counter.zone(samples: w * h, weight: wt)
     }
 
-    /// Every half float's value, by its bits (`HDRMath.half`): the GPU's picture read with no `Float16` (header).
-    nonisolated(unsafe) private static let halves: UnsafeMutablePointer<Float> = {
-        let t = UnsafeMutablePointer<Float>.allocate(capacity: 65536)
-        for bits in 0..<65536 { t[bits] = HDRMath.half(UInt16(bits)) }
-        return t
-    }()
-
     /// The histogram of the page's own HDR picture (`HDRRendition.make`'s half-float linear P3, what the canvas
     /// shows): its values binned as they are — no second gain in Swift. The app's way (2026-11-03: the Swift
     /// pass took 3 s a toggle on a debug build, and its answer was dropped for a newer ask, so the
@@ -194,9 +187,15 @@ enum HDRHistogram {
     static func zone(edr image: CGImage, headroom: Double, weight: Double) -> HDRZone? {
         guard image.bitsPerComponent == 16, image.bitsPerPixel == 64, let data = image.dataProvider?.data,
               CFDataGetLength(data) >= image.width * image.height * 8, let base = CFDataGetBytePtr(data) else { return nil }
-        let n = image.width * image.height, stride = image.bytesPerRow / 2
-        let half = UnsafeRawPointer(base).assumingMemoryBound(to: UInt16.self)
-        let float = halves
+        let n = image.width * image.height
+        guard n > 0, CFDataGetLength(data) >= image.bytesPerRow * (image.height - 1) + image.width * 8 else { return nil }
+        // The GPU's half floats as floats, by vImage: no `Float16`, which the x86_64 slice does not have (header).
+        let float = UnsafeMutablePointer<Float>.allocate(capacity: n * 4)
+        defer { float.deallocate() }
+        var from = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: base), height: vImagePixelCount(image.height),
+                                 width: vImagePixelCount(image.width * 4), rowBytes: image.bytesPerRow)
+        var to = vImage_Buffer(data: float, height: from.height, width: from.width, rowBytes: image.width * 16)
+        guard vImageConvert_Planar16FtoPlanarF(&from, &to, vImage_Flags(kvImageNoFlags)) == kvImageNoError else { return nil }
         let top = log2(max(headroom, 1))
         let bins = max(1, Int((top * Double(HDRZone.binsPerStop)).rounded()))
         var sdr = [UInt32](repeating: 0, count: HDRZone.channels * 256)
@@ -213,8 +212,8 @@ enum HDRHistogram {
             while y < image.height {
                 var x = 0
                 while x < image.width {
-                    let o = y * stride + x * 4
-                    let r = Double(float[Int(half[o])]), g = Double(float[Int(half[o + 1])]), b = Double(float[Int(half[o + 2])])
+                    let o = (y * image.width + x) * 4
+                    let r = Double(float[o]), g = Double(float[o + 1]), b = Double(float[o + 2])
                     let l = 0.2289746 * r + 0.6917385 * g + 0.0792869 * b
                     // Unrolled: an array of the four a pixel was 307,200 allocations a histogram in a debug build.
                     if r > 1 + 1e-4 { h[Int(min(top1, log2(r) * scale))] += 1 } else { s[code[Int(min(1, max(0, r)) * Double(steps) + 0.5)]] += 1 }

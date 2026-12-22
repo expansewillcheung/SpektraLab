@@ -1291,14 +1291,23 @@ final class EngineRouter {
     }
     #endif
 
-    /// What became of an export job's file: asked once, after the job has
+    /// What became of an export job's file, when it is written: asked once, after the job has
     /// ended. Nil where no file was to be made (no engine here), and for a job
     /// that never reached its delivery.
-    func takeExport(_ jobID: UUID) -> ExportOutcome? {
+    func takeExport(_ jobID: UUID) async -> ExportOutcome? {
         #if SPK_ENGINE
-        return host?.takeExport(jobID)
+        return await host?.takeExport(jobID)
         #else
         return nil
+        #endif
+    }
+
+    /// The memory the exports' files take while they are written beside the engine (`FileWrites.held`).
+    var writingBytes: UInt64 {
+        #if SPK_ENGINE
+        return host?.writingBytes ?? 0
+        #else
+        return 0
         #endif
     }
 

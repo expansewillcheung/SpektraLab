@@ -4,6 +4,7 @@
 //  Nothing here deletes or moves a picture. A verdict is a suggestion; the person's own pick or reject wins over it
 //  (`CullDecision`), and only *Apply Labels* writes anything, as a colour label (`MacCulling.apply`).
 
+import Accelerate
 import Foundation
 
 /// A box in the picture, 0…1, origin at the top left.
@@ -186,12 +187,16 @@ struct FocusMeter: Sendable {
 
 extension CullTones {
     init(grey: [UInt8]) {
-        var bins = [Int](repeating: 0, count: 256)
-        for v in grey { bins[Int(v)] += 1 }
+        var bins = [vImagePixelCount](repeating: 0, count: 256)
+        grey.withUnsafeBufferPointer { p in
+            guard let base = p.baseAddress, !p.isEmpty else { return }
+            var row = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: base), height: 1, width: vImagePixelCount(p.count), rowBytes: p.count)
+            _ = vImageHistogramCalculation_Planar8(&row, &bins, vImage_Flags(kvImageNoFlags))
+        }
         let n = max(grey.count, 1)
         func percentile(_ p: Double) -> Double {
             var seen = 0
-            for (v, c) in bins.enumerated() { seen += c; if Double(seen) >= p * Double(n) { return Double(v) / 255 } }
+            for (v, c) in bins.enumerated() { seen += Int(c); if Double(seen) >= p * Double(n) { return Double(v) / 255 } }
             return 1
         }
         var mean = 0.0, square = 0.0

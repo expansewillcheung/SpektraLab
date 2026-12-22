@@ -378,8 +378,10 @@ enum MacExportCheck {
         r.check(watchA.order.count >= 3 && watchA.inTurn, "A: each job ends before the next begins (\(watchA.order.count) seen)")
         let went = run.lines.filter { $0.frameID != nil }
         let timed = went.compactMap { l in l.began.flatMap { b in l.ended.map { (b, $0) } } }
-        r.check(timed.count >= 3 && zip(timed, timed.dropFirst()).allSatisfy { $0.1 <= $1.0 },
-                "A: each picture ended before the next began (\(timed.count) timed)")
+        // A picture's file may be written while the next is rendered (`FileWrites`): in order, and never a third.
+        r.check(timed.count >= 3 && zip(timed, timed.dropFirst()).allSatisfy { $0.0 <= $1.0 && $0.1 <= $1.1 },
+                "A: the pictures began and ended in their order (\(timed.count) timed)")
+        r.check(run.mostAtOnce <= 2, "A: at most one picture is being saved while the next is rendered (\(run.mostAtOnce) at once)")
         r.check((try? Data(contentsOf: clash)) == clashBytes, "A: the file already in the folder is untouched")
         let firstStem = (chosen[0].lastPathComponent as NSString).deletingPathExtension
         r.check(listedA.contains("\(firstStem)-2.jpg"), "A: the clashing name is saved as \(firstStem)-2.jpg")

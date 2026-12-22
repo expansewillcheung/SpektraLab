@@ -131,7 +131,7 @@ enum ExportWriter {
     }
 
     /// Write `image` to `url` as `format`. `metadataFrom` is the file whose
-    /// camera metadata the export carries; nil carries none. `gainMap` (a frame's
+    /// camera metadata the export carries; nil carries none (`metadata` is the same, read already). `gainMap` (a frame's
     /// Enable HDR: `HDRGainMap.exportAttachment`, or a slide's `HDRGain.ratioMap`)
     /// attaches a gain map beside the unchanged picture, JPEG and HEIF only, as
     /// `layout` stores and declares it (`HDRProfile`), a JPEG's also as hdrgm; nil
@@ -143,7 +143,7 @@ enum ExportWriter {
     /// none: the properties are the ones every export before 2.5.0 was written with, key for key.
     @discardableResult
     static func write(_ image: CGImage, format: ExportRecipe.Format, quality: Int, to url: URL,
-                      metadataFrom source: URL? = nil, gainMap: HDRGainMap.Attachment? = nil,
+                      metadataFrom source: URL? = nil, metadata read: [CFString: Any]? = nil, gainMap: HDRGainMap.Attachment? = nil,
                       layout: ExportRecipe.HDRLayout = .appleCamera, ppi: Int? = nil) throws -> Written {
         let started = DispatchTime.now().uptimeNanoseconds
         guard image.bitsPerComponent == format.bitDepth else {
@@ -174,7 +174,7 @@ enum ExportWriter {
         guard let destination = CGImageDestinationCreateWithURL(partial as CFURL, type(format).identifier as CFString, 1, nil) else {
             throw Failure.noEncoder(format.rawValue)
         }
-        var properties = source.map(metadata(from:)) ?? [:]
+        var properties = read ?? source.map(metadata(from:)) ?? [:]
         properties[kCGImagePropertyOrientation] = 1
         var tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
         tiff[kCGImagePropertyTIFFSoftware] = Brand.name

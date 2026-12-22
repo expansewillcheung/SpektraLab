@@ -270,6 +270,8 @@ final class AppServices {
         // What a double exposure's open decodes, for the scheduler's price of the job (RFC-048 §5).
         scheduler.composition = { [weak darkroom] job in darkroom?.composition(of: job.id) }
         scheduler.marks = { [weak darkroom] job in darkroom?.watermarkBytes(of: job) ?? 0 }
+        // An export's file still being written holds its picture: the next render is planned round it.
+        scheduler.readMemory = { [weak darkroom] in MemoryProbe.read().holding(darkroom?.writingBytes ?? 0) }
         // Where a pair's two frames are on the strip its page has just developed: the page's to know.
         darkroom.onGates = { [weak self] pair, rects in self?.openSession(pair)?.located(rects) }
         darkroom.bodySeed = { [settings] in settings.bodySeed }

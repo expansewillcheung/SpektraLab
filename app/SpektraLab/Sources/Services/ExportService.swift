@@ -17,6 +17,10 @@
 //  recipe sends it — added to Photos here, handed to the system's own sheet
 //  for Files and for Share when the batch ends (`ExportingSheet`).
 //
+//  - **One picture is rendered at a time, and its file is written beside the
+//    next one's render** (`FileWrites`), one file at a time and in order: a
+//    row says Save until its file is there. Where memory is short the file is
+//    written first, as every export's was before 2026-12-22.
 //  - **The size on the sheet is the file's.** `outputSize` is the plan's, and
 //    once a file is written the item carries the size read back from it.
 //  - **A frame whose original cannot be read goes out at its preview copy's
@@ -115,6 +119,8 @@ final class ExportService {
     @ObservationIgnored private let darkroom: EngineRouter?
     @ObservationIgnored private var jobs: [UUID: LibraryFrame.ID] = [:]
     @ObservationIgnored private var worker: Task<Void, Never>?
+    /// The pictures rendered whose files are still being written (`FileWrites`).
+    @ObservationIgnored private var landing: [Task<Void, Never>] = []
     @ObservationIgnored private var planned: (frame: LibraryFrame, size: ExportRecipe.Size, ppi: Int?, box: PrintSize?, cap: Double, cropIsFrame: Bool,
                                                made: Prepared)?
     /// Settings' *Crop re-maps the frame* (`AppSettings.cropRemapsFrame`), set by the app's model: the
@@ -298,6 +304,8 @@ final class ExportService {
     /// Stop: the frame under way is cancelled and the rest are not started.
     func stop() {
         worker?.cancel(); worker = nil
+        for l in landing { l.cancel() }
+        landing = []
         for id in jobs.keys { scheduler.cancel(id) }
         jobs = [:]
         guard var b = batch else { return }
@@ -447,35 +455,25 @@ final class ExportService {
             let outcome = await scheduler.outcome(of: job.id)
             watcher.cancel()
             jobs[job.id] = nil
-            let file = darkroom?.takeExport(job.id)
             darkroom?.forget(job.id)
             // Stop already marked this batch's rows. A replacement batch may
             // own the same row indices by the time the old job returns.
             if Task.isCancelled {
-                if case .written(let written)? = file { try? FileManager.default.removeItem(at: written.url) }
+                await dropFile(job.id)
                 noted("stopped")
                 return
             }
             switch outcome {
             case .finished:
                 guard folder != nil else { set(i, .done); continue }       // the simulation: its time, and no file
-                switch file {
-                case .written(let written):
-                    batch?.items[i].size = written.size
-                    batch?.items[i].file = written.url
-                    // Files and Share are the system's own sheets, shown over Exporting when the batch
-                    // has ended, so the file waits in the batch's folder.
-                    set(i, .done)
-                    noted("saved", file: written.url, hdr: written.hdr)
-                case .failed(let why):
-                    set(i, .notSaved(why))
-                    noted("not saved", why)
-                case nil:
-                    set(i, .notSaved("The file was not written"))
-                    noted("not saved", "The file was not written")
-                }
+                // Its file is written beside the engine: the next picture begins meanwhile, and this row says Save till then.
+                set(i, .running(RenderProgress(stage: .save, fraction: 0.97, band: 0, bandCount: 1)))
+                let id = job.id, taken = frame, brought = fetched
+                landing.append(Task { [weak self] in
+                    await self?.landed(i, job: id, frame: taken, recipe: recipe, made: made, began: began, fetched: brought)
+                })
             case .cancelled:
-                if let written = file, case .written(let w) = written { try? FileManager.default.removeItem(at: w.url) }
+                await dropFile(job.id)
                 set(i, .stopped)
                 noted("stopped")
                 return
@@ -487,8 +485,46 @@ final class ExportService {
                 noted("failed", message)
             }
         }
+        for l in landing { await l.value }
+        guard !Task.isCancelled else { return }
+        landing = []
         // Nothing of the batch is being read any more: the working copies go back within their limit.
         darkroom?.originals?.copies.trim()
+    }
+
+    /// Picture `i` is rendered: its file, once written, or why there is none. Stopped meanwhile, the file goes: its row
+    /// says stopped already, and may be another batch's by now.
+    private func landed(_ i: Int, job: UUID, frame: LibraryFrame, recipe: ExportRecipe, made: Prepared, began: Date, fetched: Double?) async {
+        let file = await darkroom?.takeExport(job)
+        func noted(_ outcome: String, _ why: String? = nil, file: URL? = nil, hdr: String? = nil) {
+            Log.exported(frame, recipe: recipe, made: made, outcome: outcome, why: why,
+                         seconds: Date().timeIntervalSince(began), file: file, brought: fetched, hdr: hdr)
+        }
+        if Task.isCancelled {
+            if case .written(let written)? = file { try? FileManager.default.removeItem(at: written.url) }
+            noted("stopped")
+            return
+        }
+        switch file {
+        case .written(let written):
+            batch?.items[i].size = written.size
+            batch?.items[i].file = written.url
+            // Files and Share are the system's own sheets, shown over Exporting when the batch
+            // has ended, so the file waits in the batch's folder.
+            set(i, .done)
+            noted("saved", file: written.url, hdr: written.hdr)
+        case .failed(let why):
+            set(i, .notSaved(why))
+            noted("not saved", why)
+        case nil:
+            set(i, .notSaved("The file was not written"))
+            noted("not saved", "The file was not written")
+        }
+    }
+
+    /// A job that was stopped, whose file may have been written all the same.
+    private func dropFile(_ job: UUID) async {
+        if case .written(let written)? = await darkroom?.takeExport(job) { try? FileManager.default.removeItem(at: written.url) }
     }
 
     private func set(_ i: Int, _ state: Item.State) {

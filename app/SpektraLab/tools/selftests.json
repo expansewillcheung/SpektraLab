@@ -239,6 +239,19 @@
    "component": "export"
   },
   {
+   "id": "file_writes_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$src/Engine/FileWrites.swift",
+    "$here/tools/file_writes_selftest.swift",
+    "-o",
+    "$out/file_writes_selftest"
+   ],
+   "run": "\"$out/file_writes_selftest\"",
+   "component": "export"
+  },
+  {
    "id": "export_selftest",
    "build": [
     "-O",

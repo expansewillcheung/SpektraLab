@@ -55,6 +55,7 @@ struct RootView: View {
         .onAppear { MacEditRefreshCheck.startIfAsked(model: model) }     // the Mac: `--edit-refresh-check <dir>` (issue #123)
         .onAppear { MacEditPresetsCheck.startIfAsked(model: model) }     // the Mac: `--edit-presets-check <dir>` (2.5.0 §6)
         .onAppear { MacFilmOffCheck.startIfAsked(model: model) }         // the Mac: `--film-off-check <dir>` (2.5.0 §9)
+        .onAppear { MacExportOverlapCheck.startIfAsked(model: model) }   // the Mac: `--export-overlap-check <dir>`
         .onAppear { MacExportPreviewCheck.startIfAsked(model: model) }   // the Mac: `--export-preview-check <dir>` (issue #148)
         .onAppear { MacPrintLayoutCheck.startIfAsked(model: model) }     // the Mac: `--print-layout-check <dir>` (Print Layout)
         .onAppear { MacBatchDevelopCheck.startIfAsked(model: model) }    // the Mac: `--batch-develop-check <dir>` (Develop with Defaults)
