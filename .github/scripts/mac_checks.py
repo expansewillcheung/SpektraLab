@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "app" / "SpektraLab
 import gate  # noqa: E402
 
 # A hosted runner has three cores: a check that is silent for longer than its bar on the owner's Mac is not hung yet.
-QUIET_FACTOR = 3
+QUIET_FACTOR = int(os.environ.get("QUIET_FACTOR", "3"))
 
 # Few jobs, not one a check: GitHub gives up on a job no Mac has taken in 15 minutes, and in December 2026 that is
 # common for this label. Minutes on the owner's Mac mini, near enough to share the checks out evenly; 2 where not said.

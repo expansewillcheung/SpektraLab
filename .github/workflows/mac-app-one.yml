@@ -96,11 +96,15 @@ jobs:
       - name: Fixtures
         if: always()
         run: app/SpektraLab/tools/setup_tests.sh || true     # it may ask for Apple silicon and Xcode 27, which this is not
-      # `[no selftest]` in the commit's message: they have run, and what changed since is not theirs.
+      # In the commit's message: `[no selftest]`, they have run and what changed since is not theirs; `[selftest: id,id]`, those alone.
       - name: gate.py selftest
         if: always() && !contains(github.event.head_commit.message, '[no selftest]')
         working-directory: app/SpektraLab
-        run: python3 -u tools/gate.py selftest --jobs 4 2>&1 | tee build/selftest.log
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          only=$(python3 -c 'import os, re; m = re.search(r"\[selftest: *([\w,-]+)\]", os.environ["COMMIT_MESSAGE"]); print(m.group(1) if m else "")')
+          python3 -u tools/gate.py selftest --jobs 4 ${only:+--only "$only"} 2>&1 | tee build/selftest.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -120,6 +124,7 @@ jobs:
         run: |
           python3 .github/scripts/mac_checks.py plan | sed 's/^checks=//' > "$RUNNER_TEMP/plan.json"
           echo "ids=$(python3 -c 'import json, sys; print(",".join(json.load(open(sys.argv[1]))))' "$RUNNER_TEMP/plan.json")" | tee -a "$GITHUB_OUTPUT"
+      # `[asan]` in the commit's message: with AddressSanitizer, which stops the app at the first bad read or write.
       - name: App (Debug)
         id: debug
         if: always() && steps.app.outcome == 'success' && steps.checks.outputs.ids != ''
@@ -127,11 +132,13 @@ jobs:
         run: |
           python3 gen_project.py
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-            -destination 'platform=macOS,variant=Mac Catalyst' -quiet -derivedDataPath build/DerivedData build
+            -destination 'platform=macOS,variant=Mac Catalyst' -quiet ${{ contains(github.event.head_commit.message, '[asan]') && '-enableAddressSanitizer YES' || '' }} \
+            -derivedDataPath build/DerivedData build
       - name: In-app checks
         if: always() && steps.debug.outcome == 'success'
         env:
           CHECKS: ${{ steps.checks.outputs.ids }}
+          QUIET_FACTOR: ${{ contains(github.event.head_commit.message, '[asan]') && '10' || '3' }}
         run: python3 -u .github/scripts/mac_checks.py run "$CHECKS" 2>&1 | tee app/SpektraLab/build/check.log
       - if: always() && steps.debug.outcome == 'success'
         uses: actions/upload-artifact@v4
