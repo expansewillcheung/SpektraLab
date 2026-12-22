@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mac-app-${{ github.ref }}
+  group: mac-app-run-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -181,6 +181,20 @@ jobs:
         env:
           CHECK: ${{ matrix.check }}
         run: python3 -u .github/scripts/mac_checks.py run "$CHECK" 2>&1 | tee app/SpektraLab/build/check.log
+      # A change to the engine's kernels keeps every bit of the picture, on this GPU: this commit's engine against main's.
+      - name: The engine, bit for bit against main
+        if: ${{ !cancelled() && contains(matrix.check, 'engine') }}
+        run: |
+          git fetch --depth 1 origin main
+          git worktree add "$RUNNER_TEMP/main" FETCH_HEAD
+          if git diff --quiet FETCH_HEAD HEAD -- engine; then echo "engine/ is main's: nothing to compare"; exit 0; fi
+          engine/build.sh all > app/SpektraLab/build/engine-new.log 2>&1 & new=$!
+          "$RUNNER_TEMP/main/engine/build.sh" all > app/SpektraLab/build/engine-old.log 2>&1
+          wait $new
+          for size in 512 1024; do
+            app/SpektraLab/build/tests-venv/bin/python engine/tests/iir_bitexact.py --size $size \
+              --old "$RUNNER_TEMP/main/engine/build/libspektralab_engine.dylib"
+          done 2>&1 | tee app/SpektraLab/build/bitexact.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:

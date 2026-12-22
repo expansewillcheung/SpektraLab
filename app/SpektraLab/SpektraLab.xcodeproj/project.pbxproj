@@ -454,6 +454,7 @@
 		4C239D9424AD3269005A7005 /* MacImportC1Check.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2CC5109473760366947C143 /* MacImportC1Check.swift */; };
 		4C385A5AC6717F3A602E3EE6 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C65BF85E66C547F8282A9FAC /* Localizable.xcstrings */; };
 		4C3D7674468781F445893E6D /* StockCatalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 28AADA651E1FAD0527CF9611 /* StockCatalog.json */; };
+		4C71F254EE8DAD0C6B16E69D /* Raw9Verdicts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Raw9Verdicts.swift; sourceTree = "<group>"; };
 		4C7EBAD0B4F86EBFCDE1B7FD /* FilmEdgeColumn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmEdgeColumn.swift; sourceTree = "<group>"; };
 		4C975047393D56D16A894911 /* MaskPointer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5436B67517003D17CA925F6F /* MaskPointer.swift */; };
 		4D17BF9BAF0FEB67C835B812 /* WatermarkRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = D31AA2B7F6A6A38EA462E722 /* WatermarkRows.swift */; };
@@ -735,6 +736,7 @@
 				60DB7BE413C50A355BA82980 /* PiecePlacer.swift */,
 				B16E3AF64522EBC47F7FF2AC /* PrintLayers.swift */,
 				B9DBCE2D65F90D2BBE7F03EF /* PrintSheetComposer.swift */,
+				AF0895D12C565140162DE763 /* Raw9Verdicts.swift */,
 				F9E11AE867B58EF93E162646 /* RawBlack.swift */,
 				68464DABB341A44D7730D274 /* RawExposure.swift */,
 				6A7DE718C2AF7A05C67F7EFB /* RawProxy.swift */,
@@ -1762,6 +1764,7 @@
 		AE23EC30D107D03BCCC14599 /* StorageTidy.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC31C3FDC920757C4D167A55 /* StorageTidy.swift */; };
 		AE2A9216AE4C88460C6A3CC3 /* LogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogStore.swift; sourceTree = "<group>"; };
 		AE52D3251F01C2B3FF04BABB /* MacCatalogCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DDB570605B0120A11F209E7 /* MacCatalogCheck.swift */; };
+		AF0895D12C565140162DE763 /* Raw9Verdicts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C71F254EE8DAD0C6B16E69D /* Raw9Verdicts.swift */; };
 		AF6C9C3ACFA46D107CC19227 /* MacLensCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78375D7C64DD74A8A45B2239 /* MacLensCheck.swift */; };
 		AF7A702837A29C4FA7977F81 /* FeatureFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = C60E54EB40A39EA165BF0D64 /* FeatureFlags.swift */; };
 		AFD4903E1751F009A38505C7 /* EngineHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 647673B7C552B631CD8AC9E1 /* EngineHost.swift */; };
@@ -2149,6 +2152,7 @@
 				E974799B6367D44B5E8244BA /* PiecePlacer.swift */,
 				3B94B5E80C71B114C5D3C6F3 /* PrintLayers.swift */,
 				4BEA70FBD668CC2A4F1AE96D /* PrintSheetComposer.swift */,
+				4C71F254EE8DAD0C6B16E69D /* Raw9Verdicts.swift */,
 				3B896AB6571DA424CC845447 /* RawBlack.swift */,
 				475AE2475D5A4B3B5A0C5D5F /* RawExposure.swift */,
 				E23AAFD9BE0F7A57D346DB49 /* RawProxy.swift */,
