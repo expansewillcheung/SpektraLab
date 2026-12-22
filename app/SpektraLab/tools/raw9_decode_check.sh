@@ -1,7 +1,8 @@
 #!/bin/bash
 # raw9_decode_check.sh -- Settings' Apple RAW 9: the app's decode (Engine/RawExposure.swift) by RAW 9 against the same
 # decode by the version Core Image opens the file with, over curated_RAW_test/ or the folder given. The bars are in
-# tools/raw9_decode_check.swift. On a system without RAW 9 it says so and passes.
+# tools/raw9_decode_check.swift. On a system without RAW 9 (a virtual machine
+# has no Neural Engine, so no CI runner) it says so and passes.
 #
 #   tools/raw9_decode_check.sh [samples folder]
 set -euo pipefail

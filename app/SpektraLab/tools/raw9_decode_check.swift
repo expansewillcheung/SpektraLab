@@ -73,7 +73,7 @@ struct Raw9DecodeCheck {
 
     static func main() {
         setvbuf(stdout, nil, _IOLBF, 0)
-        guard RawDecoderChoice.hasRaw9 else { print("raw9_decode_check: this system has no RAW 9; nothing checked"); return }
+        guard RawDecoderChoice.hasRaw9 else { print("raw9_decode_check: this system has no RAW 9 (macOS 27 and a Neural Engine); nothing checked"); return }
         let folder = URL(fileURLWithPath: CommandLine.arguments[1])
         let kinds: Set = ["arw", "nef", "cr2", "cr3", "raf", "rw2", "orf", "dng"]
         let files = (FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? [])

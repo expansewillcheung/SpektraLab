@@ -16,6 +16,7 @@
 //  An edit written before it reads with it neutral.
 
 import CoreGraphics
+import CoreML
 import Foundation
 
 struct DecodeSettings: Codable, Equatable, Hashable, Sendable {
@@ -335,9 +336,13 @@ enum RawDecoderChoice: String, CaseIterable, Sendable {
     case system, libraw, raw9
 
     /// Whether this system has RAW 9 at all; whether it decodes a given file is asked of the file (`RawExposure.filter`).
+    ///
+    /// **macOS 27 and a Neural Engine**: RAW 9's model is compiled for nothing else. On a macOS 27.0.1 virtual machine, which
+    /// has none, Core Image still lists version 9 for a file and hands over a wrong picture with only a line in the system's
+    /// log (GitHub's xcode-27 runner, 2026-12-22, R0030032.DNG: 3.1 EV off, its log luminance uncorrelated with version 8's).
     static let hasRaw9: Bool = {
-        if #available(iOS 27.0, macCatalyst 27.0, macOS 27.0, *) { return true }
-        return false
+        guard #available(iOS 27.0, macCatalyst 27.0, macOS 27.0, *) else { return false }
+        return MLComputeDevice.allComputeDevices.contains { if case .neuralEngine = $0 { true } else { false } }
     }()
     /// What an app nobody has chosen a decoder in uses: the newest Apple decoder this system has.
     static var standard: RawDecoderChoice { hasRaw9 ? .raw9 : .system }
