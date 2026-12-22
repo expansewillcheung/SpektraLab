@@ -6,7 +6,7 @@
 //  Develop bar]; loupe is the only page that could have the appearance of all control assets floating over
 //  the base canvas, with rounded rectangle style, and simple Gaussian blur with clear rounded rectangle
 //  boundaries." So the table fills the window and the controls stand on panels over it
-//  (`MacLightTablePanel.swift`: the blur, the boundary, the develop-point drawing):
+//  (`MacLightTablePanel.swift`: Liquid Glass since 2026-12-22, the blur and its boundary before macOS 26; the develop-point drawing):
 //
 //  - **the title panel**, top left: ‹ the page under it, *Light Table*, and the status line (`dim`: "3 films ·
 //    A4", a chosen film's "stock · format · size · angle"), the longest of its candidates that fits whole,
@@ -126,7 +126,7 @@ struct MacLightTableTitlePanel: View {
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 11)
                     .frame(height: 28)
-                    .background(Theme.card, in: Capsule())
+                    .controlGround(Capsule())
                     .fixedSize()
                 }
                 .buttonStyle(.plain)
@@ -173,13 +173,13 @@ struct MacLightTableToolsPanel: View {
                         .accessibilityIdentifier("lighttable.tool.\(t.rawValue)")
                     }
                 }
-                .background(Theme.card, in: Capsule())
+                .controlGround(Capsule())
                 segment(on: loupe, help: Self.loupeHelp, label: L("Loupe"), action: actions.toggleLoupe) {
                     DrawnGlyph(icon: .standLoupe, size: 18, color: loupe ? Theme.onSelection : Theme.text,
                                ground: loupe ? Theme.selection : Theme.card)
                     Text(L("Loupe")).font(Theme.Font.ui(14, .medium)).fixedSize()
                 }
-                .background(Theme.card, in: Capsule())
+                .controlGround(Capsule())
                 .disabled(empty)
                 .accessibilityIdentifier("lighttable.loupe")
             } else {
@@ -246,7 +246,7 @@ struct MacLightTableToolsPanel: View {
             }
             .disabled(!canZoomIn)
         }
-        .background(Theme.card, in: Capsule())
+        .controlGround(Capsule())
     }
 
     /// [A4 ▾ | ⟲]: one capsule the disc's height.
@@ -255,7 +255,7 @@ struct MacLightTableToolsPanel: View {
             Menu { sizePickers } label: {
                 HStack(spacing: 4) {
                     Text(table.model.paper.name).font(Theme.Font.ui(14, .semibold)).fixedSize()
-                    Image(systemName: "chevron.down").font(Theme.Font.ui(9, .bold)).foregroundStyle(Theme.dim)
+                    Image(systemName: "chevron.down").font(Theme.Font.ui(9, .bold)).foregroundStyle(Theme.secondaryText)
                 }
                 .foregroundStyle(Theme.text)
                 .padding(.leading, 14).padding(.trailing, 8)
@@ -276,7 +276,7 @@ struct MacLightTableToolsPanel: View {
             .accessibilityValue(table.model.portrait ? L("Portrait") : L("Landscape"))
             .accessibilityIdentifier("lighttable.orientation")
         }
-        .background(Theme.card, in: Capsule())
+        .controlGround(Capsule())
     }
 
     @ViewBuilder private var sizePickers: some View {

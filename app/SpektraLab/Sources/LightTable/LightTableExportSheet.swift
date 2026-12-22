@@ -127,6 +127,7 @@ struct LightTableExportSheet: View {
                         .accessibilityIdentifier("lighttable.export.share")
                 }
             }
+            .glassControls()
             .padding(.horizontal, Theme.Metric.margin)
             .padding(.bottom, SheetLayout.buttonBottom)
         }

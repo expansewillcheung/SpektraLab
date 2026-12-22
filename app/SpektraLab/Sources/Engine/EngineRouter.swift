@@ -246,7 +246,9 @@ final class EngineRouter {
 
     /// `make` (a prepare of `job`, which registers its request) under `file`'s own decoder; where a twin is wanted, run
     /// first under Apple's keys, its request kept aside, then as the file's own, the Apple one attached to it.
+    /// Under RAW 9 no twin is needed: the file itself says whether RAW 9 supports it, before the request is made (`settled`).
     private func withTwin(_ job: RenderJob, _ frame: LibraryFrame, _ file: URL, _ make: () -> Bool) -> Bool {
+        if frame.developsFromRAW { _ = RawDecoderChoice.settled(file) }
         #if SPK_ENGINE
         guard let host, needsTwin(frame, file) else { return RawDecoderChoice.resolving(file, make) }
         let apple: EngineHost.Request? = RawDecoderChoice.keyed(as: .system) { make() ? host.registeredRequest(job.id) : nil }
@@ -951,7 +953,10 @@ final class EngineRouter {
         guard makesPictures else { return nil }
         if let double = frame.double { return doubleCardPlan(double, item: frame, edit: edit) }
         if let pair = frame.pair { return pairCardPlan(pair, edit: edit) }
-        if RawDecoderChoice.override == nil, let file = keyFile(frame) { return RawDecoderChoice.resolving(file) { cardPlan(frame, edit: edit) } }
+        if RawDecoderChoice.override == nil, let file = keyFile(frame) {
+            if frame.developsFromRAW { _ = RawDecoderChoice.settled(file) }
+            return RawDecoderChoice.resolving(file) { cardPlan(frame, edit: edit) }
+        }
         guard let source = frame.developSource else { return nil }
         let original = frame.originalSize
         guard original.width > 0, original.height > 0 else { return nil }
@@ -1286,14 +1291,23 @@ final class EngineRouter {
     }
     #endif
 
-    /// What became of an export job's file: asked once, after the job has
+    /// What became of an export job's file, when it is written: asked once, after the job has
     /// ended. Nil where no file was to be made (no engine here), and for a job
     /// that never reached its delivery.
-    func takeExport(_ jobID: UUID) -> ExportOutcome? {
+    func takeExport(_ jobID: UUID) async -> ExportOutcome? {
         #if SPK_ENGINE
-        return host?.takeExport(jobID)
+        return await host?.takeExport(jobID)
         #else
         return nil
+        #endif
+    }
+
+    /// The memory the exports' files take while they are written beside the engine (`FileWrites.held`).
+    var writingBytes: UInt64 {
+        #if SPK_ENGINE
+        return host?.writingBytes ?? 0
+        #else
+        return 0
         #endif
     }
 

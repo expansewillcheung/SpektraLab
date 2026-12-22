@@ -175,6 +175,27 @@ final class Language: @unchecked Sendable {
     }
 }
 
+/// What this build calls itself. SpektraLab, unless the build was made under another name (`gen_project.py --brand`): a
+/// published fork needs its own name and icon (README, Trademark), and the sources and the tables go on saying
+/// SpektraLab, so that a merge from it stays a merge.
+enum Brand {
+    static let original = "SpektraLab"
+    static let name = Bundle.main.object(forInfoDictionaryKey: "SPKBrandName") as? String ?? original
+    /// Where a fork's app is found: what the Light Table's poster points to. Nil in SpektraLab's own build.
+    static let home = (Bundle.main.object(forInfoDictionaryKey: "SPKBrandHome") as? String).flatMap(URL.init(string:))
+
+    /// Sentences about SpektraLab itself, credit and thanks, which stay SpektraLab's whatever the build is called.
+    static let credits = ["SpektraLab engine", "SpektraLab's own profiles", "SpektraLab for the Mac is free", "the log with SpektraLab",
+                          "SpektraLab's server", "based on SpektraLab"]
+
+    /// `template`, the words found for `key`, under this build's name. Before its arguments are put in, so that a
+    /// folder of the user's called SpektraLab keeps its name.
+    static func named(_ template: String, key: String, as name: String = name) -> String {
+        guard name != original, template.contains(original), !credits.contains(where: key.contains) else { return template }
+        return template.replacingOccurrences(of: original, with: name)
+    }
+}
+
 /// A sentence as the sources write it: a literal, whose interpolations are its arguments.
 /// `"\(n) frames"` is the key `%@ frames` with one argument; a plain literal is its own key.
 struct LText: ExpressibleByStringInterpolation {
@@ -240,7 +261,7 @@ struct LText: ExpressibleByStringInterpolation {
 
 /// The sentence in the app's language. English is the literal itself.
 func L(_ text: LText) -> String {
-    let template = Language.shared.translation(of: text.key) ?? text.key
+    let template = Brand.named(Language.shared.translation(of: text.key) ?? text.key, key: text.key)
     return text.isFormat ? LText.filled(template, text.arguments) : template
 }
 
@@ -248,12 +269,13 @@ func L(_ text: LText) -> String {
 /// says which it is: `L("Original", as: "the file")` is the key `Original {the file}`, and English
 /// is still the word alone.
 func L(_ text: LText, as sense: String) -> String {
-    guard let template = Language.shared.translation(of: text.key + " {" + sense + "}") else { return L(text) }
+    guard let found = Language.shared.translation(of: text.key + " {" + sense + "}") else { return L(text) }
+    let template = Brand.named(found, key: text.key)
     return text.isFormat ? LText.filled(template, text.arguments) : template
 }
 
 /// A sentence that was made in English somewhere that also writes it to the log, or that a check
 /// compares: looked up here, where it is shown. A sentence the table lacks is shown as it is.
 func L(shown english: String) -> String {
-    Language.shared.translation(of: english) ?? english
+    Brand.named(Language.shared.translation(of: english) ?? english, key: english)
 }

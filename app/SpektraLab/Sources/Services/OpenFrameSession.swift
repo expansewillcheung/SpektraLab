@@ -1709,7 +1709,7 @@ final class OpenFrameSession {
         return FindSource(frame: frame.id, url: url, isRAW: raw, decode: edit.decode,
                           proxy: raw ? darkroom?.proxy(frame, decode: edit.decode)?.url : nil,
                           // The file's own decoder: a file LibRaw refused is found on Apple's decode (2.5.0).
-                          decoder: RawDecoderChoice.forFile(url))
+                          decoder: raw ? RawDecoderChoice.settled(url) : .system)
     }
 
     /// The found masks' files the page's history names in memory — what the store may not have been sent yet: the

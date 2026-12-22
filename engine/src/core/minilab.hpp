@@ -3,6 +3,7 @@
 #pragma once
 #include "json.hpp"
 #include <cstdint>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -48,7 +49,15 @@ public:
     bool load(const std::string& film, const std::string& paper, const std::string& space,
               MinilabTable& table, std::string& error) const;
 private:
+    bool read_table(const std::string& film, const std::string& paper, const Json& entry,
+                    MinilabTable& table, std::string& error) const;
+    // The last table that passed every check. A pipeline is rebuilt on each edit that
+    // is not live-mutable, and reading and hashing the 3.3 MB payload again is most of
+    // what that rebuild costs a catalogued pair. A failure is never kept.
+    struct Kept { std::string key; MinilabTable table; };
     std::string resources_dir_;
     Json index_;
+    mutable std::mutex lock_;
+    mutable Kept kept_;
 };
 } // namespace spk

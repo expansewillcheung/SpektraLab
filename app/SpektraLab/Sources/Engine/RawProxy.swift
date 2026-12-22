@@ -85,7 +85,7 @@ enum RawProxy {
             // Apple's first decode already uses its lens correction where supported. LibRaw
             // uses the embedded profile in either case, but its effective amounts may differ.
             let sameCoreImageResolution = correction.why == .coreImage
-                && (RawDecoderChoice.current == .system || correction.amounts == opening.amounts)
+                && (RawDecoderChoice.current != .libraw || correction.amounts == opening.amounts)
                 && LensCorrection.appleSupportsLens(source)
             if sameCoreImageResolution || correction.why == .noProfile || correction.why == .coreImageChangesNothing {
                 // Keep the opening name so it also works when the original is offline.

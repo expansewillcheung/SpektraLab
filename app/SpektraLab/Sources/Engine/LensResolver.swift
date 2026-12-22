@@ -348,7 +348,8 @@ enum LensResolver {
         }
         var verdict: CoreImageVerdicts.Verdict?
         if !libRaw {
-            guard let v = CoreImageVerdicts.lookup(frame) ?? (measure ? CoreImageVerdicts.measure(url, frame) : nil) else {
+            let decoder = RawDecoderChoice.of(url)
+            guard let v = CoreImageVerdicts.lookup(frame, decoder) ?? (measure ? CoreImageVerdicts.measure(url, frame, decoder) : nil) else {
                 return provisional(url)
             }
             if v.supported && v.corrects {
@@ -453,28 +454,33 @@ enum CoreImageVerdicts {
         store.withLock { $0 = (file, verdicts) }
     }
 
-    static func lookup(_ f: LensDatabase.Frame) -> Verdict? { store.withLock { $0.verdicts[key(f)] } }
+    /// RAW 9's verdicts are its own (`keyWord`); Core Image's own version's are keyed as they were.
+    static func lookup(_ f: LensDatabase.Frame, _ decoder: RawDecoderChoice = .system) -> Verdict? {
+        store.withLock { $0.verdicts[key(f) + decoder.keyWord] }
+    }
 
     /// Keeps `v` for `f`'s camera, lens and focal length, and writes the file where there is one.
-    static func record(_ v: Verdict, for f: LensDatabase.Frame) {
-        let (file, all) = store.withLock { s -> (URL?, [String: Verdict]) in s.verdicts[key(f)] = v; return (s.file, s.verdicts) }
+    static func record(_ v: Verdict, for f: LensDatabase.Frame, _ decoder: RawDecoderChoice = .system) {
+        let (file, all) = store.withLock { s -> (URL?, [String: Verdict]) in s.verdicts[key(f) + decoder.keyWord] = v; return (s.file, s.verdicts) }
         guard let file, let data = try? JSONEncoder().encode(Store(system: system, verdicts: all)) else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: file, options: .atomic)
     }
 
     /// Measures `url` (heavy: never on the main thread) and keeps the verdict for `f`. Nil: the file cannot be read.
-    static func measure(_ url: URL, _ f: LensDatabase.Frame) -> Verdict? {
-        guard let filter = CIRAWFilter(imageURL: url) else { return nil }
+    /// Under RAW 9 the support is RAW 9's; the two drafts stay the version before it, whose `scaleFactor` is right: a lens only
+    /// RAW 9 supports then reads as unchanged, and goes to the file's own profile or the database, never to two corrections.
+    static func measure(_ url: URL, _ f: LensDatabase.Frame, _ decoder: RawDecoderChoice = .system) -> Verdict? {
+        guard let filter = RawExposure.filter(url, decoder: decoder)?.filter else { return nil }
         guard filter.isLensCorrectionSupported else {
             let v = Verdict(supported: false, corrects: false, difference: 0)
-            record(v, for: f)
+            record(v, for: f, decoder)
             return v
         }
         guard let off = draft(url, on: false), let on = draft(url, on: true) else { return nil }
         let d = difference(off, on)
         let v = Verdict(supported: true, corrects: d > bar, difference: d)
-        record(v, for: f)
+        record(v, for: f, decoder)
         return v
     }
 

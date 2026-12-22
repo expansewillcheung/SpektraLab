@@ -150,6 +150,7 @@ struct LightTableAddSheet: View {
             CapsuleButton(title: L("Lay Down \(chosen.count)"), height: Self.button, enabled: !chosen.isEmpty) {
                 lay(chosen)
             }
+            .glassControls()
             .padding(.horizontal, Theme.Metric.margin)
             .padding(.top, 16)
             .padding(.bottom, bottom)

@@ -136,7 +136,7 @@ extension DoubleExposure {
                 cut: e.cut, quarterTurns: e.placement.base.quarterTurns, window: window, hole: whole,
                 exposure: exposure, meterWire: look.doubleMeterWire(method: e.wireMethod),
                 lay: .add, flipped: e.placement.flipped, turnedAfter: (4 - frame.turnsAfter) % 4,
-                decoder: RawDecoderChoice.forFile(url)))
+                decoder: photo.developsFromRAW ? RawDecoderChoice.settled(url) : .system))
         }
         return PieceAsk(size: handed, pictures: pictures)
     }

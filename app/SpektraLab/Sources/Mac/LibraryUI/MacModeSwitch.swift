@@ -30,6 +30,8 @@ struct MacModeSwitch: View {
     var enabled: (WorkspaceMode) -> Bool = { _ in true }
     /// Why a mode stands down, in place (the owner, 2026-10-27: "say why in place, no silent no-op").
     var unavailable: (WorkspaceMode) -> String? = { _ in nil }
+    /// An inline crop is open: the words grey and take no press. The track is not faded with them: glass never is.
+    var standsDown = false
     let choose: (WorkspaceMode) -> Void
 
     var body: some View {
@@ -58,7 +60,8 @@ struct MacModeSwitch: View {
                 .accessibilityIdentifier("mac.mode.\(mode.rawValue)")
             }
         }
-        .background { Capsule().fill(Theme.card).frame(height: MacMetric.pt(26)) }
+        .rowEnabled(!standsDown)
+        .background { Color.clear.frame(height: MacMetric.pt(LiquidGlass.isAvailable ? 28 : 26)).controlGround(Capsule()) }
     }
 }
 

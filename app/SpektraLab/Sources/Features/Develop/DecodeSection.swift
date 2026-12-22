@@ -87,8 +87,10 @@ struct DecodeSection: View {
     /// decoder, said once, here, under Decode's title, where what is done to the scene before the film is shown. No alert,
     /// no failure. Nil for every other frame.
     static func appleNote(_ frame: LibraryFrame) -> String? {
-        guard frame.developsFromRAW, RawDecoderChoice.current == .libraw, let url = frame.developSource,
+        guard frame.developsFromRAW, RawDecoderChoice.current != .system, let url = frame.developSource,
               RawDecoderChoice.forFile(url) == .system else { return nil }
+        // Under RAW 9: a camera it does not support (`Raw9Verdicts`).
+        if RawDecoderChoice.current == .raw9 { return L("Decoded by Apple (macOS): RAW 9 does not support this camera yet.") }
         return L("Decoded by Apple’s decoder: LibRaw cannot read this file.")
     }
     #if DEBUG

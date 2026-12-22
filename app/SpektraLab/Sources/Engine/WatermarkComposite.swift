@@ -263,6 +263,14 @@ enum WatermarkComposite {
         }
     }
 
+    /// `body` for every row of `y0 ..< y1`, on every core (GCD's own balancing). A mark's rows are independent of one
+    /// another — each starts from its own first pixel and writes no other — so the pixels are the serial pass's; the
+    /// marks themselves stay in order, one after another.
+    static func rows(_ y0: Int, _ y1: Int, _ body: (Int) -> Void) {
+        guard y1 > y0 else { return }
+        DispatchQueue.concurrentPerform(iterations: y1 - y0) { body(y0 + $0) }
+    }
+
     /// **The pass**: each mark in order, source-over, premultiplied, into `b` where it lies — each picture pixel's centre
     /// taken back onto the mark (the inverse of `Drawn.toPicture`) and the mark sampled there, in the picture's own space.
     static func blend(_ drawn: [Drawn], into b: Bitmap) {
@@ -272,7 +280,7 @@ enum WatermarkComposite {
             let inv = d.toPicture.inverted()
             let op = Float(d.opacity)
             let x0 = Int(box.minX), x1 = Int(box.maxX), y0 = Int(box.minY), y1 = Int(box.maxY)
-            for y in y0..<y1 {
+            rows(y0, y1) { y in
                 let cy = Double(y) + 0.5, cx = Double(x0) + 0.5
                 var mx = Double(inv.a) * cx + Double(inv.c) * cy + Double(inv.tx)
                 var my = Double(inv.b) * cx + Double(inv.d) * cy + Double(inv.ty)

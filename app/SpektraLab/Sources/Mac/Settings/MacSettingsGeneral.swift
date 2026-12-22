@@ -46,8 +46,12 @@ struct MacSettingsGeneral: View {
             agents
             updates
             MacSettingsGroup(title: L("About")) {
-                MacSettingsValueRow(label: L("Version"), value: "SpektraLab " + diagnostics.build.text)
+                MacSettingsValueRow(label: L("Version"), value: Brand.name + " " + diagnostics.build.text)
                     .macSettingsItem("About", "This app")
+                if Brand.name != Brand.original {
+                    MacSettingsCaption(L("An unofficial app based on SpektraLab. It is not affiliated with SpektraLab or endorsed by it."),
+                                       color: Theme.secondaryText)
+                }
                 MacSettingsRow(label: L("Licences and credits"), last: true)
                     .macSettingsItem("Licences and credits", "Licences")
                 VStack(alignment: .leading, spacing: MacMetric.pt(6)) {
@@ -65,6 +69,9 @@ struct MacSettingsGeneral: View {
                                        color: Theme.secondaryText)
                     MacSettingsCaption(L("The black-and-white films and their paper are SpektraLab's own profiles, built from their makers' "
                                          + "published data sheets, under CC BY-SA 4.0 as well."), color: Theme.secondaryText)
+                    Text(L("People", as: "library")).font(MacMetric.font(12, .semibold)).foregroundStyle(Theme.secondaryText)
+                        .padding(.top, MacMetric.pt(4))
+                    MacSettingsCaption(L("The face model is SFace by Yaoyao Zhong, from OpenCV Zoo, under Apache-2.0."), color: Theme.secondaryText)
                 }
                 .padding(.horizontal, MacMetric.pt(MacSettingsMetric.inset))
                 .padding(.bottom, MacMetric.pt(10))

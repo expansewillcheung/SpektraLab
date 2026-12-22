@@ -1,0 +1,30 @@
+{
+  "fill" : {
+    "solid" : "display-p3:0.09000,0.09000,0.11000,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "bath.svg",
+          "name" : "bath"
+        },
+        {
+          "image-name" : "print.svg",
+          "name" : "print"
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.3
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}

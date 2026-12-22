@@ -119,7 +119,7 @@ SpektraLab never moves, renames or deletes the files in your folders. Choose **R
 
 ### 4.2 The sidebar
 
-The sidebar has three tabs: **Library**, **Filters** and **Info**.
+The sidebar has four tabs: **Library**, **Filters**, **People** and **Info**.
 
 **Library tab.** An outline of the source's collections, each with a count:
 
@@ -129,11 +129,13 @@ The sidebar has three tabs: **Library**, **Filters** and **Info**.
 
 A collection's menu has **Open in Develop**. Capture One's own collection names are shown as Capture One names them.
 
-**Filters tab.** Tick values to narrow the grid. The facets are **Rating**, **Colour Label**, **Date** (year, then month), **Camera**, **Lens**, **File Type** and **Keywords** (when there are any). SpektraLab adds one of its own: **Opened in Develop**. Each value shows a count, worked out with your other ticks applied. **Clear Filters** removes them all. The **Filter** field at the bottom of the sidebar narrows the rows of the tab you are looking at.
+**Filters tab.** Tick values to narrow the grid. The facets are **Rating**, **Colour Label**, **Date** (year, then month), **Camera**, **Lens**, **File Type** and **Keywords** (when there are any). SpektraLab adds its own: **Opened in Develop**, and once pictures have been analyzed **Culling** and **Problems** (see 4.8). Each value shows a count, worked out with your other ticks applied. **Clear Filters** removes them all. The **Filter** field at the bottom of the sidebar narrows the rows of the tab you are looking at.
+
+**People tab.** Everybody found in the pictures you have analyzed (see 4.8).
 
 **Info tab.** The chosen picture's details: when it was taken, camera and lens, exposure, size, film, whether it is developed, and where the original is. A picture with several variants has a **Variant** row, for example "2 of 3".
 
-At the top of the sidebar are **Import** and **Export** buttons.
+At the top of the sidebar are **Cull**, **Import** and **Export** buttons.
 
 ### 4.3 Capture One catalogs and sessions
 
@@ -205,6 +207,20 @@ The three are in the cell's menu, and in the **Image** menu in the menu bar. In 
 - **Capture One's own variants** are shown as cells too, each with its own SpektraLab edit. SpektraLab never deletes them: delete a Capture One variant in Capture One.
 
 ---
+
+### 4.8 Culling and people
+
+**Cull** (at the top of the sidebar, or **Cull…** in the menu of several chosen pictures) opens the chosen pictures, or the whole collection. Press **Analyze**: SpektraLab looks at each picture once, on this Mac, and suggests a **Pick**, **Review** or **Reject**. **Stop** keeps what is done.
+
+It looks for **Missed Focus** (on the eyes where there is a face), **Slightly Soft**, **Eyes Closed**, **Looking Away**, **Overexposed** and **Underexposed**. Pictures of one moment that look alike are grouped, and the best of them is starred. Under the picture are its faces close up and the pictures of its group.
+
+- **P** picks, **X** rejects, **U** takes your choice back. Your choice always wins over the suggestion.
+- **Apply Labels…** labels picks green and rejects red. A picture you have labelled yourself keeps its label.
+- **Show in Library** (on the **Rejects** tab) shows the rejects in the grid, where you can remove them. Culling itself never deletes or moves a picture.
+
+**The People tab** shows everybody found. Click a face to see their pictures. The menu of a face has **Name…**, **Same Person As**, **Hide** and **Show Faces**, where **Not This Person** sends a wrong face away. **Delete People Data…** removes names and face data from this Mac.
+
+The suggestions are only that: a small missed focus can pass, and glasses, a profile or a laugh can be taken for closed eyes.
 
 ## 5. Import
 
@@ -691,7 +707,7 @@ If you used an earlier version of SpektraLab, your old library is offered as a c
 ### Develop
 
 - **New frames.** The **Film** and **Paper** a new picture starts with, or **Last used**. The pair is always one a picture could have: choosing a film brings its own paper, and a paper of the wrong kind is refused. A picture keeps the pair it arrived with.
-- **Develop.** **Preview size** (1,600, 1,920, 2,400, 2,560, 3,200 or 3,840 px on the long edge): the size every picture is developed at for the Library and Develop. It applies to pictures that arrive from now on. Larger sizes take more memory and disk: 3,840 px holds 2.25 times the pixels of 2,560 px, and about 0.6 GB more memory while a picture develops. **RAW decoder**: **Apple (macOS)**, the default and what every earlier version used, or **LibRaw**, an open-source decoder that runs in a process of its own (from 2.4.2). LibRaw reads some cameras macOS does not; its colour and highlights differ, so the same photograph develops differently, at about the same exposure. With LibRaw, macOS's own lens correction is not available (the lens database's and a file's own profiles are). A file LibRaw cannot read (an iPhone's ProRAW DNG, for one) is decoded by Apple's decoder, for that picture only, and everything about it says so: Develop's **Decode** section reads **Decoded by Apple's decoder: LibRaw cannot read this file.**, and its preview, its cache and its export are Apple's, so switching this setting to Apple later finds it already developed. SpektraLab remembers the answer for the file as it is; a file that is moved, renamed or changed, or a new LibRaw, is asked again. A LibRaw that could not run (its helper missing from the app, or stopped) is different: that is a broken installation, and the picture says **LibRaw could not decode this picture** and why, on the Export page with **Try Again**, and its export writes no file; it is never decoded by Apple's in its place (until 2.5.0 it was, and the picture was still called LibRaw's). Switching develops the open pictures again, and the Export page develops its pictures again if it is open. **Crop re-maps the frame** (off by default; see section 7). **Enable HDR by Default**, shown while a screen of this Mac can show HDR: what the pictures that were never switched follow. Switching Enable HDR on a picture sets it too (6.1).
+- **Develop.** **Preview size** (1,600, 1,920, 2,400, 2,560, 3,200 or 3,840 px on the long edge): the size every picture is developed at for the Library and Develop. It applies to pictures that arrive from now on. Larger sizes take more memory and disk: 3,840 px holds 2.25 times the pixels of 2,560 px, and about 0.6 GB more memory while a picture develops. **RAW decoder**: **Apple RAW 9**, the default on macOS 27 (on a Mac with a Neural Engine, which a virtual machine has not): a machine-learning decoder that removes noise as it builds the picture, for cleaner and sharper photographs at a longer decode. A camera it does not support yet is decoded by Apple (macOS), for that picture only, and Develop's **Decode** section says so. **Apple (macOS)** is what every earlier version used, and the default before macOS 27. **LibRaw** is an open-source decoder that runs in a process of its own (from 2.4.2). LibRaw reads some cameras macOS does not; its colour and highlights differ, so the same photograph develops differently, at about the same exposure. With LibRaw, macOS's own lens correction is not available (the lens database's and a file's own profiles are). A file LibRaw cannot read (an iPhone's ProRAW DNG, for one) is decoded by Apple's decoder, for that picture only, and everything about it says so: Develop's **Decode** section reads **Decoded by Apple's decoder: LibRaw cannot read this file.**, and its preview, its cache and its export are Apple's, so switching this setting to Apple later finds it already developed. SpektraLab remembers the answer for the file as it is; a file that is moved, renamed or changed, or a new LibRaw, is asked again. A LibRaw that could not run (its helper missing from the app, or stopped) is different: that is a broken installation, and the picture says **LibRaw could not decode this picture** and why, on the Export page with **Try Again**, and its export writes no file; it is never decoded by Apple's in its place (until 2.5.0 it was, and the picture was still called LibRaw's). Switching develops the open pictures again, and the Export page develops its pictures again if it is open. **Crop re-maps the frame** (off by default; see section 7). **Enable HDR by Default**, shown while a screen of this Mac can show HDR: what the pictures that were never switched follow. Switching Enable HDR on a picture sets it too (6.1).
 - **Lens Profiles.** SpektraLab ships no lens profiles. This is its own lens library, which Edit › Lens › Lens Correction uses where macOS and the file have no profile of the lens (8.2). **Installed from Adobe** and **Added by hand** say how many lenses each holds, each with **Remove**. When an Adobe application has installed its lens profiles on this Mac, the page says how many it found, and **Install to SpektraLab** reads them into the library: it takes a few seconds and about 75 MB of space, you can keep working, and **Cancel** stops it. **Add .lcp…** adds one Adobe lens profile file. Nothing is downloaded: only profiles already on your Mac are read. The Lens Correction switch of 2.3 is gone: lens correction is each picture's own since 2.4.0.
 - **Film Edge.** **Body**: the camera body every new film edge is shot through. **Another** picks a different one. A picture keeps the body it was given.
 

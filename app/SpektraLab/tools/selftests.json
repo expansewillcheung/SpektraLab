@@ -47,6 +47,49 @@
    "run": "\"$out/library_browser_selftest\""
   },
   {
+   "id": "cull_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$src/Mac/Culling/CullRules.swift",
+    "$here/tools/cull_selftest.swift",
+    "-o",
+    "$out/cull_selftest"
+   ],
+   "run": "\"$out/cull_selftest\"",
+   "component": "library"
+  },
+  {
+   "id": "cull_model_check",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$here/tools/cull_model_check.swift",
+    "-o",
+    "$out/cull_model_check"
+   ],
+   "run": "\"$out/cull_model_check\" \"$here/Resources/SFace.mlpackage\"",
+   "component": "library"
+  },
+  {
+   "id": "cull_analyzer_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$src/Mac/Culling/CullRules.swift",
+    "$src/Mac/Culling/CullAnalyzer.swift",
+    "$here/tools/cull_analyzer_selftest.swift",
+    "-o",
+    "$out/cull_analyzer_selftest"
+   ],
+   "run": "\"$out/cull_analyzer_selftest\" \"$here/../../curated_RAW_test/\"*.NEF \"$here/../../curated_RAW_test/\"*.DNG \"$here/SampleSources/scene_raw_srgb.jpg\"",
+   "reads": [
+    "../../curated_RAW_test/",
+    "SampleSources/scene_raw_srgb.jpg"
+   ],
+   "component": "library"
+  },
+  {
    "id": "relink_selftest",
    "build": [
     "-O",
@@ -58,6 +101,27 @@
    ],
    "run": "\"$out/relink_selftest\"",
    "component": "library"
+  },
+  {
+   "id": "raw9_verdicts_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$src/Engine/Raw9Verdicts.swift",
+    "$here/tools/raw9_verdicts_selftest.swift",
+    "-o",
+    "$out/raw9_verdicts_selftest"
+   ],
+   "run": "\"$out/raw9_verdicts_selftest\"",
+   "component": "render"
+  },
+  {
+   "id": "raw9_decode_check",
+   "run": "bash \"$here/tools/raw9_decode_check.sh\"",
+   "weight": 60,
+   "reads": [
+    "../../curated_RAW_test/"
+   ]
   },
   {
    "id": "libraw_verdicts_selftest",
@@ -172,6 +236,19 @@
     "$here/tools/crop_selftest.swift"
    ],
    "run": "\"$out/crop_selftest\"",
+   "component": "export"
+  },
+  {
+   "id": "file_writes_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$src/Engine/FileWrites.swift",
+    "$here/tools/file_writes_selftest.swift",
+    "-o",
+    "$out/file_writes_selftest"
+   ],
+   "run": "\"$out/file_writes_selftest\"",
    "component": "export"
   },
   {
@@ -1335,7 +1412,7 @@
   },
   {
    "id": "hdr_gainmap_selftest",
-   "run": "bash \"$here/tools/hdr_gainmap_selftest.sh\" | tail -1",
+   "run": "bash \"$here/tools/hdr_gainmap_selftest.sh\" | grep -E \"FAILED:|^HDR gain map checks|error:\"",
    "group": "hdr_gainmap",
    "weight": 15
   },

@@ -169,7 +169,8 @@ private struct ImportBanner: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L("\(banner.imported) imported, \(banner.developed) developed"))
                     .font(Theme.Font.ui(13, .semibold)).foregroundStyle(Theme.text)
-                Text(L("\(pair), at preview size")).font(Theme.Font.ui(11.5)).foregroundStyle(Theme.dim)
+                Text(L("\(pair), at preview size")).font(Theme.Font.ui(11.5))
+                    .foregroundStyle(LiquidGlass.isAvailable ? Theme.text : Theme.dim)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.9)
@@ -179,7 +180,12 @@ private struct ImportBanner: View {
                 .padding(.trailing, 16)
         }
         .frame(height: 46)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.panel.opacity(0.96)))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.rule, lineWidth: 1))
+        .background {
+            if !LiquidGlass.isAvailable {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.panel.opacity(0.96))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.rule, lineWidth: 1))
+            }
+        }
+        .glassPanel(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

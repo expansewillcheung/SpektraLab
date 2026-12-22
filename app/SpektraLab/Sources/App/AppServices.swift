@@ -137,6 +137,18 @@ final class AppServices {
             if refused { Log.note(.engine, "LibRaw refused a file: Apple's decoder develops it", ["file": url.lastPathComponent, "why": why ?? ""]) }
         }
         RawDecoderChoice.refuses = { LibRawVerdicts.refuses($0) }
+        // Which files RAW 9 does not support, kept beside them (`Raw9Verdicts`).
+        Raw9Verdicts.load(from: realLibrary && persists ? ImportService.root.appendingPathComponent("LensProfiles/raw9-verdicts.json") : nil)
+        RawExposure.raw9Verdict = { url, supported in
+            guard Raw9Verdicts.record(url, supported: supported), !supported else { return }
+            Log.note(.engine, "RAW 9 does not support a file: Apple (macOS) decodes it", ["file": url.lastPathComponent])
+        }
+        RawDecoderChoice.lacksRaw9 = { Raw9Verdicts.lacks($0) }
+        // `filter` opens the file and tells the verdict above.
+        RawDecoderChoice.learnRaw9 = { url in
+            guard !Raw9Verdicts.known(url) else { return }
+            _ = RawExposure.filter(url, decoder: .raw9)
+        }
         // Kept only where the library is: the drawings' own library, and a test, save nothing.
         recipes = ExportRecipeStore(url: realLibrary && persists ? ImportService.root.appendingPathComponent(ExportRecipeStore.fileName) : nil,
                                     defaults: realLibrary && persists ? defaults : nil)
@@ -258,6 +270,8 @@ final class AppServices {
         // What a double exposure's open decodes, for the scheduler's price of the job (RFC-048 §5).
         scheduler.composition = { [weak darkroom] job in darkroom?.composition(of: job.id) }
         scheduler.marks = { [weak darkroom] job in darkroom?.watermarkBytes(of: job) ?? 0 }
+        // An export's file still being written holds its picture: the next render is planned round it.
+        scheduler.readMemory = { [weak darkroom] in MemoryProbe.read().holding(darkroom?.writingBytes ?? 0) }
         // Where a pair's two frames are on the strip its page has just developed: the page's to know.
         darkroom.onGates = { [weak self] pair, rects in self?.openSession(pair)?.located(rects) }
         darkroom.bodySeed = { [settings] in settings.bodySeed }

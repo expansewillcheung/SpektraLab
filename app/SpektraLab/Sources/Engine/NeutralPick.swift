@@ -111,10 +111,11 @@ enum NeutralPick {
             return DecodeBalance(temperature: wb.temperature.clamped(to: temperatureRange), tint: wb.tint.clamped(to: tintRange),
                                  residual: 0, steps: 1)
         }
+        let decoder = RawDecoderChoice.forFile(url)
         func measure(_ temperature: Double, _ tint: Double) -> SIMD2<Double>? {
             var s = settings
             s.setCustom(temperature: temperature, tint: tint)
-            guard let image = RawExposure.prepare(url, settings: s, longEdge: measureEdge)?.image else { return nil }
+            guard let image = RawExposure.prepare(url, settings: s, longEdge: measureEdge, decoder: decoder)?.image else { return nil }
             let e = image.extent
             // Core Image counts from the bottom.
             let x = e.minX + p.x * e.width, y = e.minY + (1 - p.y) * e.height

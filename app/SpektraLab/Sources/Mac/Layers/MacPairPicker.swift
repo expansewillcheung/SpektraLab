@@ -216,6 +216,7 @@ struct MacPairPicker: View {
                 }
                 .accessibilityIdentifier("pair-picker.confirm")
             }
+            .glassControls()
             .padding(.horizontal, 16).frame(height: 58)
         }
         .macPageActions(confirmTitle: confirm, confirmEnabled: picked != nil && !working,

@@ -123,7 +123,9 @@ func exportSizeChecks(_ c: inout ExportChecker, _ r: ExportRules) {
         // what is left of the shadow at the file's edges: the broad layer's tail at the nearest edge
         let dSide = Double(m.side) / t.k, dTop = Double(m.top) / t.k + Plan.ambient.drop, dBottom = Double(m.bottom) / t.k - Plan.ambient.drop
         let a = Plan.ambient
-        let left = [dSide, dTop, dBottom].map { a.alpha * 0.5 * erfc($0 / (a.sigma * 2.0.squareRoot())) * 255 }.max() ?? 1
+        let spread: Double = a.sigma * 2.0.squareRoot(), peak: Double = a.alpha * 0.5 * 255
+        let tails: [Double] = [dSide, dTop, dBottom].map { (d: Double) -> Double in peak * erfc(d / spread) }
+        let left: Double = tails.max() ?? 1
         c.expect(left < 0.5 && dSide >= 3 * a.sigma, "the shadow writes as 0 at the file's edges at \(s): \(left) of 255")
     }
 }

@@ -59,6 +59,28 @@ struct MacLibraryGrid: View {
     @State private var notMade: String?
 
     var body: some View {
+        Group {
+            if bar == .slim, LiquidGlass.isAvailable {
+                // The header floats, and the pictures scroll under its glass (2026-12-22). An inset, not `safeAreaBar`:
+                // the search field's focus does not work in one (the iOS 26.1 release notes).
+                content.safeAreaInset(edge: .top, spacing: 0) { floatingHeader }
+            } else {
+                stacked
+            }
+        }
+        .onChange(of: searching) { _, on in browser.typing = on }
+    }
+
+    /// The slim header as a capsule of glass over the pictures. The strip it stands in takes its own clicks: a press
+    /// beside the capsule is not one on the picture passing under it.
+    private var floatingHeader: some View {
+        slimHeader
+            .glassPanel(Capsule())
+            .padding(MacMetric.pt(6))
+            .background { Color.clear.contentShape(Rectangle()).onTapGesture {} }
+    }
+
+    private var stacked: some View {
         VStack(spacing: 0) {
             switch bar {
             case .full: header
@@ -75,7 +97,6 @@ struct MacLibraryGrid: View {
                 content
             }
         }
-        .onChange(of: searching) { _, on in browser.typing = on }
     }
 
     /// The floating panel's header (`MacBrowserHeader.slim`): the count and what is chosen, the
@@ -201,7 +222,8 @@ struct MacLibraryGrid: View {
         return HStack(spacing: MacMetric.pt(6)) {
             Text(countText).font(MacMetric.font(13, .semibold)).foregroundStyle(Theme.text)
             if showsSelection, picked > (alwaysSelection ? 0 : 1) {
-                Text(L("\(picked.formatted()) selected")).font(MacMetric.font(12)).foregroundStyle(Theme.dim)
+                Text(L("\(picked.formatted()) selected")).font(MacMetric.font(12))
+                    .foregroundStyle(bar == .slim && LiquidGlass.isAvailable ? Theme.text : Theme.dim)
             }
         }
         .fixedSize()
@@ -230,7 +252,7 @@ struct MacLibraryGrid: View {
         .padding(.horizontal, MacMetric.pt(7))
         .frame(minWidth: MacMetric.pt(90), idealWidth: MacMetric.pt(170), maxWidth: MacMetric.pt(170))
         .frame(height: MacMetric.pt(22))
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: MacMetric.pt(11), style: .continuous))
+        .controlGround(RoundedRectangle(cornerRadius: MacMetric.pt(11), style: .continuous))
     }
 
     // MARK: the grid
@@ -372,6 +394,9 @@ struct MacLibraryGrid: View {
         let frames = chosen.compactMap { $0.develop?.frameID }
         Button { open(image) } label: { Label(L("Open in Develop"), systemImage: "slider.horizontal.3") }
         Button { lightTable(chosen) } label: { Label(L("Put on Light Table"), systemImage: "rectangle.on.rectangle") }
+        if many {
+            Button { MacCulling.shared.request = .init(chosen: chosen.map(\.id)) } label: { Label(L("Cull \(chosen.count)…"), systemImage: "checkmark.rectangle.stack") }
+        }
         // A half-frame pair of the one or two chosen photographs (the owner, 2026-10-25): two fill its holes;
         // one asks for the second, as the window library's Pair does. A pair is not a frame of another pair.
         // Not offered where the page showing the browser does not own the pair's flow and its refusals.
@@ -571,6 +596,8 @@ struct MacBadgeLine: View {
                 Color.clear.frame(width: 0, height: 0)
             }
             HStack(spacing: MacMetric.pt(4)) {
+                // Culling's verdict (`MacCulling`), where it says something: a picture to look at again is most of them.
+                if let v = MacCulling.shared.verdict(image), v != .review { CullBadge(verdict: v) }
                 MacColorTag(label: image.colorLabel)
                 if image.isOffline {
                     Image(systemName: "externaldrive.badge.xmark").font(MacMetric.font(9)).foregroundStyle(Theme.danger)

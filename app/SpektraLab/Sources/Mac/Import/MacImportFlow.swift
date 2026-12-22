@@ -490,6 +490,7 @@ private struct MacImportPage: View {
             .keyboardShortcut(.defaultAction)
             .accessibilityIdentifier("mac.import.go")
         }
+        .glassControls()
         .padding(.horizontal, MacMetric.pt(14))
         .frame(maxWidth: .infinity)
         .frame(height: MacMetric.pt(44))
@@ -919,34 +920,7 @@ private struct MacImportBrowser: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVGrid(columns: layout.items, alignment: .leading, spacing: layout.gap) {
-                        ForEach(rows) { image in
-                            let excluded = session.isExcluded(image.id)
-                            let checked = session.isChecked(image.id)
-                            MacGridCell(image: image, side: layout.side, selected: browser.selection.contains(image.id),
-                                        focused: browser.focus == image.id && browser.selection.count > 1)
-                                .opacity(excluded ? 0.35 : 1)
-                                .overlay(alignment: .topTrailing) { MacImportCheckBox(on: checked) }
-                                .overlay(alignment: .topLeading) {
-                                    if excluded {
-                                        Text(L("Already Imported")).font(MacMetric.font(9, .semibold)).foregroundStyle(Theme.text)
-                                            .padding(.horizontal, MacMetric.pt(4)).frame(height: MacMetric.pt(14))
-                                            .background(Theme.card, in: RoundedRectangle(cornerRadius: MacMetric.pt(3), style: .continuous))
-                                            .padding(MacMetric.pt(8))
-                                            .allowsHitTesting(false)
-                                    }
-                                }
-                                .id(image.id)
-                                .macClickAt { point, flags in
-                                    if MacImportCheckBox.hit(point, side: layout.side) { session.toggleCheck(image.id) } else { click(image, flags, rows) }
-                                }
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel((excluded ? image.fileName + ", " + L("Already Imported") : image.fileName)
-                                                    + (checked ? ", " + L("Checked for Import") : ""))
-                                .accessibilityAddTraits(browser.selection.contains(image.id) ? [.isButton, .isSelected] : .isButton)
-                                .accessibilityAction(named: checked ? L("Uncheck") : L("Check for Import")) { session.toggleCheck(image.id) }
-                                .accessibilityIdentifier("mac.import.cell")
-                                .modifier(MacImportDebugFrame(name: "cell:" + image.fileName, onlyWhileChecked: true))
-                        }
+                        ForEach(rows) { image in cell(image, layout: layout, rows: rows) }
                     }
                     .padding(layout.gap)
                     .modifier(MacImportDebugFrame(name: "cells"))
@@ -977,6 +951,36 @@ private struct MacImportBrowser: View {
                 #endif
             }
         }
+    }
+
+    /// One picture in the grid. A function of its own, so the grid's body stays small enough to type-check.
+    @ViewBuilder private func cell(_ image: MacImage, layout: MacGridLayout, rows: [MacImage]) -> some View {
+        let excluded = session.isExcluded(image.id)
+        let checked = session.isChecked(image.id)
+        MacGridCell(image: image, side: layout.side, selected: browser.selection.contains(image.id),
+                    focused: browser.focus == image.id && browser.selection.count > 1)
+            .opacity(excluded ? 0.35 : 1)
+            .overlay(alignment: .topTrailing) { MacImportCheckBox(on: checked) }
+            .overlay(alignment: .topLeading) {
+                if excluded {
+                    Text(L("Already Imported")).font(MacMetric.font(9, .semibold)).foregroundStyle(Theme.text)
+                        .padding(.horizontal, MacMetric.pt(4)).frame(height: MacMetric.pt(14))
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: MacMetric.pt(3), style: .continuous))
+                        .padding(MacMetric.pt(8))
+                        .allowsHitTesting(false)
+                }
+            }
+            .id(image.id)
+            .macClickAt { point, flags in
+                if MacImportCheckBox.hit(point, side: layout.side) { session.toggleCheck(image.id) } else { click(image, flags, rows) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel((excluded ? image.fileName + ", " + L("Already Imported") : image.fileName)
+                                + (checked ? ", " + L("Checked for Import") : ""))
+            .accessibilityAddTraits(browser.selection.contains(image.id) ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction(named: checked ? L("Uncheck") : L("Check for Import")) { session.toggleCheck(image.id) }
+            .accessibilityIdentifier("mac.import.cell")
+            .modifier(MacImportDebugFrame(name: "cell:" + image.fileName, onlyWhileChecked: true))
     }
 
     /// The library grid's click: alone, ⌘ toggles, ⇧ the run; a double click shows the picture in the viewer.
@@ -1128,6 +1132,7 @@ struct MacImportButtonStyle: ButtonStyle {
     enum Kind { case primary, plain, small }
     let kind: Kind
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.controlGround) private var ground
 
     func makeBody(configuration: Configuration) -> some View {
         let small = kind == .small
@@ -1136,9 +1141,10 @@ struct MacImportButtonStyle: ButtonStyle {
             .foregroundStyle(kind == .primary ? Theme.onSelection : Theme.text)
             .padding(.horizontal, MacMetric.pt(small ? 8 : 14))
             .frame(height: MacMetric.pt(small ? 20 : 28))
-            .background(kind == .primary ? Theme.accent : Theme.card,
-                        in: RoundedRectangle(cornerRadius: MacMetric.pt(6), style: .continuous))
-            .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : Theme.disabledOpacity)
+            // A capsule in a glass bar, as the system's bars have them; the small rounded box on the page.
+            .controlGround(RoundedRectangle(cornerRadius: MacMetric.pt(ground == .glass && LiquidGlass.isAvailable ? 14 : 6), style: .continuous),
+                           prominent: kind == .primary ? Theme.accent : nil,
+                           dim: enabled ? (configuration.isPressed ? 0.75 : 1) : Theme.disabledOpacity)
             .fixedSize()
             .contentShape(Rectangle())
     }

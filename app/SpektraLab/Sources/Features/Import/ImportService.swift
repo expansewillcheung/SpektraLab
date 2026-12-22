@@ -151,7 +151,10 @@ struct ImportService {
     /// reference device's DNG upright and on its side — and is what `PhotosHarness`
     /// holds this against.)
     nonisolated static func rawSize(_ url: URL) -> PixelSize? {
-        if let extent = CIRAWFilter(imageURL: url)?.outputImage?.extent.integral,
+        let filter = CIRAWFilter(imageURL: url)
+        // The filter is open: what it says of RAW 9 is kept, so the file's first request need not open it again.
+        if RawDecoderChoice.hasRaw9, let filter { RawExposure.raw9Verdict(url, RawExposure.raw9(of: filter) != nil) }
+        if let extent = filter?.outputImage?.extent.integral,
            !extent.isInfinite, extent.width >= 1, extent.height >= 1 {
             return PixelSize(width: Int(extent.width), height: Int(extent.height))
         }
@@ -516,8 +519,8 @@ struct ImportService {
         min(longEdge, own.map { $0 > 0 ? $0 : longEdge } ?? longEdge)
     }
 
-    /// A RAW decoded at `longEdge` by the decoder its develop uses (Core
-    /// Image's RAW filter, with its own look: this is a picture to look at
+    /// A RAW decoded at `longEdge` by the version Core Image opens it with, the
+    /// quick one whatever Settings' decoder (its RAW filter, with its own look: this is a picture to look at
     /// until the develop lands, not the engine's input), scaled after the
     /// decode — never by the filter's `scaleFactor`, which RAW 9 got wrong
     /// (`FrameDecoder`) — and rendered to 8 bits in sRGB. Nil where the

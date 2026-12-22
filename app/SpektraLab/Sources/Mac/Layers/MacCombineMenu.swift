@@ -26,23 +26,35 @@ struct MacCombineItems: View {
 
     private func name(_ image: MacImage) -> String { (image.fileName as NSString).deletingPathExtension }
 
+    /// Which picture goes where, once two are chosen. In steps, so an older compiler can check the types in time.
+    private func words(_ first: String, _ second: String, else otherwise: String) -> String {
+        guard chosen.count == 2 else { return otherwise }
+        let one: String = first + " " + name(chosen[0])
+        let two: String = second + " " + name(chosen[1])
+        return one + Fmt.dot + two
+    }
+
+    private var doubleWords: String {
+        words(DoubleExposure.Layer.bottom.title, DoubleExposure.Layer.top.title, else: L("Two exposures on one frame of film"))
+    }
+
+    private var pairWords: String {
+        words(L("Left frame"), L("Right frame"), else: L("Two half frames on one piece of film"))
+    }
+
     var body: some View {
         let refusal = refusal
         if let makeDouble {
             Button { makeDouble(chosen) } label: {
                 Label(L("Double Exposure"), systemImage: "square.2.layers.3d")
-                Text(refusal ?? (chosen.count == 2
-                                 ? DoubleExposure.Layer.bottom.title + " " + name(chosen[0]) + Fmt.dot + DoubleExposure.Layer.top.title + " " + name(chosen[1])
-                                 : L("Two exposures on one frame of film")))
+                Text(refusal ?? doubleWords)
             }
             .disabled(refusal != nil)
             .accessibilityIdentifier("combine.double")
         }
         Button { makePair(chosen) } label: {
             Label(L("Half-Frame Pair"), systemImage: "rectangle.split.2x1")
-            Text(refusal ?? (chosen.count == 2
-                             ? L("Left frame") + " " + name(chosen[0]) + Fmt.dot + L("Right frame") + " " + name(chosen[1])
-                             : L("Two half frames on one piece of film")))
+            Text(refusal ?? pairWords)
         }
         .disabled(refusal != nil)
         .accessibilityIdentifier("combine.pair")
@@ -67,7 +79,7 @@ struct MacCombineMenu: View {
             .foregroundStyle(Theme.text)
             .padding(.horizontal, MacMetric.pt(11))
             .frame(height: MacMetric.pt(28))
-            .background(Capsule().fill(Theme.card))
+            .controlGround(Capsule())
             .contentShape(Capsule())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
@@ -147,6 +159,7 @@ struct MacPhotoPicker: View {
                 }
                 .accessibilityIdentifier("photo-picker.confirm")
             }
+            .glassControls()
             .padding(.horizontal, 16).frame(height: 58)
         }
         .accessibilityIdentifier("photo-picker")

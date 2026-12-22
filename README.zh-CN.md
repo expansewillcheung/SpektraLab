@@ -2,6 +2,17 @@
 
 [English](README.md) · **简体中文** · [spektralab.app](https://spektralab.app)
 
+> **这是 [JamesQiu2005/SpektraLab](https://github.com/JamesQiu2005/SpektraLab) 的非官方 fork**，与原项目无关联，也未获其认可。本 fork 发布的应用叫 **Silverbath**，使用自己的图标。
+>
+> **本 fork 增加的内容**
+> - **Liquid Glass**：macOS 26 及以上，悬浮的控件改用系统玻璃材质。画面四周的面板保持不透明的中性色，避免影响判断颜色。
+> - **Apple RAW 9 解码**：需要 macOS 27 和带神经网络引擎的 Mac，用于它支持的相机；其他相机照旧解码。
+> - **智能选片**：在本机检查对焦、闭眼、视线和曝光，把相似的照片归为一组并建议最佳的一张。从不删除照片。
+> - **人物管理**：在本机把人脸归类，可命名、合并、隐藏，并按人物筛选。
+> - **性能**：修复查找、水印和切块改用系统 vImage 与多核并行，并精简了 GPU 模糊；批量导出时写文件与下一张的渲染同时进行。
+>
+> **下载**：版本发布后，DMG 在 [Releases](https://github.com/expansewillcheung/SpektraLab/releases) 页面。它没有 Apple 开发者证书签名：第一次双击被拦截后，到“系统设置 › 隐私与安全性”点“仍要打开”。
+
 Mac 上的胶片暗房。打开一张 RAW，选好胶片和相纸，得到一张按物理过程建模的照片：光线穿过胶片与相纸各自的染料层，颗粒、光晕、DIR 成色剂、放大机滤色一样不少，全分辨率渲染约一秒。
 
 **SpektraLab 引擎是基于 Andrea Volpato 的 [spektrafilm](https://github.com/andreavolpato/spektrafilm)（GPL-3.0-or-later）派生而来的 C++/Metal 实现。**（The SpektraLab engine is a C++/Metal implementation derived from spektrafilm by Andrea Volpato (GPL-3.0-or-later).）胶片模拟、28 款实测胶片与相纸配置、印放与扫描模型都来自 spektrafilm；SpektraLab 是这套引擎在 Metal 上的实现，以及围绕它构建的 Mac 应用。
@@ -27,7 +38,7 @@ Mac 上的胶片暗房。打开一张 RAW，选好胶片和相纸，得到一张
 
 ## 构建
 
-需要 Apple 芯片、macOS 14 或更高版本（自 2.4.2 起应用可在 macOS 14 及以上运行），以及带 Metal 工具链的 **Xcode 27 或更高版本**（Xcode 26 无法完成部分代码的类型检查；从 Xcode 26 起 Metal 编译器是单独的组件：`xcodebuild -downloadComponent MetalToolchain`）。应用是一个 Mac Catalyst 应用。
+需要 Apple 芯片、macOS 14 或更高版本（自 2.4.2 起应用可在 macOS 14 及以上运行），以及带 Metal 工具链的 **Xcode 27 或更高版本**（Xcode 26.6 也能编译，但缺少只有 macOS 27 SDK 才有的功能，例如系统的人脸归类；从 Xcode 26 起 Metal 编译器是单独的组件：`xcodebuild -downloadComponent MetalToolchain`）。应用是一个 Mac Catalyst 应用。
 
 ```bash
 app/SpektraLab/tools/build_engine_mac.sh      # 为 Mac Catalyst 构建 SpektraLab 引擎、着色器与资源
@@ -60,6 +71,8 @@ python3 tools/gate.py full          # 全部：自检、引擎，以及在运行
 **测试你自己的相机：** 把它的 RAW 文件放进 [`curated_RAW_test/`](curated_RAW_test/README.md)，数量不限，解码检查会逐个处理其中的每个文件。
 
 **没有运行的部分会说明。** 少数检查需要仓库无法附带的东西（某台相机的文件、Adobe 的镜头配置文件、spektrafilm 的 Python 参考实现）。它们不算失败，而是在最后以 `not run here` 列出，并注明各需要什么。引擎的色彩在任何 Mac 上都由生成的色卡检验（`engine/tests/chart_checks.py`）；与 spektrafilm 逐项比对的一致性检验（`engine/tests/parity_*.py`）需要一份 spektrafilm 检出，方法见 [`docs/agents/BUILD-AND-TEST.md`](docs/agents/BUILD-AND-TEST.md)。
+
+**没有 Mac 也能构建。** 推送到 `claude/` 分支时，GitHub 的 Mac 会编译、自检并打包（[`mac-app.yml`](.github/workflows/mac-app.yml)）；提交信息里写 `[checks]` 会再运行应用内的检查。推送 `v0.1.0` 这样的标签会生成 DMG 并发布（[`release.yml`](.github/workflows/release.yml)）。
 
 ## 目录
 

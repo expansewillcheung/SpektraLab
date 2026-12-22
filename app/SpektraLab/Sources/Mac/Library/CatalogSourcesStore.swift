@@ -95,6 +95,7 @@ final class CatalogSourcesStore: MacLibraryData {
     /// Pairs whose row is being added (`MacPairRows.swift`): one `images.add` each, however often kept.
     @ObservationIgnored var pairPlacing: Set<LibraryFrame.ID> = []
     /// The helper uuids of a source's pictures that have a frame, as of a frame count.
+    @ObservationIgnored private var cullImages: (source: MacSource.ID, count: Int, images: [String: String?])?
     @ObservationIgnored private var developedCache: [MacSource.ID: (frames: Int, images: [String])] = [:]
 
     /// `Application Support/<bundle id>/`: the sources list in `MacLibrary/`, the helper's store in `Libraries/`.
@@ -115,6 +116,8 @@ final class CatalogSourcesStore: MacLibraryData {
     func start() async {
         guard !started else { return }
         started = true
+        // The grid's badges: read once, analysed only when asked.
+        Task { await MacCulling.shared.load() }
         Self.clearCarried()
         load()
         // The SpektraLab Library is the person's catalogs (the owner, 2026-10-24: "fully managed by a
@@ -617,6 +620,11 @@ final class CatalogSourcesStore: MacLibraryData {
         q.full = true
         q.checkFiles = true
         if query.developedOnly { q.images = try await developedImages(h) }
+        if query.asksCulling {
+            await MacCulling.shared.load()
+            let found = try await culled(MacCulling.shared.files(for: query) ?? [], s, h)
+            q.images = Self.both(q.images, found)
+        }
         return q
     }
 
@@ -625,16 +633,49 @@ final class CatalogSourcesStore: MacLibraryData {
         refreshFrameIndex()
         let sid = selectedSourceID ?? Self.appLibraryID
         if let c = developedCache[sid], c.frames == frameIndexCount { return c.images }
-        let paths = framedPaths.map { URL(fileURLWithPath: $0) }
-        guard !paths.isEmpty else { return [] }
+        guard !framedPaths.isEmpty else { return [] }
+        let out = try await images(at: framedPaths, h)
+        developedCache[sid] = (frameIndexCount, out)
+        return out
+    }
+
+    /// The helper's uuids of the files at `keys` (`key(path)`) that this library has.
+    private func images(at keys: Set<String>, _ h: String) async throws -> [String] {
+        let paths = keys.map { URL(fileURLWithPath: $0) }
         var out: [String] = []
         for chunk in stride(from: 0, to: paths.count, by: 500) {
             let r = try await client.lookup(h, paths: Array(paths[chunk..<min(chunk + 500, paths.count)]))
             out += r.results.compactMap { $0.found ? $0.match?.image : nil }
         }
-        developedCache[sid] = (frameIndexCount, out)
         return out
     }
+
+    /// `images(at:)` for culling's files, each looked up once while the source holds as many pictures: the filters'
+    /// counts ask it a value, and again at every rating. A file this library does not have is remembered as that.
+    private func culled(_ keys: Set<String>, _ s: MacSource, _ h: String) async throws -> [String] {
+        let count = sources.first { $0.id == s.id }?.imageCount ?? -1
+        if cullImages?.source != s.id || cullImages?.count != count { cullImages = (s.id, count, [:]) }
+        let missing = keys.filter { cullImages?.images[$0] == nil }
+        let paths = missing.map { URL(fileURLWithPath: $0) }
+        for chunk in stride(from: 0, to: paths.count, by: 500) {
+            let asked = Array(paths[chunk..<min(chunk + 500, paths.count)])
+            let r = try await client.lookup(h, paths: asked)
+            guard cullImages?.source == s.id else { return [] }
+            for url in asked { cullImages?.images[Self.key(url.path)] = .some(nil) }
+            for one in r.results { if one.found, let image = one.match?.image { cullImages?.images[Self.key(one.path)] = .some(image) } }
+        }
+        return keys.compactMap { cullImages?.images[$0] ?? nil }
+    }
+
+    /// The images in both lists; a nil list asks for nothing.
+    private static func both(_ a: [String]?, _ b: [String]) -> [String] {
+        guard let a else { return b }
+        let have = Set(a)
+        return b.filter(have.contains)
+    }
+
+    /// Culling's counts, after an analysis: the rows are as they were.
+    func refreshCullingFacets() { Task { await refreshFacets() } }
 
     /// An image's cells (PRD-G §2): one per present variant, in `variants[]`' order (the helper's, by position), side by
     /// side in the image's sort place whatever the sort — Capture One's browser. Each is numbered by its index there.
@@ -684,8 +725,27 @@ final class CatalogSourcesStore: MacLibraryData {
         out.undescribed = f.undescribed
         // "Developed" is the app's knowledge: its frames among this scope, counted by the helper.
         var dq = base
-        dq.images = (try? await developedImages(h)) ?? []
+        let developed = (try? await developedImages(h)) ?? []
+        dq.images = Self.both(query.asksCulling ? base.images : nil, developed)
         out.developed = dq.images?.isEmpty == false ? ((try? await client.facets(h, dq))?.total ?? 0) : 0
+        // Culling's the same way, and only once something was analysed: a lookup and a count a value.
+        let culling = MacCulling.shared
+        await culling.load()
+        if !culling.marks.isEmpty || !culling.decisions.isEmpty {
+            for facet in [MacCullFilter.verdicts, MacCullFilter.problems] {
+                // Every other tick but the facet's own, as the helper counts its own facets.
+                var others = query
+                others.culling.subtract(facet)
+                var within: [String]? = query.developedOnly ? developed : nil
+                if let files = culling.files(for: others) { within = Self.both(within, (try? await culled(files, s, h)) ?? []) }
+                for f in MacCullFilter.allCases where facet.contains(f) {
+                    var cq = base
+                    cq.images = Self.both(within, (try? await culled(culling.files(f), s, h)) ?? [])
+                    let n = cq.images?.isEmpty == false ? ((try? await client.facets(h, cq))?.total ?? 0) : 0
+                    if n > 0 || query.culling.contains(f) { out.culling.append(.init(value: f, count: n)) }
+                }
+            }
+        }
         return out
     }
 
@@ -763,6 +823,7 @@ final class CatalogSourcesStore: MacLibraryData {
     func framesRepointed() {
         frameIndexCount = -1
         developedCache = [:]
+        cullImages = nil
         keys = [:]
         relinks += 1
         refreshFrameIndex()
@@ -924,6 +985,7 @@ final class CatalogSourcesStore: MacLibraryData {
         }
         frameIndexCount = -1
         developedCache.removeValue(forKey: source.id)
+        cullImages = nil
     }
 
     /// A Capture One session or a Finder folder: a catalog of the app's own that references the folder.

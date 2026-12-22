@@ -504,8 +504,8 @@ struct Geometry: Codable, Equatable, Sendable {
             let pos = handle.position
             let d = hypot(dx - pos.x * cw, dy - pos.y * ch)
             guard d <= tolerance else { continue }
-            let rank = handle.isCorner ? d : d + tolerance   // corners win ties
-            if best == nil || rank < best!.rank { best = (handle, rank) }
+            let rank: CGFloat = handle.isCorner ? d : d + tolerance   // corners win ties
+            if best == nil || rank < best!.rank { best = (handle: handle, rank: rank) }
         }
         if let best { return best.handle }
         let inside = dx >= -tolerance && dy >= -tolerance && dx <= cw + tolerance && dy <= ch + tolerance

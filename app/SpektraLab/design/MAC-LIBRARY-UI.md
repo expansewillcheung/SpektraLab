@@ -47,13 +47,13 @@ points, a 34-pt title 26. Settings › Appearance's interface scale is applied o
 
 | Xcode 27 navigator | Capture One | SpektraLab Mac |
 |---|---|---|
-| a row of navigator icons at the top | tool tabs at the top of the left panel | **three tabs**: Library (`folder`), Filters (`line.3.horizontal.decrease.circle`), Info (`info.circle`) |
+| a row of navigator icons at the top | tool tabs at the top of the left panel | **four tabs**: Library (`folder`), Filters (`line.3.horizontal.decrease.circle`), People (`person.2`, 2026-12-22, `MAC-LIBRARY-DATA.md` §5a), Info (`info.circle`) |
 | an outline tree | Library tool: catalog picker, Catalog Collections, User Collections, Folders | **Library**: the source picker, then an outline of collections, each with its count |
 | — | Filters tool: search, Rating, Colour Tag, Date, Keywords, Camera/Lens, each with counts | **Filters**: Rating (none, ★…★★★★★), Colour Label (none + Capture One's seven), Date (year ▸ month), Camera, Lens, File Type, Keywords (when any), and "Opened in Develop"; each value a checkmark row with its count, each facet counted with the other ticks applied (the store's `MacFacets`) |
 | — | Metadata tool | **Info**: the selected frame's metadata, label/value rows |
 | "+" and a Filter field at the bottom | — | **"+"** (Open Catalog or Folder…, Import…, Read Again, Remove from List, Sources, Settings) and a **Filter** field that narrows the rows of the tab shown, as Xcode's does |
 
-Why three tabs and no more: these are the three kinds of content that exist today (where the
+Why three tabs and no more (until People, 2026-12-22): these are the three kinds of content that exist today (where the
 pictures are; which of them to show; what one of them is). Dates are a facet, not a place: Capture
 One files them under Filters, and so does this. Films are not yet a facet of the store; "Opened in
 Develop" is the one SpektraLab facet it has.
@@ -137,7 +137,8 @@ One's tools do, so the library's sidebar and the develop page's tools occupy the
   pills of the filter counts (a checkmark row is the Mac's own control); Keywords (no keyword
   exists in SpektraLab or in the catalog mirror yet); its own preview cache (thumbnails are the
   cameras' embedded previews, never Capture One's `Cache/`, per the helper's spec).
-- **From Xcode**: Liquid Glass and the floating capsule bars; the run/stop controls.
+- **From Xcode**: the run/stop controls. (Liquid Glass and the floating capsule bars were on this line until
+  2026-12-22: §9.)
 - **From photo-library apps**: a large title, day headers, a Select mode with its own bars (on a
   Mac selection is always on: click, ⌘, ⇧).
 
@@ -176,3 +177,17 @@ under each; one info strip under the canvas in every mode carries the exposure, 
 name and the rating ("N photos selected" for several). The Light Table, Import, Export and Settings stay
 full-window pages.
 
+## 9. Liquid Glass (2026-12-22)
+
+Will asked for the interface to move to Liquid Glass, which reverses the earlier rule against it (§7; 2026-10-26, 2026-10-27).
+One file holds it, `Sources/DesignSystem/LiquidGlass.swift`; macOS 14 and 15 draw what they drew.
+
+- **Glass** (the functional layer): the window bar's controls, in groups (what the window shows · 裁剪 · the order · the mode ·
+  undo and redo · ⋯, paste, compare · Export, tinted · the browser's toggle); the browser's header, a capsule the
+  pictures scroll under; the Light Table's three panels; the crop and film-edge flows' bar and their buttons over the
+  picture; the action buttons of pages and sheets.
+- **Not glass** (the content layer): the develop column, the sidebar, cards, chips, segmented switches, the browser's
+  own ground, and everything round the picture, which stays neutral so its colour can be judged. Sheets keep
+  `Theme.sheet`: they are dense with `dim` text, which does not hold its contrast on glass, and follow the chosen ground.
+- **Never glass on glass**: on a panel a control is a thin fill, in a group it has no ground of its own. What is on is an
+  opaque white or accent fill, as everywhere.

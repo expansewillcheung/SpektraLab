@@ -13,6 +13,36 @@
 // 45 MP. Metal has no float64.
 #include "spk_common.h"
 
+// The FIR's weighted sum at one pixel, shared by both kernels below.
+//
+// Two loops with the same terms in the same order, so the same float32 sum: a
+// pixel at least R from both ends of its line can never read past them, and
+// walks its samples by a constant stride; only the R pixels at each end fold
+// the index (`reflect_index` / `mirror_index`) tap by tap. Both folds are the
+// identity inside the line, which is the whole of why the two agree.
+inline float3 sep_fir_sum(device const float* img, device const float* w, uint W, int R, uint axis,
+                          uint mirror, uint y, uint x, int base, int nlim) {
+    uint taps = 2u * (uint)R + 1u;
+    float3 acc = float3(0.0f);
+    if (base >= R && base + R < nlim) {
+        uint stride = (axis == 0u) ? 3u * W : 3u;
+        uint at = 3u * (y * W + x) - (uint)R * stride;
+        for (uint wi = 0u; wi < taps; ++wi, at += stride) {
+            float3 wv = float3(w[wi], w[taps + wi], w[2u * taps + wi]);
+            acc += float3(img[at], img[at + 1u], img[at + 2u]) * wv;
+        }
+        return acc;
+    }
+    for (int k = -R; k <= R; ++k) {
+        int j = mirror != 0u ? mirror_index(base + k, nlim) : reflect_index(base + k, nlim);
+        uint src = (axis == 0u) ? ((uint)j * W + x) : (y * W + (uint)j);
+        uint wi = (uint)(k + R);
+        float3 wv = float3(w[wi], w[taps + wi], w[2u * taps + wi]);
+        acc += float3(img[3u * src], img[3u * src + 1u], img[3u * src + 2u]) * wv;
+    }
+    return acc;
+}
+
 // One thread per pixel. `accumulate` fuses the mixture's multiply-add into the
 // second pass, which is what keeps a three-component exponential PSF at three
 // blurs rather than three blurs plus three full-resolution adds.
@@ -33,14 +63,7 @@ kernel void spk_sep_fir_acc(device const float* img [[buffer(0)]],
     uint y = gid / W, x = gid % W;
     int nlim = (axis == 0u) ? (int)H : (int)W;
     int base = (axis == 0u) ? (int)y : (int)x;
-    float3 acc = float3(0.0f);
-    for (int k = -R; k <= R; ++k) {
-        int j = mirror != 0u ? mirror_index(base + k, nlim) : reflect_index(base + k, nlim);
-        uint src = (axis == 0u) ? ((uint)j * W + x) : (y * W + (uint)j);
-        uint wi = (uint)(k + R);
-        float3 wv = float3(w[wi], w[(2u * (uint)R + 1u) + wi], w[2u * (2u * (uint)R + 1u) + wi]);
-        acc += float3(img[3u * src], img[3u * src + 1u], img[3u * src + 2u]) * wv;
-    }
+    float3 acc = sep_fir_sum(img, w, W, R, axis, mirror, y, x, base, nlim);
     if (accumulate == 1u) {
         acc = float3(accin[3u * gid], accin[3u * gid + 1u], accin[3u * gid + 2u]) + acc * float3(wt[0], wt[1], wt[2]);
     } else if (accumulate == 2u) {
@@ -149,14 +172,7 @@ kernel void spk_sep_fir_fin(device const float* img [[buffer(0)]],
     uint y = gid / W, x = gid % W;
     int nlim = (axis == 0u) ? (int)H : (int)W;
     int base = (axis == 0u) ? (int)y : (int)x;
-    float3 acc = float3(0.0f);
-    for (int k = -R; k <= R; ++k) {
-        int j = mirror != 0u ? mirror_index(base + k, nlim) : reflect_index(base + k, nlim);
-        uint src = (axis == 0u) ? ((uint)j * W + x) : (y * W + (uint)j);
-        uint wi = (uint)(k + R);
-        float3 wv = float3(w[wi], w[(2u * (uint)R + 1u) + wi], w[2u * (2u * (uint)R + 1u) + wi]);
-        acc += float3(img[3u * src], img[3u * src + 1u], img[3u * src + 2u]) * wv;
-    }
+    float3 acc = sep_fir_sum(img, w, W, R, axis, mirror, y, x, base, nlim);
     if (accumulate == 1u) {
         acc = float3(accin[3u * gid], accin[3u * gid + 1u], accin[3u * gid + 2u]) + acc * float3(wt[0], wt[1], wt[2]);
     } else if (accumulate == 2u) {

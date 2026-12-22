@@ -116,7 +116,7 @@ final class AppSettings {
     /// **RAW decoder** (Settings › Develop; 2.4.2): Apple's — the default, every release's before 2.4.2 — or LibRaw, in its
     /// own helper (`LibRawDecode`). Handed to the decode as `RawDecoderChoice.current`, at launch and on a change; moving it
     /// is another picture of every RAW (its keys say which decoder made it), and the open ones are developed again
-    /// (`AppServices.rawDecoderChanged`).
+    /// (`AppServices.rawDecoderChanged`). Since 2026-12-22 Apple's RAW 9 is the default where the system has it.
     var rawDecoder = RawDecoderChoice.system {
         didSet {
             RawDecoderChoice.current = rawDecoder
@@ -177,7 +177,15 @@ final class AppSettings {
         galleryView = d.string(forKey: "settings.galleryView").flatMap(GalleryView.init(rawValue:)) ?? galleryView
         agentAccess = d.bool(forKey: "agent.access")
         spaceOriginal = d.string(forKey: "settings.spaceOriginal").flatMap(SpaceOriginal.init(rawValue:)) ?? spaceOriginal
-        rawDecoder = d.string(forKey: "settings.rawDecoder").flatMap(RawDecoderChoice.init(rawValue:)) ?? rawDecoder
+        rawDecoder = d.string(forKey: "settings.rawDecoder").flatMap(RawDecoderChoice.init(rawValue:)) ?? .standard
+        if RawDecoderChoice.hasRaw9 {
+            // Every save writes the decoder, chosen or not, so a kept "system" from before RAW 9 is the old default: moved to
+            // RAW 9 once. "system" chosen after that is a choice, and stays.
+            if !d.bool(forKey: "settings.rawDecoder.movedToRaw9") {
+                if rawDecoder == .system { rawDecoder = .raw9; d.set(rawDecoder.rawValue, forKey: "settings.rawDecoder") }
+                d.set(true, forKey: "settings.rawDecoder.movedToRaw9")
+            }
+        } else if rawDecoder == .raw9 { rawDecoder = .system }
         // As `hdrByDefault`: an initialiser's assignment runs no `didSet`.
         RawDecoderChoice.current = rawDecoder
     }

@@ -156,7 +156,8 @@ struct DevelopCanvas: View {
             // The page's canvas as drawn, for the transitions case's state-leak rows (`MacTransitionsCheck.leaks`).
             let _ = allowsOriginalHold ? (Self.probe = Probe(frame: frame.id, zoom: zoom, offset: offset, stamp: developed?.stamp)) : ()
             #endif
-            ZStack {
+            // In four steps, not one chain: an older compiler runs out of time on the whole of it.
+            let drawn = ZStack {
                 Theme.background
                 printCropped(size: size, pointSize: max(fit.width, fit.height) * min(decodeZoom, decodeCap(fit: fit)))
                     .frame(width: size.width, height: size.height)
@@ -211,6 +212,7 @@ struct DevelopCanvas: View {
                         .allowsHitTesting(false)
                 }
             }
+            let pieces = drawn
             // A half-frame pair: a touch on a frame of the piece picks it, a touch on
             // the film picks the film (the desktop's click on its canvas). At once, and
             // beside the double tap: a frame tapped twice is picked, then looked at closer.
@@ -265,6 +267,7 @@ struct DevelopCanvas: View {
                         .accessibilityIdentifier("neutral.canvas")
                 }
             }
+            let tools = pieces
             // The mask tools over the picture (MASKS-SPEC §6; `MaskStage`): the overlay, the mask alone, a gradient's
             // handles, the brush's cursor and the pointer, through the view's one matrix to S. The page's canvas only, a
             // single photograph's, while the picture is the develop (not the original, not Compare's split).
@@ -325,6 +328,7 @@ struct DevelopCanvas: View {
                     .offset(x: x0, y: min(shown.maxY, area.height) - 2)
                     .allowsHitTesting(false)
             }
+            tools
             // The area changed under the picture (the panel folded), or its
             // shape did (Original, a crop, a film edge on or off): what was
             // fitted stays fitted, what was zoomed stays inside.
@@ -371,12 +375,7 @@ struct DevelopCanvas: View {
             .task(id: DetailKey(zoom: zoom, offset: offset, area: area, adjustments: edit.adjustments, layers: edit.layers, marks: detailMarks,
                                 ready: fullView?.state == .ready, moving: pinchBase != nil || dragBase != nil,
                                 showsOriginal: displaysOriginal)) {
-                guard let fullView, pinchBase == nil, dragBase == nil else { return }
-                guard !displaysOriginal, zoom > max(previewOverFit(fit: fit), 1) * 1.02 else { fullView.unwant(); return }
-                try? await Task.sleep(nanoseconds: 120_000_000)
-                guard !Task.isCancelled else { return }
-                fullView.want()
-                if let ask = detailAsk(area: area, fit: fit) { fullView.show(ask) }
+                await showDetail(area: area, fit: fit)
             }
             .overlay(alignment: .topLeading) {
                 if let words = fullSizeWords {
@@ -536,6 +535,17 @@ struct DevelopCanvas: View {
         var ready: Bool
         var moving: Bool
         var showsOriginal: Bool
+    }
+
+    /// The full render asked for, and the part of it on screen, once the picture rests past the preview's pixels.
+    private func showDetail(area: CGSize, fit: CGSize) async {
+        guard let fullView, pinchBase == nil, dragBase == nil else { return }
+        let previewLimit: CGFloat = max(previewOverFit(fit: fit), 1) * 1.02
+        guard !displaysOriginal, zoom > previewLimit else { fullView.unwant(); return }
+        try? await Task.sleep(nanoseconds: 120_000_000)
+        guard !Task.isCancelled else { return }
+        fullView.want()
+        if let ask = detailAsk(area: area, fit: fit) { fullView.show(ask) }
     }
 
     /// The label over the picture while the zoom waits on the full render.

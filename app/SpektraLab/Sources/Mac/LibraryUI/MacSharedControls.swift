@@ -31,47 +31,53 @@ struct MacSharedControls: View {
     var crop: (() -> Void)? = nil
     var cropping = false
     var cropEnabled = true
+    @Environment(\.controlGround) private var ground
+    /// In the window's bar, whose glass capsules are 28 high.
+    private var glass: Bool { ground == .glass && LiquidGlass.isAvailable }
 
     var body: some View {
         HStack(spacing: MacMetric.pt(8)) {
-            Button(action: toggleColumn) {
-                Image(systemName: "sidebar.left").font(MacMetric.font(14)).foregroundStyle(Theme.secondaryText)
-                    .frame(width: MacMetric.pt(26), height: MacMetric.pt(22)).contentShape(Rectangle())
+            // What the window shows, one group.
+            ControlCluster(spacing: MacMetric.pt(8), joined: MacMetric.pt(1), height: MacMetric.pt(28)) {
+                Button(action: toggleColumn) {
+                    Image(systemName: "sidebar.left").font(MacMetric.font(14)).foregroundStyle(Theme.secondaryText)
+                        .frame(width: MacMetric.pt(26), height: MacMetric.pt(22)).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(L("Sidebar"))
+                .accessibilityLabel(L("Sidebar"))
+                .accessibilityIdentifier("mac.bar.column")
+                // The library's viewer and the develop page's browser are the same split: on, the picture has
+                // a browser beside it; off, the picture has the window.
+                Button { browser.viewerShown.toggle() } label: { MacViewerGlyph(on: browser.viewerShown) }
+                .buttonStyle(.plain)
+                .help(L("Viewer"))
+                .accessibilityLabel(L("Viewer"))
+                .accessibilityAddTraits(browser.viewerShown ? .isSelected : [])
+                .accessibilityIdentifier("mac.library.viewer")
+                // The grid, whole (G): the viewer steps aside and the browser has the window — 图库's third
+                // layout, beside the viewer-with-browser and the browser alone. Lit while it is on.
+                Button(action: fullGrid) {
+                    Image(systemName: "square.grid.2x2").font(MacMetric.font(14))
+                        .foregroundStyle(browser.fullGrid ? Theme.accent : Theme.secondaryText)
+                        .frame(width: MacMetric.pt(26), height: MacMetric.pt(22)).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(L("Grid"))
+                .accessibilityLabel(L("Grid"))
+                .accessibilityAddTraits(browser.fullGrid ? .isSelected : [])
+                .accessibilityIdentifier("mac.bar.fullgrid")
+                // The third way to look at the chosen pictures, after the grid and the viewer: on the table, at
+                // their printed size (2026-10-24). The Library's own loupe, as the window's Library draws it.
+                Button { lightTable(store.images.filter { browser.selection.contains($0.id) }) } label: {
+                    DrawnGlyph(icon: .standLoupe, size: MacMetric.pt(15), color: Theme.secondaryText)
+                        .frame(width: MacMetric.pt(26), height: MacMetric.pt(22)).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(L("Light Table"))
+                .accessibilityLabel(L("Light Table"))
+                .accessibilityIdentifier("mac.library.lighttable")
             }
-            .buttonStyle(.plain)
-            .help(L("Sidebar"))
-            .accessibilityLabel(L("Sidebar"))
-            .accessibilityIdentifier("mac.bar.column")
-            // The library's viewer and the develop page's browser are the same split: on, the picture has
-            // a browser beside it; off, the picture has the window.
-            Button { browser.viewerShown.toggle() } label: { MacViewerGlyph(on: browser.viewerShown) }
-            .buttonStyle(.plain)
-            .help(L("Viewer"))
-            .accessibilityLabel(L("Viewer"))
-            .accessibilityAddTraits(browser.viewerShown ? .isSelected : [])
-            .accessibilityIdentifier("mac.library.viewer")
-            // The grid, whole (G): the viewer steps aside and the browser has the window — 图库's third
-            // layout, beside the viewer-with-browser and the browser alone. Lit while it is on.
-            Button(action: fullGrid) {
-                Image(systemName: "square.grid.2x2").font(MacMetric.font(14))
-                    .foregroundStyle(browser.fullGrid ? Theme.accent : Theme.secondaryText)
-                    .frame(width: MacMetric.pt(26), height: MacMetric.pt(22)).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(L("Grid"))
-            .accessibilityLabel(L("Grid"))
-            .accessibilityAddTraits(browser.fullGrid ? .isSelected : [])
-            .accessibilityIdentifier("mac.bar.fullgrid")
-            // The third way to look at the chosen pictures, after the grid and the viewer: on the table, at
-            // their printed size (2026-10-24). The Library's own loupe, as the window's Library draws it.
-            Button { lightTable(store.images.filter { browser.selection.contains($0.id) }) } label: {
-                DrawnGlyph(icon: .standLoupe, size: MacMetric.pt(15), color: Theme.secondaryText)
-                    .frame(width: MacMetric.pt(26), height: MacMetric.pt(22)).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(L("Light Table"))
-            .accessibilityLabel(L("Light Table"))
-            .accessibilityIdentifier("mac.library.lighttable")
             if let crop {
                 // White while the crop is open, as the column's Crop has drawn since 2026-10-24.
                 Button(action: crop) {
@@ -80,14 +86,13 @@ struct MacSharedControls: View {
                         Text(L("Crop")).font(MacMetric.font(12, .medium)).fixedSize()
                     }
                     .foregroundStyle(cropping ? Theme.onSelection : Theme.text)
-                    .padding(.horizontal, MacMetric.pt(8))
-                    .frame(height: MacMetric.pt(22))
-                    .background(Capsule().fill(cropping ? Theme.selection : Theme.card))
+                    .padding(.horizontal, MacMetric.pt(glass ? 11 : 8))
+                    .frame(height: MacMetric.pt(glass ? 28 : 22))
+                    .controlGround(Capsule(), lit: cropping ? Theme.selection : nil, dim: cropEnabled ? 1 : 0.4)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(!cropEnabled)
-                .opacity(cropEnabled ? 1 : 0.4)
                 .help(L("Crop"))
                 .accessibilityLabel(L("Crop"))
                 .accessibilityAddTraits(cropping ? .isSelected : [])
@@ -103,9 +108,10 @@ struct MacSharedControls: View {
 /// store's query, so the two can never disagree (the owner, 2026-10-27).
 struct MacSortControls: View {
     let store: any MacLibraryData
+    @Environment(\.controlGround) private var ground
 
     var body: some View {
-        HStack(spacing: MacMetric.pt(4)) {
+        ControlCluster(spacing: MacMetric.pt(4), height: MacMetric.pt(ground == .glass ? 28 : 22)) {
             Menu {
                 Picker(L("Sort"), selection: Binding(get: { store.query.sort }, set: { s in change { $0.sort = s } })) {
                     ForEach(MacImageQuery.Sort.allCases, id: \.self) { Text(MacWords.sort($0)).tag($0) }
@@ -119,7 +125,7 @@ struct MacSortControls: View {
                 .foregroundStyle(Theme.text)
                 .padding(.horizontal, MacMetric.pt(8))
                 .frame(height: MacMetric.pt(22))
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: MacMetric.pt(5), style: .continuous))
+                .controlGround(RoundedRectangle(cornerRadius: MacMetric.pt(5), style: .continuous))
             }
             .menuIndicator(.hidden)
             .fixedSize()
