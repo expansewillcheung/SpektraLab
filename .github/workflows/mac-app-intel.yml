@@ -17,10 +17,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: mac-app-xcode26-${{ github.ref }}
-  cancel-in-progress: true
-
 defaults:
   run:
     shell: bash
@@ -29,6 +25,9 @@ jobs:
   build:
     name: Universal app
     runs-on: macos-26-intel
+    concurrency:                  # each job its own: a newer push replaces only the same job
+      group: xcode26-app-${{ github.ref }}
+      cancel-in-progress: true
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
@@ -99,6 +98,9 @@ jobs:
   selftest:
     name: Self-tests
     runs-on: macos-26-intel
+    concurrency:                  # each job its own: a newer push replaces only the same job
+      group: xcode26-selftest-${{ github.ref }}
+      cancel-in-progress: true
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
