@@ -38,7 +38,7 @@ Mac 上的胶片暗房。打开一张 RAW，选好胶片和相纸，得到一张
 
 ## 构建
 
-需要 Apple 芯片、macOS 14 或更高版本（自 2.4.2 起应用可在 macOS 14 及以上运行），以及带 Metal 工具链的 **Xcode 27 或更高版本**（Xcode 26 无法完成部分代码的类型检查；从 Xcode 26 起 Metal 编译器是单独的组件：`xcodebuild -downloadComponent MetalToolchain`）。应用是一个 Mac Catalyst 应用。
+需要 Apple 芯片、macOS 14 或更高版本（自 2.4.2 起应用可在 macOS 14 及以上运行），以及带 Metal 工具链的 **Xcode 27 或更高版本**（Xcode 26.6 也能编译，但缺少只有 macOS 27 SDK 才有的功能，例如系统的人脸归类；从 Xcode 26 起 Metal 编译器是单独的组件：`xcodebuild -downloadComponent MetalToolchain`）。应用是一个 Mac Catalyst 应用。
 
 ```bash
 app/SpektraLab/tools/build_engine_mac.sh      # 为 Mac Catalyst 构建 SpektraLab 引擎、着色器与资源

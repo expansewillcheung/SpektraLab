@@ -64,8 +64,8 @@ spektrafilm's; SpektraLab is the engine's implementation on Metal and the Mac ap
 
 ## Build
 
-macOS 14 or later on Apple silicon (the app runs on macOS 14 or later from 2.4.2), and **Xcode 27 or later** with its Metal toolchain. Xcode 26
-cannot type-check parts of the app. Since Xcode 26 the Metal compiler is a separate component:
+macOS 14 or later on Apple silicon (the app runs on macOS 14 or later from 2.4.2), and **Xcode 27 or later** with its Metal toolchain. Xcode 26.6
+builds it too, without what only the macOS 27 SDK has (the system's face grouping). Since Xcode 26 the Metal compiler is a separate component:
 `xcodebuild -downloadComponent MetalToolchain`. The app is a Mac Catalyst app.
 
 ```bash

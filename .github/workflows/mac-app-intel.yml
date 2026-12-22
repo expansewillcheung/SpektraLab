@@ -93,7 +93,7 @@ jobs:
           name: first-window-${{ matrix.mac }}
           path: |
             ${{ runner.temp }}/shots
-            ~/Library/Logs/DiagnosticReports/*.ips
+            ~/Library/Logs/DiagnosticReports/SpektraLab*.ips
           if-no-files-found: ignore
           retention-days: 14
       # In the same job, not one beside it: a second wait for a Mac costs more than they do.
@@ -111,7 +111,7 @@ jobs:
           path: |
             app/SpektraLab/build/*.log
             app/SpektraLab/build/*-check/**/*.log
-            ~/Library/Logs/DiagnosticReports/*.ips
+            ~/Library/Logs/DiagnosticReports/SpektraLab*.ips
           if-no-files-found: ignore
           retention-days: 14
       - name: The app was built
