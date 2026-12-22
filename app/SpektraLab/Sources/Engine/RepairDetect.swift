@@ -6,8 +6,8 @@
 //  whatever the exposure) that departs from a robust local background by more than its surroundings' own spread.
 //
 //  - **The background** is the greyscale closing (for dark defects) and opening (for bright ones) by a square of side
-//    2·R_max + 1 (R_max: 0.6 % of the long edge, 25 px at 4,096), by the van Herk / Gil-Werman running min and max
-//    (separable, three comparisons a pixel a pass). A structure that a square of that side cannot fit inside — a speck,
+//    2·R_max + 1 (R_max: 0.6 % of the long edge, 25 px at 4,096), by vImage's own min and max filters
+//    (`vImageMin_PlanarF`, `vImageMax_PlanarF`). A structure that a square of that side cannot fit inside — a speck,
 //    or a line of any length thinner than the square — is removed by it; the top-hats D = closing − L and
 //    B = L − opening are what was removed. **Either polarity**: dust on a sensor is dark, dust and hairs on a film scan
 //    are bright on a negative's print and dark on a slide's — both are looked for.
@@ -30,8 +30,9 @@
 //  are not defects: stars, small specular highlights, a distant bird, dots of a pattern — each found one is drawn on the
 //  canvas and is deleted with a click.
 //
-//  Pure Swift (Foundation): `tools/repair_find_selftest.swift` compiles it.
+//  Foundation and Accelerate: `tools/repair_find_selftest.swift` compiles it.
 
+import Accelerate
 import Foundation
 
 enum RepairDetect {
@@ -67,46 +68,37 @@ enum RepairDetect {
 
     // MARK: morphology
 
-    /// Running min (`isMax` false) or max over a window of `k` (odd) along rows (`alongRows`) or columns, edge clamped.
-    static func runFilter(_ src: [Float], _ w: Int, _ h: Int, k: Int, isMax: Bool, alongRows: Bool) -> [Float] {
-        var out = [Float](repeating: 0, count: src.count)
-        let r = k / 2
-        let n = alongRows ? w : h, lines = alongRows ? h : w
-        @inline(__always) func pick(_ a: Float, _ b: Float) -> Float { isMax ? max(a, b) : min(a, b) }
+    /// The min (`isMax` false) or max over a `k` × `k` window (odd), edges clamped: vImage's, which tiles and threads
+    /// itself. The plane is padded by the window's half with its own edge first and vImage reads through the offset
+    /// into it, so no window leaves the memory: Apple's page does not say what these filters take past an edge.
+    static func windowed(_ src: [Float], _ w: Int, _ h: Int, k: Int, isMax: Bool) -> [Float] {
+        let r = k / 2, pw = w + 2 * r, ph = h + 2 * r
+        let padded = UnsafeMutablePointer<Float>.allocate(capacity: pw * ph)
+        defer { padded.deallocate() }
         src.withUnsafeBufferPointer { s in
-            out.withUnsafeMutableBufferPointer { o in
-                var line = [Float](repeating: 0, count: n + 2 * r)
-                var g = [Float](repeating: 0, count: n + 2 * r), hh = [Float](repeating: 0, count: n + 2 * r)
-                for l in 0..<lines {
-                    @inline(__always) func at(_ i: Int) -> Int { alongRows ? l * w + i : i * w + l }
-                    let m = n + 2 * r
-                    for i in 0..<m { line[i] = s[at(min(max(i - r, 0), n - 1))] }
-                    // van Herk / Gil-Werman: prefix and suffix runs in blocks of k.
-                    var i = 0
-                    while i < m {
-                        let end = min(i + k, m)
-                        g[i] = line[i]
-                        if i + 1 < end { for j in (i + 1)..<end { g[j] = pick(g[j - 1], line[j]) } }
-                        hh[end - 1] = line[end - 1]
-                        if end - 2 >= i { for j in stride(from: end - 2, through: i, by: -1) { hh[j] = pick(hh[j + 1], line[j]) } }
-                        i = end
-                    }
-                    for x in 0..<n {
-                        let a = x, b = x + 2 * r       // the window [a, b] in the padded line
-                        o[at(x)] = pick(hh[a], g[b])
-                    }
-                }
+            let from = s.baseAddress!
+            for y in 0..<ph {
+                let row = from + min(max(y - r, 0), h - 1) * w, to = padded + y * pw
+                to.update(repeating: row[0], count: r)
+                (to + r).update(from: row, count: w)
+                (to + r + w).update(repeating: row[w - 1], count: r)
             }
         }
+        var out = [Float](repeating: 0, count: w * h)
+        let failed = out.withUnsafeMutableBufferPointer { o -> vImage_Error in
+            var from = vImage_Buffer(data: padded, height: vImagePixelCount(ph), width: vImagePixelCount(pw), rowBytes: pw * 4)
+            var to = vImage_Buffer(data: o.baseAddress!, height: vImagePixelCount(h), width: vImagePixelCount(w), rowBytes: w * 4)
+            let x = vImagePixelCount(r), side = vImagePixelCount(k)
+            return isMax ? vImageMax_PlanarF(&from, &to, nil, x, x, side, side, vImage_Flags(kvImageNoFlags))
+                         : vImageMin_PlanarF(&from, &to, nil, x, x, side, side, vImage_Flags(kvImageNoFlags))
+        }
+        // Only a bad argument or no memory for vImage's scratch: nothing a caller could go on from.
+        precondition(failed == kvImageNoError, "vImage's \(isMax ? "max" : "min") filter failed (\(failed))")
         return out
     }
 
-    static func erode(_ s: [Float], _ w: Int, _ h: Int, _ k: Int) -> [Float] {
-        runFilter(runFilter(s, w, h, k: k, isMax: false, alongRows: true), w, h, k: k, isMax: false, alongRows: false)
-    }
-    static func dilate(_ s: [Float], _ w: Int, _ h: Int, _ k: Int) -> [Float] {
-        runFilter(runFilter(s, w, h, k: k, isMax: true, alongRows: true), w, h, k: k, isMax: true, alongRows: false)
-    }
+    static func erode(_ s: [Float], _ w: Int, _ h: Int, _ k: Int) -> [Float] { windowed(s, w, h, k: k, isMax: false) }
+    static func dilate(_ s: [Float], _ w: Int, _ h: Int, _ k: Int) -> [Float] { windowed(s, w, h, k: k, isMax: true) }
 
     static func box3(_ s: [Float], _ w: Int, _ h: Int) -> [Float] {
         var out = s
@@ -174,22 +166,27 @@ enum RepairDetect {
     static func tileThresholds(_ top: [Float], _ w: Int, _ h: Int, k: Float, floor: Float) -> [Float] {
         let tw = (w + tile - 1) / tile, th = (h + tile - 1) / tile
         var per = [Float](repeating: floor, count: tw * th)
-        var sample: [Float] = []
-        for ty in 0..<th {
-            for tx in 0..<tw {
-                sample.removeAll(keepingCapacity: true)
-                for y in (ty * tile)..<min(h, (ty + 1) * tile) where y % 2 == 0 {
-                    for x in (tx * tile)..<min(w, (tx + 1) * tile) where x % 2 == 0 { sample.append(top[y * w + x]) }
+        // A row of tiles a thread: each tile's threshold is its own pixels' alone.
+        top.withUnsafeBufferPointer { top in per.withUnsafeMutableBufferPointer { per in
+            let top = top.baseAddress!, per = per.baseAddress!
+            DispatchQueue.concurrentPerform(iterations: th) { ty in
+                var sample: [Float] = []
+                sample.reserveCapacity(tile * tile / 4)
+                for tx in 0..<tw {
+                    sample.removeAll(keepingCapacity: true)
+                    for y in (ty * tile)..<min(h, (ty + 1) * tile) where y % 2 == 0 {
+                        for x in (tx * tile)..<min(w, (tx + 1) * tile) where x % 2 == 0 { sample.append(top[y * w + x]) }
+                    }
+                    guard !sample.isEmpty else { continue }
+                    vDSP_vsort(&sample, vDSP_Length(sample.count), 1)
+                    let med = sample[sample.count / 2]
+                    for i in sample.indices { sample[i] = abs(sample[i] - med) }
+                    vDSP_vsort(&sample, vDSP_Length(sample.count), 1)
+                    let mad = sample[sample.count / 2]
+                    per[ty * tw + tx] = max(floor, med + k * 1.4826 * mad)
                 }
-                guard !sample.isEmpty else { continue }
-                sample.sort()
-                let med = sample[sample.count / 2]
-                var dev = sample.map { abs($0 - med) }
-                dev.sort()
-                let mad = dev[dev.count / 2]
-                per[ty * tw + tx] = max(floor, med + k * 1.4826 * mad)
             }
-        }
+        } }
         var smooth = per
         for ty in 0..<th {
             for tx in 0..<tw {
