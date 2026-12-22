@@ -15,14 +15,14 @@ on:
         description: 'In-app checks: all, or ids separated by commas'
         default: all
       mac:
-        description: 'Runner: macos-26-intel, or macos-15 (Apple silicon, Xcode 26.3)'
-        default: macos-26-intel
+        description: 'One Mac for the build and the checks: macos-26-intel, or macos-15 (Apple silicon, Xcode 26.3). Empty: a Mac each'
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: mac-checks-xcode26-${{ github.ref }}-${{ github.event_name == 'push' && !contains(github.event.head_commit.message, '[checks') && github.run_id || 'checks' }}
+  group: mac-checks-xcode26-${{ github.ref }}-${{ github.event_name == 'push' && !contains(github.event.head_commit.message, '[checks') && github.run_id || 'checks' }}-${{ inputs.mac }}
   cancel-in-progress: true
 
 defaults:
@@ -50,7 +50,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.checks != '[]'
     runs-on: ${{ inputs.mac || 'macos-26-intel' }}
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.mac && 350 || 120 }}
     steps:
       - uses: actions/checkout@v5
       - &xcode
@@ -67,7 +67,7 @@ jobs:
         run: |
           python3 gen_project.py
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-            -destination 'platform=macOS,variant=Mac Catalyst' -quiet -derivedDataPath build/DerivedData build
+            -destination 'platform=macOS,variant=Mac Catalyst' -quiet -IDEBuildingContinueBuildingAfterErrors=YES -derivedDataPath build/DerivedData build
           tar -czf "$RUNNER_TEMP/debug-build.tgz" --exclude 'build/engine-macosx/obj' --exclude 'build/engine-macosx/air' \
             build/engine-macosx build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app
       - uses: actions/upload-artifact@v4
@@ -77,8 +77,33 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+      # Asked for by hand on one Mac: the checks here, for each more job is another wait for a Mac.
+      - name: Fixtures
+        if: inputs.mac
+        run: app/SpektraLab/tools/setup_tests.sh || true     # it may ask for Apple silicon and Xcode 27, which this is not
+      - name: The checks
+        if: inputs.mac
+        env:
+          CHECKS: ${{ needs.plan.outputs.checks }}
+        run: |
+          ids=$(python3 -c 'import json, os; print(",".join(json.loads(os.environ["CHECKS"])))')
+          python3 -u .github/scripts/mac_checks.py run "$ids" 2>&1 | tee app/SpektraLab/build/check.log
+      - if: always() && inputs.mac
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-checks
+          path: &logs |
+            app/SpektraLab/build/*.log
+            app/SpektraLab/build/*-check/**/*.log
+            app/SpektraLab/build/*-check/**/*.json
+            app/SpektraLab/build/*-check/**/*.png
+            ~/Library/Logs/DiagnosticReports/SpektraLab*.ips
+          if-no-files-found: ignore
+          retention-days: 14
+
   check:
     name: Checks (${{ matrix.check }})
+    if: ${{ !inputs.mac }}
     needs: [plan, build]
     runs-on: ${{ inputs.mac || 'macos-26-intel' }}
     timeout-minutes: 350
@@ -106,11 +131,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: logs-checks-${{ strategy.job-index }}
-          path: |
-            app/SpektraLab/build/*.log
-            app/SpektraLab/build/*-check/**/*.log
-            app/SpektraLab/build/*-check/**/*.json
-            app/SpektraLab/build/*-check/**/*.png
-            ~/Library/Logs/DiagnosticReports/SpektraLab*.ips
+          path: *logs
           if-no-files-found: ignore
           retention-days: 14
