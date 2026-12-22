@@ -100,7 +100,13 @@ enum Log {
             for level in [nil, 3.0, -2.2] as [Double?] {
                 var s = AutoScene(width: Int(aspect.width), height: Int(aspect.height), isRAW: true, tones: AutoTones(low: -4, middle: -1, high: 1))
                 s.level = level
-                s.heat = AutoHeat(side: 32, values: (0..<1024).map { i in Float(exp(-(pow(Double(i % 32) - 25, 2) + pow(Double(i / 32) - 24, 2)) / 8)) })
+                // One bright spot, low on the right; in steps, for the compiler.
+                let spot: [Float] = (0..<1024).map { (i: Int) -> Float in
+                    let dx = Double(i % 32) - 25, dy = Double(i / 32) - 24
+                    let far: Double = dx * dx + dy * dy
+                    return Float(exp(-far / 8))
+                }
+                s.heat = AutoHeat(side: 32, values: spot)
                 for c in AutoRules.crops(s) {
                     let g = AutoSuggestion.geometry(c, .original, on: FrameEdit(), size: aspect)
                     hold(g.fits(in: aspect, epsilon: 1e-4) && abs(g.crop.width - c.box.width) < 2e-3, "a crop of \(aspect) at \(c.angle)° holds")

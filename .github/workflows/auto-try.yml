@@ -14,11 +14,11 @@ defaults:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, macos-15-intel, macos-26, macos-15]
+        os: [macos-26-intel, macos-15]
     steps:
       - uses: actions/checkout@v5
       - run: |
@@ -43,3 +43,15 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "auto-${{ matrix.os }}", path: "${{ runner.temp }}/sheet", retention-days: 3 }
+      # A Mac is an hour's wait, so the whole app is compiled in the same one.
+      - name: The app compiles
+        if: always()
+        run: |
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+          app/SpektraLab/tools/build_engine_mac.sh; cd app/SpektraLab
+          python3 gen_project.py --brand Silverbath --version 0.1.0 --build 1
+          xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Release ARCHS="$(uname -m)" \
+            -destination 'generic/platform=macOS,variant=Mac Catalyst' -IDEBuildingContinueBuildingAfterErrors=YES \
+            -derivedDataPath build/DerivedData build > build/app.log 2>&1 \
+            || { grep -E "error:" build/app.log | sort -u | sed "s|$PWD/||" | head -100; exit 1; }
+          find build/DerivedData/Build/Products/Release-maccatalyst/SpektraLab.app -maxdepth 3 -name "AutoTone*"
