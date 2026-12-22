@@ -54,7 +54,7 @@ struct MacFlowBar: View {
                     .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 0)
-            HStack(spacing: Self.roundGap) {
+            ControlCluster(spacing: Self.roundGap) {
                 grey("arrow.counterclockwise", L("Reset"), enabled: canReset, id: "flow.reset", reset)
                 grey("arrow.uturn.backward", L("Undo"), enabled: canUndo, id: "flow.undo", undo)
                 grey("arrow.uturn.forward", L("Redo"), enabled: canRedo, id: "flow.redo", redo)
@@ -62,6 +62,7 @@ struct MacFlowBar: View {
             CapsuleButton(title: action, width: actionWidth, action: act)
                 .accessibilityIdentifier(actionID ?? "flow.action")
         }
+        .glassControls()
         .padding(.horizontal, Self.margin)
         .frame(width: width, height: Self.height)
         .macPageActions(confirmTitle: action, confirm: act, cancel: cancel)

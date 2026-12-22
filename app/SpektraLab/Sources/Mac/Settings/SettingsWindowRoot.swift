@@ -148,6 +148,7 @@ struct SettingsWindowRoot: View {
                     .buttonStyle(MacSettingsButtonStyle(kind: .primary))
                     .accessibilityIdentifier("mac.settings.done")
                     .macSettingsItem("Done")
+                    .glassControls()
             }
             .padding(.horizontal, MacMetric.pt(10))
         }

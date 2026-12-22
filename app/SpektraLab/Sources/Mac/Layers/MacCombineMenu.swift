@@ -67,7 +67,7 @@ struct MacCombineMenu: View {
             .foregroundStyle(Theme.text)
             .padding(.horizontal, MacMetric.pt(11))
             .frame(height: MacMetric.pt(28))
-            .background(Capsule().fill(Theme.card))
+            .controlGround(Capsule())
             .contentShape(Capsule())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
@@ -147,6 +147,7 @@ struct MacPhotoPicker: View {
                 }
                 .accessibilityIdentifier("photo-picker.confirm")
             }
+            .glassControls()
             .padding(.horizontal, 16).frame(height: 58)
         }
         .accessibilityIdentifier("photo-picker")

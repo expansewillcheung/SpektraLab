@@ -2,14 +2,15 @@
 //  2026-10-27).
 //
 //  "Always have those buttons at the very right, and treat the library as something collapsible and
-//  below it, somewhat floating, but no liquid glass effects." One bar runs the window's whole width in
+//  below it, somewhat floating, but no liquid glass effects." (Since 2026-12-22 its controls are Liquid Glass, for
+//  Will: `LiquidGlass.swift`. The bar itself has no ground of its own then: the controls float.) One bar runs the window's whole width in
 //  every mode — 图库, 冲洗 and 编辑 alike: the shared controls (column, split, loupe, 裁剪, sort,
 //  direction) at its leading edge, the picture's actions (undo, redo, ⋯, paste, compare, Export) pinned
 //  to the window's trailing edge, and the browser's toggle last. Nothing the browser's width does can
 //  clip or move them, and nothing moves when the mode row is pressed.
 //
 //  The browser is a panel below that bar, inset from the window's edges, its own rounded solid ground
-//  with a hairline and a soft shadow — no material, no blur. Its header (the count and what is chosen,
+//  with a hairline and a soft shadow: the pictures' ground, so never glass. Its header (the count and what is chosen,
 //  the thumbnails' size, the search) is inside it, at its top. Its leading edge is dragged for its
 //  width (kept, `MacLibraryBrowser.browserWidth`); ⌥⌘B or the bar's toggle puts it away, and the
 //  picture takes the room.
@@ -55,11 +56,18 @@ struct WindowToolbar<Controls: View, Mode: View, Actions: View>: View {
             }
             if centred { mode.frame(width: Self.modeWidth) }
         }
+        .glassControls(spacing: MacMetric.pt(3))
         .padding(.horizontal, 12)
         .frame(height: Self.height)
-        .background(Theme.background)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.wall).frame(height: 1) }
+        .background(LiquidGlass.isAvailable ? Color.clear : Theme.background)
+        // Glass is its own edge: the line under the bar is for the systems whose controls lie on it.
+        .overlay(alignment: .bottom) {
+            if !LiquidGlass.isAvailable { Rectangle().fill(Theme.wall).frame(height: 1) }
+        }
     }
+
+    /// A control's height in the bar: a glass capsule's, or the glyph's own where it has no ground.
+    static func control(_ solid: CGFloat = 22) -> CGFloat { MacMetric.pt(LiquidGlass.isAvailable ? 28 : solid) }
 
     /// The browser, there or not: its icon mirrors the column's (`sidebar.right`, as the old column
     /// toggle had it). ⌘B, with ⌥⌘B retained as an alias; ⌘T folds the column.
@@ -68,7 +76,8 @@ struct WindowToolbar<Controls: View, Mode: View, Actions: View>: View {
             Image(systemName: browser.viewerShown ? "sidebar.right" : "sidebar.squares.right")
                 .font(MacMetric.font(14))
                 .foregroundStyle(browser.viewerShown ? Theme.text : Theme.secondaryText)
-                .frame(width: MacMetric.pt(26), height: MacMetric.pt(22))
+                .frame(width: Self.control(26), height: Self.control())
+                .controlGround(Circle(), solid: .clear)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -99,13 +108,16 @@ struct FloatingBrowser<Content: View>: View {
         max(width - column - MacMetric.pt(320) - 8, MacMetric.pt(MacMetric.browserRange.lowerBound))
     }
 
+    /// Rounder on macOS 26, whose windows are.
+    private var radius: CGFloat { LiquidGlass.isAvailable ? 16 : 10 }
+
     var body: some View {
         content
             .frame(width: full ? nil : min(MacMetric.pt(browser.browserWidth), limit))
             .frame(maxWidth: full ? .infinity : nil)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.panel))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.wall, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.panel))
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Theme.wall, lineWidth: 1))
             .shadow(color: .black.opacity(0.28), radius: 10, y: 3)
             .overlay(alignment: .leading) { if !full { grip } }
             .padding(.trailing, 8)

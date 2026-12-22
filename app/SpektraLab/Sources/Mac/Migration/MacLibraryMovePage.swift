@@ -126,6 +126,7 @@ struct MacLibraryMovePage: View {
                     .accessibilityIdentifier("mac.move.go")
             }
         }
+        .glassControls()
         .padding(.horizontal, MacMetric.pt(14))
         .frame(maxWidth: .infinity)
         .frame(height: MacMetric.pt(44))

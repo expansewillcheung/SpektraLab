@@ -12,10 +12,13 @@ import SwiftUI
 struct PressStyle: ButtonStyle {
     var scale: CGFloat = 0.96
     @Environment(\.accessibilityReduceMotion) private var calm
+    @Environment(\.controlGround) private var ground
     func makeBody(configuration: Configuration) -> some View {
+        // Glass answers a press itself (`interactive`), and is never faded.
+        let glass = ground == .glass && LiquidGlass.isAvailable
         configuration.label
-            .scaleEffect(configuration.isPressed && !calm ? scale : 1)
-            .opacity(configuration.isPressed ? 0.72 : 1)
+            .scaleEffect(configuration.isPressed && !calm && !glass ? scale : 1)
+            .opacity(configuration.isPressed && !glass ? 0.72 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
@@ -33,7 +36,7 @@ struct RoundButton<Glyph: View>: View {
         Button(action: action) {
             glyph()
                 .frame(width: diameter, height: diameter)
-                .background(Circle().fill(fill))
+                .controlGround(Circle(), solid: fill)
                 .contentShape(Circle())
         }
         .buttonStyle(PressStyle())
@@ -67,7 +70,7 @@ struct Disc<Glyph: View>: View {
         glyph()
             .foregroundStyle(lit == nil ? Theme.text : Theme.onSelection)
             .frame(width: diameter, height: diameter)
-            .background(lit ?? Theme.card, in: Circle())
+            .controlGround(Circle(), lit: lit)
     }
 }
 
@@ -91,11 +94,11 @@ struct CapsuleButton: View {
                 .lineLimit(1)
                 .frame(maxWidth: width == nil ? .infinity : nil)
                 .frame(width: width, height: height)
-                .background(Capsule().fill(primary ? Theme.accent : Theme.card))
+                .controlGround(Capsule(), prominent: primary ? Theme.accent : nil, dim: enabled ? 1 : Theme.disabledOpacity)
                 .contentShape(Capsule())
         }
         .buttonStyle(PressStyle(scale: 0.98))
-        .rowEnabled(enabled)
+        .allowsHitTesting(enabled)
     }
 }
 
@@ -106,7 +109,7 @@ struct CloseButton: View {
         Button(action: action) {
             Icon(.close, color: Theme.secondaryText)
                 .frame(width: 30, height: 30)
-                .background(Circle().fill(Theme.card))
+                .controlGround(Circle())
                 // The disc is 30; a finger needs 44.
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
@@ -128,5 +131,7 @@ struct TextButton: View {
                 .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        // A bare word has no glass to answer the press, wherever it stands: it dims.
+        .environment(\.controlGround, .solid)
     }
 }

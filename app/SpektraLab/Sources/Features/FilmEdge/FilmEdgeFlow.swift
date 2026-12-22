@@ -333,11 +333,12 @@ private struct FilmEdgeFlowPage: View {
                     .offset(x: 12, y: height - 34)
                 Button { turnFilm() } label: {
                     TurnGlyph().frame(width: 42, height: 42)
-                        .background(Circle().fill(Theme.panel.opacity(0.9)))
+                        .controlGround(Circle(), solid: Theme.panel.opacity(0.9))
                         .contentShape(Circle())
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel(L("Turn the film a quarter"))
+                .glassControls()
                 .offset(x: width - 34 - 21, y: height - 34 - 21)
             }
         }

@@ -3,18 +3,17 @@
 //  The owner: "loupe is the only page that could have the appearance of all control assets floating over the
 //  base canvas, with rounded rectangle style, and simple Gaussian blur with clear rounded rectangle boundaries."
 //
-//  **This blur is the Light Table's alone.** The owner's rule is no glass and no blur anywhere else in the app:
-//  every other page stands its controls on opaque `Theme` grounds. Do not reuse `MacPanelGround` elsewhere,
-//  and do not turn it into Liquid Glass (no `.glassEffect`, no refraction, no specular edge, no glass button
-//  styles): it is a plain blur of the table behind it, a dark tint, a 1 px boundary and continuous corners.
-//  With Reduce Transparency on it is an opaque `Theme.panel` with the same boundary and corners.
+//  Since 2026-12-22 the panels are Liquid Glass (Will asked for it, over the rule of 2026-10-26 that kept glass out):
+//  `glassPanel`, with the controls on them thin fills. The blur below is what macOS 14 and 15 draw: a plain blur of
+//  the table behind it, a dark tint, a 1 px boundary and continuous corners; with Reduce Transparency on, an opaque
+//  `Theme.panel` with the same boundary and corners (the glass does that itself).
 
 import SwiftUI
 import UIKit
 
 /// A floating panel's ground: the table behind it blurred and tinted, a clear boundary, rounded corners.
 /// The panel swallows its own clicks (the blur is a view that takes them; the opaque fill is hit-tested).
-struct MacPanelGround: View {
+private struct MacPanelGround: View {
     let radius: CGFloat
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.colorScheme) private var scheme
@@ -52,7 +51,7 @@ private struct MacTableBlur: UIViewRepresentable {
 /// The panels' contents drawn in the develop page's points (`InterfaceScale`, `.padPoints`), so the discs are
 /// the develop bar's size at every interface scale while the Light Table page itself is not scaled: laid out
 /// in `1/factor` of the room it is offered and drawn `factor` times larger, crisp. The ground goes outside it
-/// (`floatingPanel`), so the blur itself is never under a transform.
+/// (`floatingPanel`), so the glass, or the blur, is never under a transform.
 struct MacDevelopPoints<Content: View>: View {
     let factor: CGFloat
     @ViewBuilder var content: Content
@@ -93,6 +92,17 @@ extension View {
     /// This view on a floating panel (`MacPanelGround`), in develop points: the Light Table's only.
     func floatingPanel(factor: CGFloat, radius: CGFloat = MacLightTableFloat.radius) -> some View {
         MacDevelopPoints(factor: factor) { self }
-            .background(MacPanelGround(radius: radius * factor))
+            .macPanelGround(radius: radius * factor)
+    }
+
+    /// The panel's ground alone: glass, or the blur before macOS 26. The panel swallows its own clicks either way.
+    @ViewBuilder func macPanelGround(radius: CGFloat) -> some View {
+        if LiquidGlass.isAvailable {
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            background { Color.clear.contentShape(shape).onTapGesture {} }
+                .glassPanel(shape)
+        } else {
+            background(MacPanelGround(radius: radius))
+        }
     }
 }

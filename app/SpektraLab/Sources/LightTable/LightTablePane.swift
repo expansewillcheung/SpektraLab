@@ -158,6 +158,7 @@ struct LightTablePane: View {
                         .padding(EdgeInsets(top: inset.top - 10, leading: inset.left - 10,
                                             bottom: inset.bottom - 10, trailing: inset.right - 10))
                         .accessibilityIdentifier("lighttable.add-from-library")
+                        .environment(\.controlGround, .glass)      // alone over the table: no container over it, which could take its clicks
                 }
                 if table.turningAngle != nil, let id = table.selected, let it = table.model.item(id) {
                     // L5: the angle while two fingers turn the film, at the top of the view.
@@ -437,7 +438,7 @@ struct LightTablePane: View {
                         MacLightTableRail(table: table, add: openAdding, spreadOut: tidyUp, clear: takeAllOff, menu: menuActions(table))
                             .frame(height: max(0, whole.height - railTop - gap))
                             .clipShape(RoundedRectangle(cornerRadius: MacLightTableFloat.railRadius * f, style: .continuous))
-                            .background(MacPanelGround(radius: MacLightTableFloat.railRadius * f))
+                            .macPanelGround(radius: MacLightTableFloat.railRadius * f)
                             .accessibilityIdentifier("lighttable.rail")
                             .offset(x: whole.width - gap - MacLightTableRail.width, y: railTop)
                     }

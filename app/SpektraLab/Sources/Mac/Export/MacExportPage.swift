@@ -307,7 +307,7 @@ private struct MacExportScreen: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Closing during a batch leaves it running, as the window's Exporting sheet does.
-            CloseButton(action: done).accessibilityLabel(L("Close"))
+            CloseButton(action: done).accessibilityLabel(L("Close")).glassControls()
         }
         .padding(.leading, 20)
         .padding(.trailing, 12)
@@ -426,6 +426,7 @@ private struct MacExportScreen: View {
                     .accessibilityIdentifier("export.go")
             }
         }
+        .glassControls()
         .padding(.horizontal, Theme.Metric.margin)
         .padding(.top, 12)
         .padding(.bottom, 16)
