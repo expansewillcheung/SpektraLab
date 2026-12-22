@@ -91,6 +91,11 @@ if(BUILD_TESTING)
         COMMAND spk_dump_setup "${CMAKE_CURRENT_SOURCE_DIR}/resources"
                 "${CMAKE_CURRENT_BINARY_DIR}/setup.dat"
                 "${CMAKE_CURRENT_BINARY_DIR}/setup.idx")
+
+    add_executable(spk_blob_checks tests/blob_checks.cpp)
+    target_link_libraries(spk_blob_checks PRIVATE spektralab_core)
+    add_test(NAME spk_blob_checks
+        COMMAND spk_blob_checks "${CMAKE_CURRENT_BINARY_DIR}/blob-checks.bin")
 endif()
 
 if(NOT APPLE)

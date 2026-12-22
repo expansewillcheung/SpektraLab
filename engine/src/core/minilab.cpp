@@ -49,7 +49,21 @@ bool MinilabCatalog::load(const std::string& film, const std::string& paper, con
     // The calibration's result is paper CMY, independent of the scan's output
     // RGB space. Use the qualified ProPhoto calibration for other destinations;
     // keep the separately qualified sRGB calibration exact where available.
-    const Json& entry = pair.at(space == "sRGB" ? "sRGB" : "ProPhoto RGB");
+    const std::string calibration = space == "sRGB" ? "sRGB" : "ProPhoto RGB";
+    const std::string key = film + "|" + paper + "|" + calibration;
+    std::lock_guard<std::mutex> guard(lock_);
+    if (kept_.key != key) {
+        kept_.key.clear();
+        if (!read_table(film, paper, pair.at(calibration), kept_.table, error)) return false;
+        kept_.key = key;
+    }
+    table = kept_.table;
+    return true;
+}
+
+bool MinilabCatalog::read_table(const std::string& film, const std::string& paper, const Json& entry,
+                                MinilabTable& table, std::string& error) const {
+    table = {};
     const std::string name = entry.at("file").as_string();
     if (name.empty() || name.find('/') != std::string::npos || name.find('\\') != std::string::npos ||
         name.find("..") != std::string::npos || entry.at("side").as_int() != 65) {
