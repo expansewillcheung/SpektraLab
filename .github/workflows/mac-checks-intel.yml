@@ -5,7 +5,7 @@
 # Started by hand. A push that asks for checks in its message (`[checks]` for all, `[checks: masks,lut]` for some) has
 # them after its self-tests, on the same Mac (mac-app-one.yml).
 
-name: In-app checks (Xcode 26, Intel Macs)
+name: In-app checks, by hand
 
 on:
   workflow_dispatch:
@@ -14,14 +14,21 @@ on:
         description: 'In-app checks: all, or ids separated by commas'
         default: all
       mac:
-        description: 'One Mac for the build and the checks: macos-26-intel, or macos-15 (Apple silicon, Xcode 26.3). Empty: a Mac each'
+        description: 'One Mac for the build and the checks: xcode-27, macos-26-intel or macos-15. Empty: an Intel Mac each'
+        default: ''
+      asan:
+        description: 'With AddressSanitizer: the app stops at the first bad read or write (one Mac only)'
+        type: boolean
+        default: false
+      selftest:
+        description: 'Self-tests to run first, ids separated by commas (one Mac only)'
         default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: mac-checks-xcode26-${{ github.ref }}-${{ inputs.mac }}
+  group: mac-checks-${{ github.ref }}-${{ inputs.mac }}
   cancel-in-progress: true
 
 defaults:
@@ -52,9 +59,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - &xcode
-        name: Xcode 26 and the Metal toolchain
+        name: Xcode and the Metal toolchain
         run: |
-          x=$(ls -d /Applications/Xcode_26*.app | grep -v -i -E "candidate|beta" | sort -V | tail -1)
+          v=${{ inputs.mac == 'xcode-27' && '27' || '26' }}
+          x=$(ls -d /Applications/Xcode_$v*.app | grep -v -i -E "candidate|beta" | sort -V | tail -1)
           sudo xcode-select -s "$x"
           sw_vers; xcodebuild -version
           xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
@@ -65,7 +73,8 @@ jobs:
         run: |
           python3 gen_project.py
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-            -destination 'platform=macOS,variant=Mac Catalyst' -quiet -IDEBuildingContinueBuildingAfterErrors=YES -derivedDataPath build/DerivedData build
+            -destination 'platform=macOS,variant=Mac Catalyst' -quiet ${{ inputs.asan && '-enableAddressSanitizer YES' || '' }} \
+            -IDEBuildingContinueBuildingAfterErrors=YES -derivedDataPath build/DerivedData build
           tar -czf "$RUNNER_TEMP/debug-build.tgz" --exclude 'build/engine-macosx/obj' --exclude 'build/engine-macosx/air' \
             build/engine-macosx build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app
       - uses: actions/upload-artifact@v4
@@ -79,9 +88,17 @@ jobs:
       - name: Fixtures
         if: inputs.mac
         run: app/SpektraLab/tools/setup_tests.sh || true     # it may ask for Apple silicon and Xcode 27, which this is not
+      - name: Self-tests
+        if: inputs.mac && inputs.selftest
+        continue-on-error: true
+        working-directory: app/SpektraLab
+        env:
+          IDS: ${{ inputs.selftest }}
+        run: python3 -u tools/gate.py selftest --jobs 4 --only "$IDS" 2>&1 | tee build/selftest.log
       - name: The checks
         if: inputs.mac
         env:
+          QUIET_FACTOR: ${{ inputs.asan && '10' || '3' }}
           CHECKS: ${{ needs.plan.outputs.checks }}
         run: |
           ids=$(python3 -c 'import json, os; print(",".join(json.loads(os.environ["CHECKS"])))')
