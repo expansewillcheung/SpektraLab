@@ -115,6 +115,8 @@ while a field types. For the library:
 | ⌘1 ⌘2 ⌘3 (or with ⌥) | the Library, Filters and Info tabs |
 | ⌘C, ⇧⌘C, ⌘V | copy settings, copy choosing the groups, paste settings |
 | ⇧⌘D, ⇧⌘I | export, import |
+| ⌥⇧⌘D | export with the last recipe into the last folder, without the page (2026-12-22); the page where there is none yet |
+| ⌥⌘P (冲洗/编辑) | the settings of the picture that was in front before, on this one or on all the chosen ones; ⌘C's groups, the clipboard untouched (2026-12-22) |
 | − * + | red, yellow, green label |
 | secondary click | the frame's menu: Open in Develop, Info, Export, Copy Settings, Favourite, Develop Preview, Put on Light Table, Make Half-Frame Pair |
 

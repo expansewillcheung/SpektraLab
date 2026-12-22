@@ -71,6 +71,9 @@ func L(_ text: String) -> String { text }
         let others = MacShortcut.allCases.filter { $0 != .newVariant && $0 != .cloneVariant }.flatMap(\.bindings)
         expect(MacShortcut.newVariant.bindings == [MacKeySpec(input: UIKeyCommand.f2)] && MacShortcut.cloneVariant.bindings == [MacKeySpec(input: UIKeyCommand.f3)]
                && variantKeys.isDisjoint(with: others), "F2 is New Variant, F3 Clone Variant, and nothing else has either")
+        let ours = MacShortcut.previousSettings.bindings + MacShortcut.exportAgain.bindings
+        expect(Set(ours).count == 2 && Set(ours).isDisjoint(with: MacShortcut.allCases.filter { $0 != .previousSettings && $0 != .exportAgain }.flatMap(\.bindings)),
+               "Apply Previous Settings and Export with Last Settings have keys of their own")
         let variant = UUID()
         registry.register(variant, entry: .init(specs: MacShortcut.newVariant.bindings, title: "New Variant", enabled: true, action: { hits.append("new variant") }))
         registry.perform(command(UIKeyCommand.f2))

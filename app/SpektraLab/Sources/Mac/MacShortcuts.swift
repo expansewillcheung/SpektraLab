@@ -14,6 +14,7 @@ enum MacShortcut: String, CaseIterable {
     case red, yellow, green
     case original
     case newVariant, cloneVariant
+    case previousSettings, exportAgain
 
     var bindings: [MacKeySpec] {
         func k(_ input: String, _ flags: UIKeyModifierFlags = []) -> MacKeySpec { MacKeySpec(input: input, flags: flags) }
@@ -22,6 +23,9 @@ enum MacShortcut: String, CaseIterable {
         // Capture One's own on the Mac (PRD-G §3; its support pages, 2026-11-13). Delete Variant has none there.
         case .newVariant: return [k(UIKeyCommand.f2)]
         case .cloneVariant: return [k(UIKeyCommand.f3)]
+        // The app's own two (2026-12-22): ⌥⌘P for Previous, and Export's key with ⌥, for export without the page.
+        case .previousSettings: return [k("p", [.command, .alternate])]
+        case .exportAgain: return [k("d", [.command, .alternate, .shift])]
         case .red: return [k("-")]
         case .yellow: return [k("*")]
         case .green: return [k("+")]
@@ -74,6 +78,8 @@ enum MacShortcut: String, CaseIterable {
         case .original: L("Original")
         case .newVariant: L("New Variant")
         case .cloneVariant: L("Clone Variant")
+        case .previousSettings: L("Apply Previous Settings")
+        case .exportAgain: L("Export with Last Settings")
         case .red: L("Red")
         case .yellow: L("Yellow")
         case .green: L("Green")

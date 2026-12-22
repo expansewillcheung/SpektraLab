@@ -863,6 +863,13 @@ Will: "使用coreml进行人物管理 对焦准不准确 眼神 曝光有问题 
   measures each file once and again only when its size or date changes. Stop keeps what is done.
 - **It suggests.** No picture is deleted, moved or rated. *Apply Labels* writes colour labels (`setColorLabel`): green for
   picks, red for rejects, and never over a label it did not give. Rejects leave the library by its own Remove.
+- **By hand** (2026-12-22, `CullFlow`, `CullPicture`), with or without an analysis: Z, Space or a click is 100 %, on the
+  largest face or where it was clicked, and the next picture of a burst is looked at in the same place; C holds the
+  picture beside the best of the others taken with it, both moving together; ⇧P keeps this one and rejects the rest of
+  its burst but for the person's own picks; 0–5 and − * + rate and label as in the library; ⌘Z and ⇧⌘Z walk all of
+  these back while the page is open. 100 % is the RAW's embedded full-size picture where it has one, else the RAW
+  decoded (`CullAnalyzer.whole`): four are kept, about 180 MB each at 45 MP, and let go with the page. *Not measured on
+  a Mac: how long the decode takes; nobody has looked at the page on a screen yet.*
 - **Where it is kept:** `MacLibrary/culling.sqlite`, by `CatalogSourcesStore.key(path)`; the system's face gallery in
   `MacLibrary/FaceGroups`. *Delete People Data…* empties both. Nothing leaves the Mac. A relinked file is measured again.
 - **The filters** (Culling, Problems, a person) are the app's knowledge, asked of the helper as image uuids as

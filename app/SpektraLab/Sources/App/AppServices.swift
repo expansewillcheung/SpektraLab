@@ -1023,9 +1023,16 @@ final class AppServices {
     /// page when that is open, in the library otherwise — with the groups ticked.
     func copySettings(of frameID: LibraryFrame.ID, groups: Set<ClipboardGroup>) {
         if let session = heldSession(frameID) { session.copy(groups: groups); return }
-        guard let frame = library.frame(frameID) else { return }
-        library.clipboard = SettingsClip(groups: groups, settings: frame.edit, sourceName: frame.fileName,
-                                         sourceAspect: SettingsClip.shownAspect(frame.originalSize, quarterTurns: frame.edit.geometry.quarterTurns))
+        guard let clip = settingsClip(of: frameID, groups: groups) else { return }
+        library.clipboard = clip
+    }
+
+    /// A frame's settings as they stand — its open page's, else the library's — with the clipboard left alone.
+    func settingsClip(of frameID: LibraryFrame.ID, groups: Set<ClipboardGroup>) -> SettingsClip? {
+        guard let frame = library.frame(frameID) else { return nil }
+        if let session = heldSession(frameID) { return session.clip(groups: groups, sourceName: frame.fileName) }
+        return SettingsClip(groups: groups, settings: frame.edit, sourceName: frame.fileName,
+                            sourceAspect: SettingsClip.shownAspect(frame.originalSize, quarterTurns: frame.edit.geometry.quarterTurns))
     }
 
     /// Queue a frame's own develop — a shot or an import — at preview size, in
