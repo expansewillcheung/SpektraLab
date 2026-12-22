@@ -202,22 +202,38 @@ enum AutoAnalyzer {
                 return AutoBox(x: Double(r.minX), y: Double(1 - r.maxY), width: Double(r.width), height: Double(r.height))
             }
         }
-        if let h = horizon.results?.first { out.level = turn(h, width: Int(e.width), height: Int(e.height)) }
+        if let h = horizon.results?.first { out.level = turn(h) }
+        out.edges = edges(picture)
         for w in words.results ?? [] where w.confidence >= 0.1 { out.words[w.identifier] = Double(w.confidence) }
         return Reading(scene: out, picture: picture, taste: taste(picture))
     }
 
     /// The turn that levels the picture (`Geometry.angle`, clockwise positive), from Vision's horizon.
     ///
-    /// Vision counts its angle the mathematical way, up from the bottom left: a horizon that climbs to the right is positive.
-    /// The crop turns with the horizon and counts clockwise, so its turn is the other sign. `tools/auto_analyzer_selftest.swift`
-    /// holds it on drawn horizons.
-    private static func turn(_ h: VNHorizonObservation, width: Int, height: Int) -> Double {
+    /// Vision's angle is that turn already: positive where the horizon falls to the right. Its documentation does not say so;
+    /// measured on macOS 26 and held by `tools/auto_analyzer_selftest.swift`.
+    private static func turn(_ h: VNHorizonObservation) -> Double {
         var d = Double(h.angle) * 180 / .pi
         // A line has no direction: the smaller of the two turns.
         while d > 90 { d -= 180 }
         while d < -90 { d += 180 }
-        return -d
+        return d
+    }
+
+    /// The picture's edges, from its greys at 512 px.
+    static func edges(_ picture: CGImage) -> AutoEdges? {
+        let k = min(512 / Double(max(picture.width, picture.height)), 1)
+        let w = max(Int((Double(picture.width) * k).rounded()), 1), h = max(Int((Double(picture.height) * k).rounded()), 1)
+        guard let grey = CGColorSpace(name: CGColorSpace.genericGrayGamma2_2) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: w * h)
+        let drawn = bytes.withUnsafeMutableBytes { b -> Bool in
+            guard let c = CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: grey,
+                                    bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            c.interpolationQuality = .high
+            c.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        return drawn ? AutoEdges(grey: bytes.map { Float($0) / 255 }, width: w, height: h) : nil
     }
 
     /// The middle of a face, in stops about mid grey.

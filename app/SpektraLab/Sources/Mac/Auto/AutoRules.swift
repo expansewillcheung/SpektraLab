@@ -150,6 +150,51 @@ struct AutoHeat: Equatable, Sendable {
     }
 }
 
+/// Which way the picture's edges run: how much edge there is at each turn off upright, −45…45°, clockwise positive.
+///
+/// Asked whether a turn levels the picture. Vision names a horizon in a wood, in a church and on a street corner too
+/// (macOS 26, 2026-12-22: four of twelve pictures, and three of the four turns made it worse). A picture that a turn does
+/// level has more of its edges, horizons and walls alike, upright after it.
+struct AutoEdges: Equatable, Sendable {
+    /// A quarter of a degree each.
+    let bins: [Double]
+
+    /// Of a picture's encoded greys, 0…1, the top row first.
+    init?(grey g: [Float], width w: Int, height h: Int) {
+        guard w > 2, h > 2, g.count == w * h else { return nil }
+        var bins = [Double](repeating: 0, count: 360), sum = 0.0
+        for y in 1..<(h - 1) {
+            let above = (y - 1) * w, here = y * w, below = (y + 1) * w
+            for x in 1..<(w - 1) {
+                let right = g[above + x + 1] + 2 * g[here + x + 1] + g[below + x + 1]
+                let left = g[above + x - 1] + 2 * g[here + x - 1] + g[below + x - 1]
+                let under = g[below + x - 1] + 2 * g[below + x] + g[below + x + 1]
+                let over = g[above + x - 1] + 2 * g[above + x] + g[above + x + 1]
+                let dx = Double(right - left), dy = Double(under - over), size = (dx * dx + dy * dy).squareRoot()
+                guard size > 0.15 else { continue }
+                // An edge and its normal are a quarter turn apart, and so is a wall from a floor: all fold onto one.
+                let turn = AutoEdges.folded(atan2(dy, dx) * 180 / .pi)
+                bins[min(Int((turn + 45) * 4), 359)] += min(size, 1)
+                sum += min(size, 1)
+            }
+        }
+        guard sum > 0 else { return nil }
+        self.bins = bins.map { $0 / sum }
+    }
+
+    private static func folded(_ d: Double) -> Double { d - 90 * ((d + 45) / 90).rounded(.down) }
+
+    /// The share of the edges upright, within about a degree, once the picture is turned.
+    func upright(after turn: Double) -> Double {
+        var out = 0.0
+        for (i, b) in bins.enumerated() where b > 0 {
+            let off = AutoEdges.folded((Double(i) + 0.5) / 4 - 45 - turn)
+            out += b * exp(-off * off / 1.28)
+        }
+        return out
+    }
+}
+
 /// One photograph, measured.
 struct AutoScene: Equatable, Sendable {
     /// Upright pixels.
@@ -163,6 +208,8 @@ struct AutoScene: Equatable, Sendable {
     var subject: AutoBox?
     /// The turn that levels the picture, degrees, clockwise positive (`Geometry.angle`); nil where no horizon was seen.
     var level: Double?
+    /// The picture's own edges, which have to agree with it.
+    var edges: AutoEdges?
     /// Vision's words for the scene and how sure it is of each.
     var words: [String: Double] = [:]
     var iso: Double?
@@ -314,21 +361,25 @@ extension AutoRules {
             switch self {
             case .people: ["people", "adult", "child", "baby", "crowd"]
             case .landscape: ["land", "mountain", "hill", "forest", "beach", "ocean", "lake", "river", "waterfall", "desert", "canyon", "grass", "snow"]
-            case .night: ["night_sky", "moon", "fireworks", "neon", "concert", "nightclub"]
+            case .night: ["night_sky", "moon", "fireworks", "concert", "nightclub"]
             case .city: ["street", "building", "cityscape", "skyscraper", "bridge", "train", "car", "structure"]
             case .colour: ["flower", "food", "fruit", "balloon", "parade", "carnival", "foliage", "coral_reef"]
-            case .glow: ["sunset_sunrise", "candle", "campfire", "bonfire"]
+            case .glow: ["sunset_sunrise", "candle", "fire"]
             }
         }
     }
 
     static func kind(_ k: Kind, _ s: AutoScene) -> Double {
         var v = k.words.compactMap { s.words[$0] }.max() ?? 0
-        if k == .people, let f = s.mainFaces.map(\.box.area).max() { v = max(v, min(0.5 + f * 8, 1)) }
+        if k == .people {
+            // People with no face to be seen are a street's, not a portrait's.
+            v = s.mainFaces.map(\.box.area).max().map { max(v, min(0.5 + $0 * 8, 1)) } ?? 0
+        }
         return v
     }
 
-    /// The three films that suit the scene, best first: two in colour and one black-and-white, whichever order they fall in.
+    /// The films that suit the scene: two in colour, best first, then one black-and-white. **Colour leads whatever the scores
+    /// say**: the first is what Apply All loads, and to take the colour out of a picture is the photographer's to choose.
     static func films(_ s: AutoScene, among known: (String) -> Bool = { _ in true }) -> [AutoFilmChoice] {
         let people = kind(.people, s), land = kind(.landscape, s), city = kind(.city, s), glow = kind(.glow, s)
         let bright = kind(.colour, s), night = max(kind(.night, s), (s.iso ?? 0) >= 3200 ? 0.5 : 0)
@@ -364,8 +415,7 @@ extension AutoRules {
         func best(_ films: [AutoFilm]) -> [AutoFilmChoice] {
             films.map(rated).sorted { $0.score != $1.score ? $0.score > $1.score : order[$0.id]! < order[$1.id]! }
         }
-        let picked = Array(best(all.filter { !$0.mono }).prefix(2)) + best(all.filter(\.mono)).prefix(1)
-        return picked.sorted { $0.score != $1.score ? $0.score > $1.score : order[$0.id]! < order[$1.id]! }
+        return Array(best(all.filter { !$0.mono }).prefix(2)) + best(all.filter(\.mono)).prefix(1)
     }
 
     static func isSlide(_ id: String) -> Bool { AutoFilm.shelf.first { $0.id == id }?.slide ?? false }
@@ -385,6 +435,8 @@ struct AutoCrop: Equatable, Sendable {
 extension AutoRules {
     /// A tilt under this is not seen; one over that is meant.
     static let leastTilt = 0.4, mostTilt = 7.0
+    /// How many times more of the edges have to be upright after a turn than before it.
+    static let leastUpright = 1.05
     /// A suggestion has to beat the whole picture by this.
     static let leastGain = 0.06
     /// The least of each side a crop keeps.
@@ -407,6 +459,7 @@ extension AutoRules {
     static func levelling(_ s: AutoScene) -> Double {
         guard let a = s.level, abs(a) >= leastTilt, abs(a) <= mostTilt,
               (s.mainFaces.map(\.box.area).max() ?? 0) < 0.08 else { return 0 }
+        if let e = s.edges, e.upright(after: a) < leastUpright * e.upright(after: 0) { return 0 }
         return (a * 10).rounded() / 10
     }
 
