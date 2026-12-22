@@ -72,27 +72,8 @@ jobs:
         run: |
           VERSION=${VERSION#v}
           built=app/SpektraLab/build/DerivedData/Build/Products/Release-maccatalyst/SpektraLab.app
-          stage="$RUNNER_TEMP/stage"; out="$RUNNER_TEMP/out"; mkdir -p "$stage" "$out"
-          ditto "$built" "$stage/$NAME.app"
-          # The fork's name in every place macOS reads one, never SpektraLab's (README, Trademark).
-          for key in CFBundleDisplayName CFBundleName; do
-            for plist in Info.plist Resources/{en,zh-Hans,zh-Hant,ja}.lproj/InfoPlist.strings; do
-              found=$(plutil -extract $key raw "$stage/$NAME.app/Contents/$plist")
-              [ "$found" = "$NAME" ] || { echo "::error::$plist: $key is $found"; exit 1; }
-            done
-          done
-          codesign --verify --deep --strict --verbose=2 "$stage/$NAME.app"
-          lipo -archs "$stage/$NAME.app/Contents/MacOS/SpektraLab"
-          ln -s /Applications "$stage/Applications"
-          mkdir "$stage/Licenses"; cp license/* "$stage/Licenses/"
-          cp vendor/libraw/LICENSE.LGPL "$stage/Licenses/LibRaw-LICENSE.LGPL"; cp vendor/libraw/COPYRIGHT "$stage/Licenses/LibRaw-COPYRIGHT"
-          dmg="$out/$NAME-$VERSION.dmg"
-          # hdiutil says "Resource busy" now and then on a hosted Mac: three tries.
-          for try in 1 2 3; do
-            hdiutil create -volname "$NAME" -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dmg" && break
-            [ $try = 3 ] && exit 1; sleep 10
-          done
-          hdiutil verify "$dmg"
+          mkdir -p "$RUNNER_TEMP/out"
+          .github/scripts/dmg.sh "$built" "$NAME" "$RUNNER_TEMP/out/$NAME-$VERSION.dmg"
 
       - name: Open it once, from the DMG
         run: |

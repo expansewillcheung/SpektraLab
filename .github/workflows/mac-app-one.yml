@@ -65,6 +65,8 @@ jobs:
             ditto "$app" "$RUNNER_TEMP/Silverbath.app"
             ditto -c -k --keepParent "$RUNNER_TEMP/Silverbath.app" "$out/Silverbath.zip"
             shasum -a 256 "$out/Silverbath.zip"
+            # A release's packing, tried at every build.
+            (cd ../.. && .github/scripts/dmg.sh "app/SpektraLab/$app" Silverbath "$RUNNER_TEMP/Silverbath.dmg")
           elif [ -d "$app/Contents/Resources" ]; then
             cp -R "$app/Contents/Resources" "$out/parts/Resources" || true
           fi
