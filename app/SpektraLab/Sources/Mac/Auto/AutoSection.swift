@@ -153,7 +153,7 @@ struct AutoSection: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel(L("Crop") + ", " + Self.words(c.crop))
+        .accessibilityLabel("\(L("Crop")), \(Self.words(c.crop))")
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -220,10 +220,11 @@ struct AutoSection: View {
     }
 
     private static func value(_ s: AutoSuggestion) -> String {
+        // In steps: sums of strings are slow for the compiler.
+        func tint(_ n: Double) -> String { "\(L("Tint", as: "the colour shift")) \(Fmt.signed(n, decimals: 0))" }
         switch s {
-        case .decodeBalance(let t, let n): return "\(Int(t)) K, " + L("Tint", as: "the colour shift") + " " + Fmt.signed(n, decimals: 0)
-        case .printBalance(let t, let n):
-            return L("Temperature") + " " + Fmt.signed(t, decimals: 0) + ", " + L("Tint", as: "the colour shift") + " " + Fmt.signed(n, decimals: 0)
+        case .decodeBalance(let t, let n): return "\(Int(t)) K, \(tint(n))"
+        case .printBalance(let t, let n): return "\(L("Temperature")) \(Fmt.signed(t, decimals: 0)), \(tint(n))"
         default: return ""
         }
     }
@@ -268,7 +269,7 @@ struct AutoSection: View {
         case .looking: L("Room to look into")
         case .centred: L("Centred")
         }
-        return c.angle == 0 ? why : why + " " + Fmt.signed(c.angle) + "°"
+        return c.angle == 0 ? why : "\(why) \(Fmt.signed(c.angle))°"
     }
 }
 
