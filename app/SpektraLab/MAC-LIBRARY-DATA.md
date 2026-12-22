@@ -854,6 +854,28 @@ CFFIXED_USER_HOME=<scratch>/home build/DerivedData/Build/Products/Debug-maccatal
   --library-check <scratch>/check --library-check-c1 "$HOME/Pictures/Capture One Catalog.cocatalog" --library-check-exit
 ```
 
+## 5a. Culling and people (2026-12-22)
+
+Will: "使用coreml进行人物管理 对焦准不准确 眼神 曝光有问题 多照片取最佳 使用coreml模型进行筛选culling". It is in
+`Sources/Mac/Culling/` and works on the pictures the library already has; import is as it was.
+
+- **Asked for, never automatic.** The sidebar's *Cull* opens the page on the chosen pictures, or the collection; *Analyze*
+  measures each file once and again only when its size or date changes. Stop keeps what is done.
+- **It suggests.** No picture is deleted, moved or rated. *Apply Labels* writes colour labels (`setColorLabel`): green for
+  picks, red for rejects, and never over a label it did not give. Rejects leave the library by its own Remove.
+- **Where it is kept:** `MacLibrary/culling.sqlite`, by `CatalogSourcesStore.key(path)`; the system's face gallery in
+  `MacLibrary/FaceGroups`. *Delete People Data…* empties both. Nothing leaves the Mac. A relinked file is measured again.
+- **The filters** (Culling, Problems, a person) are the app's knowledge, asked of the helper as image uuids as
+  "Developed" is (`culled`, `libraryQuery`).
+- **Who is who:** macOS 27's Media Intelligence (`FaceGroupAnalyzer`) groups; before that, or where it fails, SFace
+  through Core ML. Names, joins and "not this person" are ours and are laid over either (`CullPeople`).
+
+**Measured** (Linux, 2026-12-22): the focus ratio on the repository's seven pictures, as shot and blurred (`FocusMeter`'s
+note); SFace's conversion against its source (`tools/sface_to_coreml.py`).
+**Not measured:** eye openness, gaze and burst distances on real portraits (`CullRules` says which numbers are starting
+values: no picture here has a face); speed on a Mac; the system's grouping. A missed focus under about two pixels at
+2,048 px is not seen.
+
 ## 6. Decisions for the owner
 
 1. **Copy or reference.** These follow Capture One's defaults:

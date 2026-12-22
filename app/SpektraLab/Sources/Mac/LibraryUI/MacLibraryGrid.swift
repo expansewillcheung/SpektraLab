@@ -394,6 +394,9 @@ struct MacLibraryGrid: View {
         let frames = chosen.compactMap { $0.develop?.frameID }
         Button { open(image) } label: { Label(L("Open in Develop"), systemImage: "slider.horizontal.3") }
         Button { lightTable(chosen) } label: { Label(L("Put on Light Table"), systemImage: "rectangle.on.rectangle") }
+        if many {
+            Button { MacCulling.shared.request = .init(chosen: chosen.map(\.id)) } label: { Label(L("Cull \(chosen.count)…"), systemImage: "checkmark.rectangle.stack") }
+        }
         // A half-frame pair of the one or two chosen photographs (the owner, 2026-10-25): two fill its holes;
         // one asks for the second, as the window library's Pair does. A pair is not a frame of another pair.
         // Not offered where the page showing the browser does not own the pair's flow and its refusals.
@@ -593,6 +596,8 @@ struct MacBadgeLine: View {
                 Color.clear.frame(width: 0, height: 0)
             }
             HStack(spacing: MacMetric.pt(4)) {
+                // Culling's verdict (`MacCulling`), where it says something: a picture to look at again is most of them.
+                if let v = MacCulling.shared.verdict(image), v != .review { CullBadge(verdict: v) }
                 MacColorTag(label: image.colorLabel)
                 if image.isOffline {
                     Image(systemName: "externaldrive.badge.xmark").font(MacMetric.font(9)).foregroundStyle(Theme.danger)

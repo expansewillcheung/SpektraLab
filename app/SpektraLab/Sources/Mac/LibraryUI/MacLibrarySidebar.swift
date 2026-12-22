@@ -9,6 +9,7 @@
 //    User Collections, Folders. A row's right click opens its pictures in Develop, the strip theirs.
 //  - **Filters**: the store's facets, each value a checkmark row with its count. Within a facet any value
 //    matches; across facets all must (the store's query).
+//  - **People**: who is in the pictures analysed (`Sources/Mac/Culling/MacPeoplePane.swift`).
 //  - **Info**: the chosen picture's metadata as label/value rows.
 //  - **The bottom bar** (Xcode's): "+" (Open Catalog or Folder…, Import…) and a Filter field that
 //    narrows the rows of the tab shown.
@@ -43,6 +44,7 @@ struct MacLibrarySidebar: View {
                 switch browser.navigator {
                 case .library: libraryPane
                 case .filters: filtersPane
+                case .people: MacPeoplePane(store: store, browser: browser)
                 case .info: infoPane
                 }
             }
@@ -127,6 +129,11 @@ struct MacLibrarySidebar: View {
                 .accessibilityIdentifier("mac.library.tab.\(tab.rawValue)")
             }
             Spacer(minLength: 0)
+            // Culling: the chosen pictures where several are chosen, else the collection (`MacCullPage`).
+            barButton(L("Cull"), "checkmark.rectangle.stack", id: "mac.library.cull") {
+                MacCulling.shared.request = .init(chosen: browser.selection.count > 1 ? Array(browser.selection) : [])
+            }
+            .disabled(rows.isEmpty)
             // Import (a Finder panel, then the import page) and Export (the chosen pictures), 2026-10-24.
             barButton(L("Import"), "square.and.arrow.down", id: "mac.library.import") { browser.askImport(store) }
             barButton(L("Export"), "square.and.arrow.up", id: "mac.library.export") { browser.exportAsked = true }
@@ -393,6 +400,13 @@ struct MacLibrarySidebar: View {
             groups.append(("keyword", L("Keywords"), f.keywords.map { v in
                 FacetRow(id: "keyword.\(v.value)", title: v.value, count: v.count, on: q.keywords.contains(v.value)) {
                     change { $0.keywords.formSymmetricDifference([v.value]) }
+                }
+            }))
+        }
+        for (id, title, facet) in [("culling", L("Culling"), MacCullFilter.verdicts), ("problems", L("Problems"), MacCullFilter.problems)] {
+            groups.append((id, title, f.culling.filter { facet.contains($0.value) }.map { v in
+                FacetRow(id: "\(id).\(v.value.rawValue)", title: CullWords.title(v.value), count: v.count, on: q.culling.contains(v.value)) {
+                    change { $0.culling.formSymmetricDifference([v.value]) }
                 }
             }))
         }

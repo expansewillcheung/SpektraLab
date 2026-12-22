@@ -80,12 +80,13 @@ enum MacMetric {
 }
 
 enum MacNavigator: String, CaseIterable, Hashable {
-    case library, filters, info
+    case library, filters, people, info
 
     var symbol: String {
         switch self {
         case .library: "folder"
         case .filters: "line.3.horizontal.decrease.circle"
+        case .people: "person.2"
         case .info: "info.circle"
         }
     }
@@ -93,6 +94,7 @@ enum MacNavigator: String, CaseIterable, Hashable {
         switch self {
         case .library: L("Library")
         case .filters: L("Filters")
+        case .people: L("People", as: "library")
         case .info: L("Info")
         }
     }
@@ -382,7 +384,7 @@ final class MacLibraryBrowser {
     /// The move of the app library into a catalog is on screen (`MacLibraryMovePage`).
     var moveShown = false
     var sourcePickerShown = false
-    var modal: Bool { importAsked || importFinding || exportAsked || moveShown || sourcePickerShown }
+    var modal: Bool { importAsked || importFinding || exportAsked || moveShown || sourcePickerShown || MacCulling.shared.request != nil }
     /// The navigator's own Filter field (Xcode's): narrows the rows of the tab shown.
     var rowFilter = ""
     /// Folded sections, closed tree rows and opened years, by id.

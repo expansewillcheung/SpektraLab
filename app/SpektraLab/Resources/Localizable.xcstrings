@@ -1629,6 +1629,50 @@
         }
       }
     },
+    "%@ picks labelled green, %@ rejects labelled red." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "採用%@枚に緑、不採用%@枚に赤のラベルを付けました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 张精选已标为绿色，%@ 张淘汰已标为红色。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 張精選已標為綠色，%@ 張淘汰已標為紅色。"
+          }
+        }
+      }
+    },
+    "%@ picks labelled green, %@ rejects labelled red. %@ kept the label they had." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "採用%@枚に緑、不採用%@枚に赤のラベルを付けました。%@枚は元のラベルのままです。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 张精选已标为绿色，%@ 张淘汰已标为红色。%@ 张保留了原有标签。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 張精選已標為綠色，%@ 張淘汰已標為紅色。%@ 張保留了原有標籤。"
+          }
+        }
+      }
+    },
     "%@ pictures" : {
       "localizations" : {
         "ja" : {
@@ -1713,6 +1757,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 張照片還不在目錄中"
+          }
+        }
+      }
+    },
+    "%@ pictures could not be read." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@枚の写真を読み込めませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %@ 张照片无法读取。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %@ 張照片無法讀取。"
           }
         }
       }
@@ -4005,6 +4071,28 @@
         }
       }
     },
+    "1 picture could not be read." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1枚の写真を読み込めませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 1 张照片无法读取。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 1 張照片無法讀取。"
+          }
+        }
+      }
+    },
     "1 picture in this folder" : {
       "localizations" : {
         "ja" : {
@@ -6095,6 +6183,50 @@
         }
       }
     },
+    "Analyze" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解析"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分析"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分析"
+          }
+        }
+      }
+    },
+    "Analyzing %@ of %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解析中 %@ / %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在分析第 %@ 张，共 %@ 张"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在分析第 %@ 張，共 %@ 張"
+          }
+        }
+      }
+    },
     "Angle {straighten}" : {
       "localizations" : {
         "ja" : {
@@ -6355,6 +6487,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "套用底片模擬已關：底圖與成片相同，浮水印落在成片上。"
+          }
+        }
+      }
+    },
+    "Apply Labels" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ラベルを付ける"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用标签"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "套用標籤"
+          }
+        }
+      }
+    },
+    "Apply Labels…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ラベルを付ける…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用标签…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "套用標籤…"
+          }
+        }
+      }
+    },
+    "Apply colour labels?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カラーラベルを付けますか？"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用颜色标签？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "套用顏色標籤？"
           }
         }
       }
@@ -6971,6 +7169,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "之前"
+          }
+        }
+      }
+    },
+    "Best of Similar" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "類似の中でベスト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同组最佳"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同組最佳"
           }
         }
       }
@@ -10759,6 +10979,94 @@
         }
       }
     },
+    "Cull" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セレクト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選片"
+          }
+        }
+      }
+    },
+    "Cull %@…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@枚をセレクト…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对 %@ 张选片…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對 %@ 張選片…"
+          }
+        }
+      }
+    },
+    "Cull and Find People…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セレクトして人物を探す…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选片并查找人物…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選片並尋找人物…"
+          }
+        }
+      }
+    },
+    "Culling" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セレクト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選片"
+          }
+        }
+      }
+    },
     "Current" : {
       "localizations" : {
         "ja" : {
@@ -11551,6 +11859,28 @@
         }
       }
     },
+    "Delete People Data…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人物データを削除…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除人物数据…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除人物資料…"
+          }
+        }
+      }
+    },
     "Delete Point" : {
       "localizations" : {
         "ja" : {
@@ -11679,6 +12009,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刪除浮水印"
+          }
+        }
+      }
+    },
+    "Delete people data?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人物データを削除しますか？"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除人物数据？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除人物資料？"
           }
         }
       }
@@ -14389,6 +14741,50 @@
         }
       }
     },
+    "Eyes Closed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目つぶり"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "闭眼"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉眼"
+          }
+        }
+      }
+    },
+    "Face" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人脸"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "臉孔"
+          }
+        }
+      }
+    },
     "Favourite" : {
       "localizations" : {
         "ja" : {
@@ -16985,6 +17381,28 @@
         }
       }
     },
+    "Getting ready…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "準備中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在準備…"
+          }
+        }
+      }
+    },
     "Give a picture a film edge in Develop, and it can lie on the table at its film's size." : {
       "localizations" : {
         "ja" : {
@@ -17399,6 +17817,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "格線"
+          }
+        }
+      }
+    },
+    "Grouping people, %@ of %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人物をまとめています %@ / %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在归类人物，%@ / %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在歸類人物，%@ / %@"
+          }
+        }
+      }
+    },
+    "Grouping people…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人物をまとめています…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在归类人物…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在歸類人物…"
           }
         }
       }
@@ -21495,6 +21957,28 @@
         }
       }
     },
+    "Looking Away" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目線が外れている"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视线偏离"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視線偏離"
+          }
+        }
+      }
+    },
     "Looking for Adobe's lens profiles on this Mac" : {
       "localizations" : {
         "ja" : {
@@ -22507,6 +22991,28 @@
         }
       }
     },
+    "Missed Focus" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピンぼけ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对焦不准"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對焦不準"
+          }
+        }
+      }
+    },
     "Missing" : {
       "localizations" : {
         "ja" : {
@@ -22921,6 +23427,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名稱"
+          }
+        }
+      }
+    },
+    "Name This Person" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この人物に名前を付ける"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为此人命名"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為此人命名"
+          }
+        }
+      }
+    },
+    "Name {person}" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "姓名"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "姓名"
+          }
+        }
+      }
+    },
+    "Names, faces and what tells people apart are deleted from this Mac. Your pictures are not touched. Analyze again to find people again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前、顔、人物を見分けるためのデータがこのMacから削除されます。写真はそのままです。もう一度解析すると人物が見つかります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "姓名、人脸和用于区分人物的数据会从这台 Mac 上删除。你的照片不受影响。再次分析即可重新找出人物。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "姓名、臉孔和用於區分人物的資料會從這部 Mac 上刪除。你的照片不受影響。再次分析即可重新找出人物。"
+          }
+        }
+      }
+    },
+    "Name…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前を付ける…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "命名…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "命名…"
           }
         }
       }
@@ -24157,6 +24751,50 @@
         }
       }
     },
+    "No photographs to cull here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セレクトする写真がありません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里没有可选片的照片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡沒有可選片的照片。"
+          }
+        }
+      }
+    },
+    "No picture here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真がありません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里没有照片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡沒有照片。"
+          }
+        }
+      }
+    },
     "No picture in the library can go on the Light Table yet." : {
       "localizations" : {
         "ja" : {
@@ -24421,6 +25059,50 @@
         }
       }
     },
+    "Nobody by that name." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その名前の人物はいません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有叫这个名字的人。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有叫這個名字的人。"
+          }
+        }
+      }
+    },
+    "Nobody yet. Analyze pictures to find the people in them; everything stays on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ人物はいません。写真を解析すると人物が見つかります。データはすべてこのMacに残ります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有人物。分析照片即可找出其中的人物，所有数据都留在这台 Mac 上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有人物。分析照片即可找出其中的人物，所有資料都留在這部 Mac 上。"
+          }
+        }
+      }
+    },
     "None" : {
       "localizations" : {
         "ja" : {
@@ -24575,6 +25257,28 @@
         }
       }
     },
+    "Not This Person" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この人物ではない"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是此人"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是此人"
+          }
+        }
+      }
+    },
     "Not a 3D LUT" : {
       "localizations" : {
         "ja" : {
@@ -24615,6 +25319,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不是濾鏡。是沖印。"
+          }
+        }
+      }
+    },
+    "Not analyzed yet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未解析"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未分析"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未分析"
           }
         }
       }
@@ -26489,6 +27215,28 @@
         }
       }
     },
+    "Overexposed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "露出オーバー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曝光过度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曝光過度"
+          }
+        }
+      }
+    },
     "Pair" : {
       "localizations" : {
         "ja" : {
@@ -26907,6 +27655,28 @@
         }
       }
     },
+    "People {library}" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人物"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人物"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人物"
+          }
+        }
+      }
+    },
     "Perforation Data" : {
       "localizations" : {
         "ja" : {
@@ -27149,6 +27919,28 @@
         }
       }
     },
+    "Pick" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "採用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精选"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精選"
+          }
+        }
+      }
+    },
     "Pick one or two frames" : {
       "localizations" : {
         "ja" : {
@@ -27167,6 +27959,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選一張或兩張照片"
+          }
+        }
+      }
+    },
+    "Picks" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "採用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精选"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精選"
+          }
+        }
+      }
+    },
+    "Picks get a green label and rejects a red one. Pictures you have labelled yourself are left as they are. No file is changed or deleted." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "採用には緑、不採用には赤のラベルが付きます。自分でラベルを付けた写真はそのままです。ファイルは変更も削除もされません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精选会标为绿色，淘汰会标为红色。你自己标过的照片保持不变。不会更改或删除任何文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精選會標為綠色，淘汰會標為紅色。你自己標過的照片保持不變。不會更改或刪除任何檔案。"
           }
         }
       }
@@ -28337,6 +29173,28 @@
         }
       }
     },
+    "Problems" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "問題"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "问题"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "問題"
+          }
+        }
+      }
+    },
     "Process" : {
       "localizations" : {
         "ja" : {
@@ -29389,6 +30247,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "調整遮罩…"
+          }
+        }
+      }
+    },
+    "Reject" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不採用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "淘汰"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "淘汰"
+          }
+        }
+      }
+    },
+    "Rejects" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不採用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "淘汰"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "淘汰"
           }
         }
       }
@@ -30449,6 +31351,28 @@
         }
       }
     },
+    "Review {culling}" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待定"
+          }
+        }
+      }
+    },
     "Right" : {
       "localizations" : {
         "ja" : {
@@ -30511,6 +31435,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "右邊距"
+          }
+        }
+      }
+    },
+    "Right-click a face that is somebody else." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の人の顔は右クリックしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果某张脸是别人，请右键点按它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果某張臉是別人，請按右鍵點按它。"
           }
         }
       }
@@ -30731,6 +31677,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正片"
+          }
+        }
+      }
+    },
+    "Same Person As" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同じ人物"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与此人相同"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "與此人相同"
           }
         }
       }
@@ -32121,6 +33089,50 @@
         }
       }
     },
+    "Show Faces" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示人脸"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示臉孔"
+          }
+        }
+      }
+    },
+    "Show Hidden People" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示の人物を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示隐藏的人物"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示隱藏的人物"
+          }
+        }
+      }
+    },
     "Show Layer" : {
       "localizations" : {
         "ja" : {
@@ -32209,6 +33221,28 @@
         }
       }
     },
+    "Show People" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人物を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示人物"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示人物"
+          }
+        }
+      }
+    },
     "Show Watermark" : {
       "localizations" : {
         "ja" : {
@@ -32293,6 +33327,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Finder 中顯示"
+          }
+        }
+      }
+    },
+    "Show in Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリに表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在图库中显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在圖庫中顯示"
+          }
+        }
+      }
+    },
+    "Show in People" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人物に表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在人物中显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在人物中顯示"
           }
         }
       }
@@ -32517,6 +33595,28 @@
         }
       }
     },
+    "Similar" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "類似"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相似"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相似"
+          }
+        }
+      }
+    },
     "Simulated: this build develops no picture" : {
       "localizations" : {
         "ja" : {
@@ -32667,6 +33767,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已略過：%@。"
+          }
+        }
+      }
+    },
+    "Slightly Soft" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やや甘い"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "略微发虚"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "略微模糊"
           }
         }
       }
@@ -35047,6 +36169,28 @@
         }
       }
     },
+    "The culling data could not be read or kept." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セレクトのデータを読み込めないか、保存できませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取或保存选片数据。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取或儲存選片資料。"
+          }
+        }
+      }
+    },
     "The developed film" : {
       "localizations" : {
         "ja" : {
@@ -35285,6 +36429,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放大機的曝光。用同一張負片重新放相。"
+          }
+        }
+      }
+    },
+    "The face model is SFace by Yaoyao Zhong, from OpenCV Zoo, under Apache-2.0." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顔のモデルは、OpenCV Zoo にある Yaoyao Zhong の SFace（Apache-2.0）です。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人脸模型是 Yaoyao Zhong 的 SFace，来自 OpenCV Zoo，采用 Apache-2.0 许可。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "臉孔模型是 Yaoyao Zhong 的 SFace，來自 OpenCV Zoo，採用 Apache-2.0 授權。"
           }
         }
       }
@@ -39997,6 +41163,50 @@
         }
       }
     },
+    "Undecided" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未決定"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未决定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未決定"
+          }
+        }
+      }
+    },
+    "Underexposed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "露出アンダー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曝光不足"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曝光不足"
+          }
+        }
+      }
+    },
     "Undo" : {
       "localizations" : {
         "ja" : {
@@ -40213,6 +41423,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "解鎖比例"
+          }
+        }
+      }
+    },
+    "Unnamed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前なし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未命名"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未命名"
           }
         }
       }
@@ -41907,6 +43139,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沖洗期間可以離開 App。"
+          }
+        }
+      }
+    },
+    "Your choice" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分の選択"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的选择"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的選擇"
           }
         }
       }

@@ -25,6 +25,10 @@ spektrafilm profiles, the LUTs and their direct derivatives, with Andrea Volpato
 - **spklib** (`vendor/spklib/macos/spklib-host`), the helper that reads SpektraLab libraries and
   Capture One catalogs, MIT, shipped as a prebuilt binary and run as a separate process
   (`API-SPEC-library-helper.md`).
+- **SFace** (`app/SpektraLab/Resources/SFace.mlpackage`), the face model that tells people apart in the library:
+  `face_recognition_sface_2021dec.onnx` from OpenCV Zoo, by Yaoyao Zhong, Apache-2.0 (`APACHE-2.0.txt` beside this
+  file). Changed: converted to Core ML at 16-bit precision, its output made unit length
+  (`app/SpektraLab/tools/sface_to_coreml.py`).
 - **LibRaw** (`vendor/libraw/macos/spkraw-host`, from 2.4.2), the optional RAW decoder (Settings ›
   Develop › RAW decoder): LibRaw 0.23.0-Snapshot202611, unmodified, statically linked into SpektraLab's
   own helper and run as a separate process (`engine/raw-helper/README.md`). LibRaw is dual-licensed

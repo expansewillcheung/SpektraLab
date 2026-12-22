@@ -13,6 +13,7 @@ adding a source file needs no project edit:
     (the desktop app's own logo: `actool` compiles it, and
     `ASSETCATALOG_COMPILER_APPICON_NAME` selects it by name), `Resources/StockCatalog.json`,
     `Resources/Supporters.json` (Settings' Supporters);
+  * `Resources/SFace.mlpackage`, the Core ML model that tells people apart;
   * `build/SampleFrames`, the demo library's pictures, copied here from
     `SampleSources/` (the owner's own photographs, already in the repository).
 
@@ -189,6 +190,8 @@ def main() -> None:
         # The Digital Intermediate's view: 1.x's Cineon -> ProPhoto 3D LUT, read by Engine/CineonView.swift.
         ("Resources/DIView-Cineon-to-ProPhoto.cube", "text"),
         # What the app reads of the system that Apple asks a reason for.
+        # People's face model (tools/sface_to_coreml.py); Xcode compiles it to SFace.mlmodelc (`FaceEmbedder`).
+        ("Resources/SFace.mlpackage", "folder.mlpackage"),
         ("Resources/PrivacyInfo.xcprivacy", "text.xml"),
         # The app's words in Simplified and Traditional Chinese and Japanese (English is the key),
         # and its name in each: Xcode compiles each catalog into the `.lproj` folders
