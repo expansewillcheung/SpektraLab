@@ -348,6 +348,8 @@
     "../../vendor/libraw/",
     "../../curated_RAW_test/",
     "tools/raw_known_cameras.swift",
+    "tools/raw9_decode_check.sh",
+    "tools/raw9_decode_check.swift",
     "tools/libraw_decode_check.sh",
     "tools/libraw_decode_check.swift"
    ],

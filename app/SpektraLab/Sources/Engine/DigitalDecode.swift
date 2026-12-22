@@ -25,14 +25,16 @@ enum DigitalDecode {
 
     /// The file as Apple decodes it, upright: nil where it cannot be read.
     /// `lens`: the frame's lens correction as resolved; nil asks the resolver (`LensResolver.current`).
-    static func image(_ url: URL, isRAW: Bool, decode: DecodeSettings, lens: LensResolution? = nil) -> CIImage? {
+    /// `decoder`: RAW 9 where the request's keys say so; LibRaw makes no stock decode, so it is Core Image's own version.
+    static func image(_ url: URL, isRAW: Bool, decode: DecodeSettings, lens: LensResolution? = nil,
+                      decoder: RawDecoderChoice = .system) -> CIImage? {
         guard isRAW else { return CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) }
-        guard let filter = CIRAWFilter(imageURL: url) else { return nil }
+        guard let (filter, planned) = RawExposure.filter(url, decoder: decoder) else { return nil }
         // Core Image's own where it has one, else the app's profile of the file, in linear light before Apple's tone
         // curve (`LensCorrection`).
         LensCorrection.prepare(filter, url: url, decode: decode, coreImageAlways: false, resolution: lens)
         RawExposure.whiteBalance(filter, settings: decode)
-        return filter.outputImage
+        return filter.outputImage.map { RawExposure.conformed($0, to: planned) }
     }
 
     #if SPK_ENGINE
@@ -43,8 +45,9 @@ enum DigitalDecode {
     /// The frame, cut by `geometry` and scaled to `canvas`, in the engine's result's encoding. With `layers` the cut
     /// frame is made linear first, the layers applied to it, and then encoded as without them.
     static func render(_ url: URL, isRAW: Bool, decode: DecodeSettings, geometry: Geometry, canvas: PixelSize,
-                       device: MTLDevice, layers: Layers? = nil, lens: LensResolution? = nil) throws -> RenderedPixels {
-        guard let decoded = image(url, isRAW: isRAW, decode: decode, lens: lens) else {
+                       device: MTLDevice, layers: Layers? = nil, lens: LensResolution? = nil,
+                       decoder: RawDecoderChoice = .system) throws -> RenderedPixels {
+        guard let decoded = image(url, isRAW: isRAW, decode: decode, lens: lens, decoder: decoder) else {
             throw EngineError.failed("Apple's decoder could not read \(url.lastPathComponent)")
         }
         let whole = decoded.extent.integral

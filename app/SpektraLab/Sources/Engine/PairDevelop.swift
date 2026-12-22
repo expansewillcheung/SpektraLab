@@ -183,7 +183,7 @@ extension HalfFramePair {
                 longEdge: PieceAsk.longEdge(original: own, framed: framed, window: window, hole: layout.hole),
                 cut: hole.geometry, quarterTurns: hole.placement.quarterTurns, window: window,
                 hole: layout.rect(side), exposure: exposure, meterWire: look.meterWire(method: method),
-                decoder: RawDecoderChoice.forFile(url)))
+                decoder: frame.developsFromRAW ? RawDecoderChoice.settled(url) : .system))
         }
         return PieceAsk(size: PixelSize(width: Int(layout.size.width), height: Int(layout.size.height)), pictures: pictures)
     }

@@ -232,10 +232,14 @@ enum RawBlack {
         pedestals.withLock { $0.removeAll() }
     }
 
+    /// Not under RAW 9: the rule and its numbers were measured on the decoder before it, and its small measuring decode
+    /// needs `scaleFactor`, which RAW 9 gets wrong (`FrameDecoder`). Its blacks are Apple's as they come.
+    private static func applies(_ url: URL) -> Bool { RawDecoderChoice.of(url) != .raw9 }
+
     /// Whether `url` was resolved and found — what a key and a decode ask, on any thread, at any rate. False until
     /// `resolve` (a frame never opened since launch is developed as it always was), and with the repair off.
     static func found(_ url: URL?) -> Bool {
-        guard enabled, let url else { return false }
+        guard enabled, let url, applies(url) else { return false }
         return verdicts.withLock { $0[url.standardizedFileURL.path] } ?? false
     }
 
@@ -246,6 +250,7 @@ enum RawBlack {
     /// for that decode. Heavy the first time a file is seen; kept after. Off the main actor.
     @discardableResult
     static func resolve(_ url: URL, decode: DecodeSettings) -> Bool {
+        guard applies(url) else { return false }
         let path = url.standardizedFileURL.path
         if let kept = verdicts.withLock({ $0[path] }) { return enabled && kept }
         guard let reading = measure(url, settings: decode) else { return false }
