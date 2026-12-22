@@ -26,8 +26,10 @@ cards, Crop), taken back by a second press, and undone by ⌘Z as any step. *App
     put every face at one level would lighten dark skin and darken light skin;
   - no lift past what the film holds over mid grey, 4.5 stops on a negative and 2.6 on a slide.
 - **Film**: Vision's words for the scene, the faces, the camera's kelvin, the range and chroma of the light and the ISO,
-  against a table of fifteen stocks (`AutoFilm.shelf`). Two in colour and one black-and-white are offered, with a reason each.
-- **Crop**: the horizon (`VNDetectHorizonRequest`) gives the straighten; saliency and faces score over a thousand
+  against a table of fifteen stocks (`AutoFilm.shelf`). Two in colour, then one black-and-white, with a reason each: colour is
+  taken out only by choice.
+- **Crop**: the horizon (`VNDetectHorizonRequest`) gives the straighten, where the picture's own edges agree
+  (`AutoEdges`: Vision also names a horizon in a wood or a church); saliency and faces score over a thousand
   rectangles; Vision's aesthetics score (macOS 15) orders the best six. A face is never cut, no side goes under 60 %, and a
   picture that is well framed is told so.
 

@@ -6,7 +6,8 @@
 // With AUTO_SHEET=<folder> each picture and its crops are written there, to be looked at.
 //
 // Where Vision has no model to run (some virtual Macs) what it did not answer is counted as skipped, not passed. No
-// picture in the repository has a face: faces, and which way a yaw counts, are not tested here.
+// picture in the repository has a face. Which way a yaw counts was seen once, on three paintings (macOS 26, 2026-12-22):
+// positive where the sitter looks to the picture's right, as `AutoFace` has it.
 
 import CoreGraphics
 import CoreImage
@@ -64,6 +65,7 @@ enum Log {
         try horizons(model)
         let pictures = arguments.dropFirst().map { URL(fileURLWithPath: $0) }
         for p in pictures { photograph(p, model) }
+        for p in pictures where p.lastPathComponent.hasPrefix("level-") { try turned(p, model) }
         if let plain = pictures.first(where: { $0.pathExtension.lowercased() == "jpg" }) { try spoiled(plain, model) }
         print("auto_analyzer: \(passed) passed, \(failed) failed, \(skipped) skipped")
         exit(failed == 0 ? 0 : 1)
@@ -155,28 +157,59 @@ enum Log {
         hold(AutoSuggestion.refusal(.film, off, monochrome: false) == .filmOff && AutoSuggestion.refusal(.crop, off, monochrome: false) == nil, "with the film off, no film, but a crop")
     }
 
-    /// A sea under a sky, tilted: the turn that levels it.
+    /// A sea under a sky, tilted: the turn that levels it. What Vision does not see is skipped; what it does see is right.
     static func horizons(_ model: AutoTone) throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("auto-horizons-\(ProcessInfo.processInfo.processIdentifier)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         for down in [4.0, -4.0, 2.0] {      // degrees the horizon falls to the right: the turn wanted
             let slope = tan(down * .pi / 180), url = folder.appendingPathComponent("h\(down).png")
+            // Grain without a pattern: Vision finds the lines of one (a sea of drawn waves was levelled by the waves).
+            var g = UInt64(7)
+            func grain() -> Double {
+                g ^= g << 13; g ^= g >> 7; g ^= g << 17
+                return Double(g % 17) - 8
+            }
             write(image(900, 600) { x, y in
-                let line = 280 + (Double(x) - 450) * slope, n = Double((x * 7919 + y * 104729) % 23) - 11
+                let line = 280 + (Double(x) - 450) * slope, n = grain()
                 if Double(y) < line { let t = Double(y) / 300; return (120 + 90 * t + n * 0.3, 165 + 60 * t + n * 0.3, 225 + 20 * t) }
-                let wave = 14 * sin(Double(x) * 0.09 + Double(y) * 0.6) + n
-                return (28 + wave, 62 + wave, 92 + wave)
+                return (28 + n, 62 + n, 92 + n)
             }, url)
-            let r = try AutoAnalyzer.read(url, isRAW: false, model: model)
-            guard let level = r.scene.level else { skip("a horizon falling \(down)°: Vision saw none"); continue }
-            print("horizon falling \(down)°: turn \(level)")
-            hold(abs(level - down) < 1.2, "a horizon falling \(down)° is levelled by \(level)")
+            try levelled(url, by: down, "a drawn horizon falling \(down)°", model)
         }
+    }
+
+    /// A photograph known to be level (its name begins "level-"), turned by hand: levelled by as much, or let be.
+    static func turned(_ url: URL, _ model: AutoTone) throws {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let whole = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            return hold(false, "\(url.lastPathComponent) is read")
+        }
+        for down in [3.0, -3.0] {
+            // A crop turned anticlockwise shows its picture turned clockwise: its horizon falls to the right.
+            let c = AutoCrop(box: AutoBox(x: 0.12, y: 0.12, width: 0.76, height: 0.76), angle: -down, reason: .level, score: 0)
+            let to = FileManager.default.temporaryDirectory.appendingPathComponent("auto-turned-\(ProcessInfo.processInfo.processIdentifier).png")
+            defer { try? FileManager.default.removeItem(at: to) }
+            guard let picture = AutoAnalyzer.drawn(c, of: whole, longEdge: 1024) else { hold(false, "it is turned"); continue }
+            write(picture, to)
+            try levelled(to, by: down, "\(url.lastPathComponent) falling \(down)°", model)
+        }
+    }
+
+    static func levelled(_ url: URL, by down: Double, _ what: String, _ model: AutoTone) throws {
+        let s = try AutoAnalyzer.read(url, isRAW: false, model: model).scene, turn = AutoRules.levelling(s)
+        let gain = s.edges.map { $0.upright(after: down) / $0.upright(after: 0) } ?? .nan
+        print("\(what): Vision \(s.level.map { "\($0)" } ?? "none"), turn \(turn), the edges for it \(gain)")
+        hold(gain > 1, "\(what): more edges are upright after the right turn")
+        if turn == 0 { return skip("\(what): no turn suggested") }
+        hold(abs(turn - down) < 1.2, "\(what) is levelled by \(turn)")
     }
 
     static func photograph(_ url: URL, _ model: AutoTone) {
         let name = url.lastPathComponent, raw = !["jpg", "jpeg", "png", "heic", "tif"].contains(url.pathExtension.lowercased())
+        // Core Image knows some cameras only from a later system on (the TG-7's ORF); the page cannot open it there either.
+        if raw, RawExposure.prepare(url, settings: DecodeSettings(), longEdge: 256, decoder: .system) == nil {
+            return skip("\(name): this system's Core Image does not read it")
+        }
         do {
             let start = Date()
             let r = try AutoAnalyzer.read(url, isRAW: raw, model: model), took = Date().timeIntervalSince(start)
