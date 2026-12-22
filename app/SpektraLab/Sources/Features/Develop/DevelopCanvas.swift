@@ -372,7 +372,8 @@ struct DevelopCanvas: View {
                                 ready: fullView?.state == .ready, moving: pinchBase != nil || dragBase != nil,
                                 showsOriginal: displaysOriginal)) {
                 guard let fullView, pinchBase == nil, dragBase == nil else { return }
-                guard !displaysOriginal, zoom > max(previewOverFit(fit: fit), 1) * 1.02 else { fullView.unwant(); return }
+                let previewLimit: CGFloat = max(previewOverFit(fit: fit), 1) * 1.02
+                guard !displaysOriginal, zoom > previewLimit else { fullView.unwant(); return }
                 try? await Task.sleep(nanoseconds: 120_000_000)
                 guard !Task.isCancelled else { return }
                 fullView.want()
