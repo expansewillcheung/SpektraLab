@@ -1412,7 +1412,7 @@
   },
   {
    "id": "hdr_gainmap_selftest",
-   "run": "bash \"$here/tools/hdr_gainmap_selftest.sh\" | tail -1",
+   "run": "bash \"$here/tools/hdr_gainmap_selftest.sh\" | grep -E \"FAILED:|^HDR gain map checks|error:\"",
    "group": "hdr_gainmap",
    "weight": 15
   },

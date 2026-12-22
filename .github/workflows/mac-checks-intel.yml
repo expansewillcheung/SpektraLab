@@ -1,0 +1,113 @@
+# The in-app checks on GitHub's Intel Macs with Xcode 26: mac-app.yml's `check` jobs, for the days when no Xcode 27 Mac
+# is to be had. These Macs have Metal (a paravirtual GPU), so the checks that drive the app and compare its pictures
+# run; one that asks for Apple silicon, a real display or macOS 27 fails or says so here, and its log is what tells.
+#
+# A push asks for them in its commit message, as mac-app.yml's: `[checks]` for all, `[checks: masks,lut]` for some.
+
+name: In-app checks (Xcode 26, Intel Macs)
+
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+    inputs:
+      checks:
+        description: 'In-app checks: all, or ids separated by commas'
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-checks-xcode26-${{ github.ref }}-${{ github.event_name == 'push' && !contains(github.event.head_commit.message, '[checks') && github.run_id || 'checks' }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: Plan
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[checks')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      checks: ${{ steps.plan.outputs.checks }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          CHECKS_INPUT: ${{ inputs.checks }}
+        run: python3 .github/scripts/mac_checks.py plan | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    name: Debug app
+    needs: plan
+    if: needs.plan.outputs.checks != '[]'
+    runs-on: macos-26-intel
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - &xcode
+        name: Xcode 26 and the Metal toolchain
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app | grep -v -i -E "candidate|beta" | sort -V | tail -1)
+          sudo xcode-select -s "$x"
+          sw_vers; xcodebuild -version
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Engine for Mac Catalyst
+        run: app/SpektraLab/tools/build_engine_mac.sh
+      - name: App (Debug)
+        working-directory: app/SpektraLab
+        run: |
+          python3 gen_project.py
+          xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
+            -destination 'platform=macOS,variant=Mac Catalyst' -quiet -derivedDataPath build/DerivedData build
+          tar -czf "$RUNNER_TEMP/debug-build.tgz" --exclude 'build/engine-macosx/obj' --exclude 'build/engine-macosx/air' \
+            build/engine-macosx build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debug-build
+          path: ${{ runner.temp }}/debug-build.tgz
+          compression-level: 0
+          retention-days: 3
+
+  check:
+    name: Checks (${{ matrix.check }})
+    needs: [plan, build]
+    runs-on: macos-26-intel
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        check: ${{ fromJSON(needs.plan.outputs.checks) }}
+    steps:
+      - uses: actions/checkout@v5
+      - *xcode
+      - uses: actions/download-artifact@v4
+        with:
+          name: debug-build
+          path: ${{ runner.temp }}
+      - name: The build and the fixtures
+        working-directory: app/SpektraLab
+        run: |
+          tar -xzf "$RUNNER_TEMP/debug-build.tgz"
+          tools/setup_tests.sh || true     # it asks for Apple silicon and Xcode 27, which this is not
+      - name: The check
+        env:
+          CHECK: ${{ matrix.check }}
+        run: python3 -u .github/scripts/mac_checks.py run "$CHECK" 2>&1 | tee app/SpektraLab/build/check.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-checks-${{ strategy.job-index }}
+          path: |
+            app/SpektraLab/build/*.log
+            app/SpektraLab/build/*-check/**/*.log
+            app/SpektraLab/build/*-check/**/*.json
+            app/SpektraLab/build/*-check/**/*.png
+            ~/Library/Logs/DiagnosticReports/*.ips
+          if-no-files-found: ignore
+          retention-days: 14
