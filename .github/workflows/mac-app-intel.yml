@@ -1,13 +1,15 @@
-# The app for Apple silicon, built on GitHub's Intel Macs with Xcode 26: for the days when no Xcode 27 Mac is to be had.
+# The app on every kind of Mac GitHub has for free, for days when they are few: Xcode 27 (`xcode-27`, the build to publish),
+# Xcode 26 on Intel (`macos-26-intel`) and on Apple silicon (`macos-15`).
 #
-# The sources compile against the macOS 26 SDK. What such a build lacks is macOS 27's own: the system's face grouping
-# (SFace does it instead), and whatever AppKit gives only an app linked with 27. So it is an app to try and to test, and
-# mac-app.yml's, with Xcode 27, is the one to publish. The app is universal, so that the Intel Mac can open it once;
-# the self-tests follow it, those that a virtual Mac can.
+# With Xcode 26 the sources compile against the macOS 26 SDK: such a build lacks the system's face grouping (SFace does it
+# instead) and whatever AppKit gives only an app linked with 27. The app is universal; each Mac opens its own half.
+#
+# GitHub drops a job no Mac has taken in 15 minutes, so each kind of Mac is asked for up to six times, one after the other
+# (mac-app-one.yml does the work).
 #
 # "parts" is what only Xcode's tools make (the kernels, the icon, the strings): kept even when the app does not build.
 
-name: Mac app (Xcode 26, Intel Macs)
+name: Mac app, on whichever Mac comes
 
 on:
   push:
@@ -17,103 +19,110 @@ on:
 permissions:
   contents: read
 
-defaults:
-  run:
-    shell: bash
+concurrency:
+  group: xcode26-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build:
-    name: Universal app (${{ matrix.mac }})
-    # Whichever of the two has a Mac to spare: macos-15 is Apple silicon, so there the arm64 half is what opens.
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-26-intel, macos-15]
-    runs-on: ${{ matrix.mac }}
-    concurrency:                  # each job its own: a newer push replaces only the same job
-      group: xcode26-app-${{ matrix.mac }}-${{ github.ref }}
-      cancel-in-progress: true
-    timeout-minutes: 240
-    steps:
-      - uses: actions/checkout@v5
-      - name: Xcode 26 and the Metal toolchain
-        run: |
-          x=$(ls -d /Applications/Xcode_26*.app | grep -v -i -E "candidate|beta" | sort -V | tail -1)
-          sudo xcode-select -s "$x"
-          sw_vers; xcodebuild -version; swift --version
-          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
-      - name: Engine for Mac Catalyst
-        run: |
-          app/SpektraLab/tools/build_engine_mac.sh
-          # An archive of this Mac's GPU is of no use on another; the engine does without one.
-          rm -f app/SpektraLab/build/engine-macosx/EngineResources/spektralab.metalar
-      - name: App (Release)
-        id: app
-        continue-on-error: true
-        working-directory: app/SpektraLab
-        run: |
-          python3 gen_project.py --brand Silverbath --version 0.1.0 --build "$GITHUB_RUN_NUMBER" \
-            --update-feed "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/mac.json"
-          xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Release \
-            -destination 'generic/platform=macOS,variant=Mac Catalyst' \
-            -IDEBuildingContinueBuildingAfterErrors=YES -derivedDataPath build/DerivedData build > build/app.log 2>&1 \
-            || { grep -E "error:" build/app.log | sort -u | sed "s|$PWD/||" | head -150; exit 1; }
-      - name: Pack
-        if: always()
-        run: |
-          out="$RUNNER_TEMP/out"; mkdir -p "$out/parts"; cd app/SpektraLab
-          cp -R build/engine-macosx/EngineResources "$out/parts/"
-          app=build/DerivedData/Build/Products/Release-maccatalyst/SpektraLab.app
-          if [ "${{ steps.app.outcome }}" = success ]; then
-            codesign --verify --deep --strict --verbose=2 "$app"
-            ditto "$app" "$RUNNER_TEMP/Silverbath.app"
-            ditto -c -k --keepParent "$RUNNER_TEMP/Silverbath.app" "$out/Silverbath.zip"
-            shasum -a 256 "$out/Silverbath.zip"
-          elif [ -d "$app/Contents/Resources" ]; then
-            cp -R "$app/Contents/Resources" "$out/parts/Resources" || true
-          fi
-          cp build/app.log "$out/" || true
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-xcode26-${{ matrix.mac }}
-          path: ${{ runner.temp }}/out
-          retention-days: 14
-      - name: Open it once
-        if: steps.app.outcome == 'success'
-        run: |
-          mkdir -p "$RUNNER_TEMP/shots"
-          swift -e 'import Metal; print("Metal here:", MTLCreateSystemDefaultDevice()?.name ?? "none")' || true
-          open -n "$RUNNER_TEMP/Silverbath.app"; sleep 40
-          screencapture -x "$RUNNER_TEMP/shots/first-window.png" || true
-          pgrep -f "$RUNNER_TEMP/Silverbath.app/Contents/MacOS/SpektraLab" || { echo "::error::the app did not stay open"; exit 1; }
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: first-window-${{ matrix.mac }}
-          path: |
-            ${{ runner.temp }}/shots
-            ~/Library/Logs/DiagnosticReports/SpektraLab*.ips
-          if-no-files-found: ignore
-          retention-days: 14
-      # In the same job, not one beside it: a second wait for a Mac costs more than they do.
-      - name: Fixtures
-        if: always()
-        run: app/SpektraLab/tools/setup_tests.sh || true     # it may ask for Apple silicon and Xcode 27, which this is not
-      - name: gate.py selftest
-        if: always()
-        working-directory: app/SpektraLab
-        run: python3 -u tools/gate.py selftest --jobs 4 2>&1 | tee build/selftest.log
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: logs-selftest-${{ matrix.mac }}
-          path: |
-            app/SpektraLab/build/*.log
-            app/SpektraLab/build/*-check/**/*.log
-            ~/Library/Logs/DiagnosticReports/SpektraLab*.ips
-          if-no-files-found: ignore
-          retention-days: 14
-      - name: The app was built
-        if: always() && steps.app.outcome != 'success'
-        run: exit 1
+  intel-1:
+    name: macos-26-intel, try 1
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: macos-26-intel }
+  intel-2:
+    name: macos-26-intel, try 2
+    needs: intel-1
+    if: ${{ !cancelled() && needs.intel-1.result != 'skipped' && needs.intel-1.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: macos-26-intel }
+  intel-3:
+    name: macos-26-intel, try 3
+    needs: intel-2
+    if: ${{ !cancelled() && needs.intel-2.result != 'skipped' && needs.intel-2.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: macos-26-intel }
+  intel-4:
+    name: macos-26-intel, try 4
+    needs: intel-3
+    if: ${{ !cancelled() && needs.intel-3.result != 'skipped' && needs.intel-3.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: macos-26-intel }
+  intel-5:
+    name: macos-26-intel, try 5
+    needs: intel-4
+    if: ${{ !cancelled() && needs.intel-4.result != 'skipped' && needs.intel-4.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: macos-26-intel }
+  intel-6:
+    name: macos-26-intel, try 6
+    needs: intel-5
+    if: ${{ !cancelled() && needs.intel-5.result != 'skipped' && needs.intel-5.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: macos-26-intel }
+  arm-1:
+    name: macos-15, try 1
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: macos-15 }
+  arm-2:
+    name: macos-15, try 2
+    needs: arm-1
+    if: ${{ !cancelled() && needs.arm-1.result != 'skipped' && needs.arm-1.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: macos-15 }
+  arm-3:
+    name: macos-15, try 3
+    needs: arm-2
+    if: ${{ !cancelled() && needs.arm-2.result != 'skipped' && needs.arm-2.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: macos-15 }
+  arm-4:
+    name: macos-15, try 4
+    needs: arm-3
+    if: ${{ !cancelled() && needs.arm-3.result != 'skipped' && needs.arm-3.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: macos-15 }
+  arm-5:
+    name: macos-15, try 5
+    needs: arm-4
+    if: ${{ !cancelled() && needs.arm-4.result != 'skipped' && needs.arm-4.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: macos-15 }
+  arm-6:
+    name: macos-15, try 6
+    needs: arm-5
+    if: ${{ !cancelled() && needs.arm-5.result != 'skipped' && needs.arm-5.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: macos-15 }
+  x27-1:
+    name: xcode-27, try 1
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: xcode-27 }
+  x27-2:
+    name: xcode-27, try 2
+    needs: x27-1
+    if: ${{ !cancelled() && needs.x27-1.result != 'skipped' && needs.x27-1.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: xcode-27 }
+  x27-3:
+    name: xcode-27, try 3
+    needs: x27-2
+    if: ${{ !cancelled() && needs.x27-2.result != 'skipped' && needs.x27-2.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: xcode-27 }
+  x27-4:
+    name: xcode-27, try 4
+    needs: x27-3
+    if: ${{ !cancelled() && needs.x27-3.result != 'skipped' && needs.x27-3.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: xcode-27 }
+  x27-5:
+    name: xcode-27, try 5
+    needs: x27-4
+    if: ${{ !cancelled() && needs.x27-4.result != 'skipped' && needs.x27-4.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: xcode-27 }
+  x27-6:
+    name: xcode-27, try 6
+    needs: x27-5
+    if: ${{ !cancelled() && needs.x27-5.result != 'skipped' && needs.x27-5.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: xcode-27 }

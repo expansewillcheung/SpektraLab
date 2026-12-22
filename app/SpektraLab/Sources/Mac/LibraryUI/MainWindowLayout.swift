@@ -169,6 +169,12 @@ struct MainWindowLayout: View {
         let rows = store.images
         let develop = MacShellPath.develop(router.path)
         let f = (InterfaceScale(rawValue: scaleChoice) ?? .standard).factor(.macPoints)
+        // In four parts, each a call: as one chain it is more than Xcode 26.3's compiler takes.
+        followed(asking(keyed(page(store, rows, develop, factor: f), store, rows), store), store, rows, inDevelop: develop != nil)
+    }
+
+    /// The bar over the mode's content and the browser's panel.
+    private func page(_ store: any MacLibraryData, _ rows: [MacImage], _ develop: Route?, factor f: CGFloat) -> some View {
         VStack(spacing: 0) {
             // The bar, the keys and the watches of the develop page's half read apart (`OwnReads`): the page republishes
             // its half for every Undo that greys (each press and lift), and read here each re-made the whole window —
@@ -192,6 +198,11 @@ struct MainWindowLayout: View {
             }
         }
         .background(Theme.background.ignoresSafeArea())
+    }
+
+    /// `page` with what is dropped on it and the keys.
+    private func keyed(_ page: some View, _ store: any MacLibraryData, _ rows: [MacImage]) -> some View {
+        page
         // Pictures and folders dragged from Finder, in every mode: the import page with them as picked
         // (`MacImportDrop`, 2026-11-05). Refused (the cursor's ⊘) under another page's cover or sheet, and
         // for files that are not pictures, folders or catalogs; not answered at all for a drag from inside
@@ -219,6 +230,11 @@ struct MainWindowLayout: View {
             return .handled
         }
         .background { MacKeyAnchorView() }
+    }
+
+    /// `page` with the library's dialogs and the two pickers asked for over it.
+    private func asking(_ page: some View, _ store: any MacLibraryData) -> some View {
+        page
         .macLibraryDialogs()
         // A double exposure's second exposure, asked for over the library (合成 with one picture chosen).
         .spkSheet(item: Binding(get: { actions.secondExposure }, set: { actions.secondExposure = $0 }), detents: [.large]) { asking in
@@ -238,6 +254,11 @@ struct MainWindowLayout: View {
             }
             .appEnvironment(model)
         }
+    }
+
+    /// `page` with what follows the library's choices, the search field and the mode.
+    private func followed(_ page: some View, _ store: any MacLibraryData, _ rows: [MacImage], inDevelop: Bool) -> some View {
+        page
         .task { await store.start() }
         .onChange(of: store.selectedCollectionID) { _, _ in browser.collectionChanged() }
         .onChange(of: store.selectedSourceID) { _, _ in browser.collectionChanged() }
@@ -257,11 +278,11 @@ struct MainWindowLayout: View {
         }
         // Back in 图库: the window's own key chain takes hold again — the develop page had it while it was
         // in front (`DevelopWorkspace` is `.focusable`), and a page that comes back has no one to ask for it.
-        .onChange(of: develop != nil) { _, isDevelop in
+        .onChange(of: inDevelop) { _, isDevelop in
             if !isDevelop { MacKeyFocus.shared.takeKeys() }
         }
         #if DEBUG
-        .onChange(of: develop != nil) { _, on in MacShellTrace.mode(on ? "develop" : "library") }
+        .onChange(of: inDevelop) { _, on in MacShellTrace.mode(on ? "develop" : "library") }
         #endif
     }
 
@@ -354,9 +375,21 @@ struct MainWindowLayout: View {
         MacShortcutButton(.paste, enabled: free && library.clipboard != nil && (dev != nil || !browser.selection.isEmpty)) {
             pasteSettings(store, rows, dev)
         }
+        MacShortcutButton(.previousSettings, enabled: free && dev != nil && actions.previousFrame(model) != nil) {
+            if !MacAppKitEdit.isKeyRepeat { actions.applyPrevious(rows: rows, model: model) }
+        }
         MacShortcutButton(.reset, enabled: free && dev?.resetEnabled == true) { dev?.reset() }
         MacShortcutButton(.export, enabled: free && (dev != nil || !browser.selection.isEmpty)) {
             if let dev { dev.export() } else { browser.exportAsked = true }
+        }
+        MacShortcutButton(.exportAgain, enabled: free && (dev != nil || !browser.selection.isEmpty)) {
+            if MacAppKitEdit.isKeyRepeat { return }
+            if let dev {
+                actions.exportAgain({ MacExportPage.pictures(MacDevelopExport.ids(current: dev.frameID, model: model), in: library) }, model: model, page: dev.export)
+            } else {
+                let chosen = rows.filter { browser.selection.contains($0.id) }
+                actions.exportAgain({ try await MacExportPage.resolve(chosen, in: store) }, model: model) { browser.exportAsked = true }
+            }
         }
         ForEach([MacShortcut.red, .yellow, .green], id: \.rawValue) { shortcut in
             MacShortcutButton(shortcut, enabled: free && !browser.selection.isEmpty && store.selectedSource?.isHelperBacked == true) {
@@ -557,6 +590,7 @@ struct MainWindowLayout: View {
 struct MacDevelopActions: View {
     let bar: MacDevelopBar
     @Environment(AppSettings.self) private var settings
+    @Environment(AppServices.self) private var model
 
     private var disc: CGFloat { MacMetric.pt(28) }
 
@@ -578,6 +612,13 @@ struct MacDevelopActions: View {
                         .disabled(!bar.resetEnabled)
                     Divider()
                     Button(L("Copy Settings"), action: bar.copySettings)
+                    // Whose settings they are is in the item: the last picture may be one only passed by.
+                    let last = MacLibraryActions.shared.previousFrame(model)
+                    Button(last.map { L("Apply Settings of \($0.fileName)") } ?? L("Apply Previous Settings")) {
+                        MacLibraryActions.shared.applyPrevious(rows: MacLibraryUI.store(model).images, model: model)
+                    }
+                    .disabled(last == nil)
+                    .accessibilityIdentifier("mac.develop.apply-previous")
                     Button(L("Edit Combinations"), action: bar.presets)
                     Divider()
                     // The space the canvas shows its picture in (`CanvasGamut`, 2.2.1): a proof, never an edit. This is

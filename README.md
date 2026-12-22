@@ -11,6 +11,9 @@
 > - **Apple's RAW 9 decoder** on macOS 27, on a Mac with a Neural Engine, for the cameras it supports. Others are decoded as before.
 > - **Culling**: focus, closed eyes, gaze and exposure are looked at on this Mac, similar frames are grouped and the best is
 >   suggested. It never deletes a picture.
+> - **Culling by hand**: `Z`, Space or a click for 100 %, `C` for two side by side, `⇧P` keeps one of a burst, stars and colour labels, undo.
+> - **Previous settings and quick export**: `⌥⌘P` gives the selected photographs the last one's settings; `⌥⇧⌘D` exports with the last recipe.
+> - **Auto**: an exposure, a white balance, a film and a crop suggested on this Mac; nothing changes until you tick it ([how](app/SpektraLab/AUTO.md)).
 > - **People**: faces grouped on this Mac, to name, merge, hide and filter by.
 > - **Performance**: Apple's vImage and more cores in the repair finder, watermarks and tiles; a shorter GPU blur; in a batch export, a file is written while the next picture renders.
 >
@@ -116,7 +119,7 @@ harnesses (`engine/tests/parity_*.py`), which compare it with spektrafilm itself
 [`docs/agents/BUILD-AND-TEST.md`](docs/agents/BUILD-AND-TEST.md) says how.
 
 **Without a Mac.** Every push to a `claude/` branch is built, self-tested and packed on GitHub's Macs
-([`mac-app.yml`](.github/workflows/mac-app.yml)); `[checks]` in the commit message also runs the checks in the running app.
+([`mac-app-intel.yml`](.github/workflows/mac-app-intel.yml)); `[checks]` in the commit message also runs the checks in the running app.
 Pushing a tag such as `v0.1.0` builds the DMG and publishes it ([`release.yml`](.github/workflows/release.yml)).
 
 ## Layout

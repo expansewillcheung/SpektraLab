@@ -5,9 +5,11 @@
 //  its verdict, what is wrong with it, its faces close up (a blink is judged on a face, not on a frame) and the pictures
 //  taken with it, the best first; at the right all of them, by verdict.
 //
-//  Keys: ← → ↑ ↓, P pick, X reject, U the person's word taken back; with Settings' "advance after rating" on, P and X
-//  go on to the next picture as a rating does. Nothing here deletes: *Show in Library* leaves with the library filtered
-//  to the rejects, where Remove is.
+//  Keys: ← → ↑ ↓, P pick, X reject, U the person's word taken back; ⇧P keeps this one alone of the pictures taken with it;
+//  0–5 the rating, − * + the labels, as in the library; Z or Space the picture at 100 %, C two side by side; ⌘Z and ⇧⌘Z
+//  walk back all of these. With "advance after rating" on (the bar's switch), P, X and a rating go on to the next
+//  picture. Nothing here deletes: *Show in Library* leaves with the library filtered
+//  to the rejects, where Remove is, or to the picks, to be developed.
 
 import SwiftUI
 
@@ -25,7 +27,21 @@ struct MacCullPage: View {
     @State private var focus: MacImage.ID?
     @State private var asksApply = false
     @State private var said: String?
+    /// 100 %, in one place for every picture.
+    @State private var close = CullCloseUp()
+    /// The picture held at the left while others are looked at beside it.
+    @State private var pinned: MacImage.ID?
+    @State private var steps = CullSteps<Step>()
+    /// Ratings and labels are written in the order they were given.
+    @State private var writing: Task<Void, Never>?
     @Environment(AppServices.self) private var model
+
+    /// What ⌘Z puts back.
+    enum Step {
+        case decisions([String: CullDecision?])
+        case rating(MacImage.ID, Int)
+        case label(MacImage.ID, MacColorLabel?)
+    }
 
     private var culling: MacCulling { MacCulling.shared }
 
@@ -49,7 +65,15 @@ struct MacCullPage: View {
         .background(Theme.background.ignoresSafeArea())
         .background { keys(shown, image) }
         .macPageActions(confirm: done, cancel: done)
+        .macFlowUndo(undo: { steps.undo(take(back:)) }, redo: { steps.redo(take(back:)) })
         .task { await open() }
+        // A picture of the same burst is looked at where the last one was; another, on its own face.
+        .onChange(of: image?.id) { old, _ in
+            guard close.on, let image else { return }
+            let before = pictures.first { $0.id == old }.flatMap { culling.mark($0)?.leader }
+            if before == nil || before != culling.mark(image)?.leader, let face = self.face(image) { close.centre = face }
+        }
+        .onDisappear { CullWholePictures.shared.empty() }
         .alert(L("Apply colour labels?"), isPresented: $asksApply) {
             Button(L("Cancel"), role: .cancel) {}
             Button(L("Apply Labels")) { apply() }
@@ -101,6 +125,8 @@ struct MacCullPage: View {
                     .rowEnabled(hasMarks)
                     .accessibilityIdentifier("mac.cull.apply")
             }
+            CullToggle(title: L("Advance after rating"), on: model.settings.advanceAfterRating) { model.settings.advanceAfterRating.toggle() }
+                .accessibilityIdentifier("mac.cull.advance")
             CullButton(title: L("Done"), primary: hasMarks && !culling.isRunning, action: done)
         }
         .padding(.horizontal, MacMetric.pt(12))
@@ -126,24 +152,43 @@ struct MacCullPage: View {
 
     @ViewBuilder private func viewer(_ image: MacImage?, _ shown: [MacImage]) -> some View {
         VStack(spacing: 0) {
-            GeometryReader { geo in
-                let pad = MacMetric.pt(12)
-                ZStack {
-                    if let image {
-                        MacFileThumb(url: image.url, box: CGSize(width: max(geo.size.width - pad * 2, 1), height: max(geo.size.height - pad * 2, 1)))
-                            .id(image.id)
-                    } else {
-                        Text(pictures.isEmpty ? L("No photographs to cull here.") : L("No picture here.")).font(MacMetric.font(13)).foregroundStyle(Theme.dim)
-                    }
-                }
-                .frame(width: geo.size.width, height: geo.size.height)
-                .overlay(alignment: .bottom) {
-                    if let image { verdictBar(image, shown).padding(.bottom, MacMetric.pt(18)) }
+            let left = pinned.flatMap { p in pictures.first { $0.id == p } }
+            let after = image.flatMap { i in shown.firstIndex { $0.id == i.id } }.map { $0 + 1 }
+            HStack(spacing: MacMetric.pt(8)) {
+                if let image {
+                    if let left, left.id != image.id { picture(left, next: nil, held: true) }
+                    picture(image, next: after.flatMap { $0 < shown.count ? shown[$0].url : nil }, held: false)
+                } else {
+                    Text(pictures.isEmpty ? L("No photographs to cull here.") : L("No picture here.")).font(MacMetric.font(13)).foregroundStyle(Theme.dim)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            if let image { details(image) }
+            .padding(MacMetric.pt(12))
+            .overlay(alignment: .bottom) {
+                if let image { verdictBar(image, shown).padding(.bottom, MacMetric.pt(18)) }
+            }
+            if let image { details(image, shown) }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// One picture; side by side each says which it is, and what it is rated.
+    private func picture(_ image: MacImage, next: URL?, held: Bool) -> some View {
+        CullPicture(image: image, close: $close, next: next)
+            .id(image.id)
+            .overlay(alignment: .topLeading) {
+                if pinned != nil {
+                    HStack(spacing: MacMetric.pt(6)) {
+                        if held { Image(systemName: "pin.fill").font(MacMetric.font(10)) }
+                        Text(image.fileName).font(MacMetric.font(11, .medium)).lineLimit(1)
+                        if let v = culling.verdict(image) { CullBadge(verdict: v, size: 11) }
+                    }
+                    .foregroundStyle(Theme.text)
+                    .padding(.horizontal, MacMetric.pt(8)).frame(height: MacMetric.pt(22))
+                    .background(Theme.panel, in: Capsule()).padding(MacMetric.pt(6))
+                    .allowsHitTesting(false)
+                }
+            }
     }
 
     /// The one thing that floats on the picture: glass from macOS 26, the panel's colour before.
@@ -154,6 +199,10 @@ struct MacCullPage: View {
             verdictButton(L("Undecided"), "arrow.uturn.backward", "U", on: false) { decide(nil, image, shown) }
                 .rowEnabled(mine != nil)
             verdictButton(L("Pick"), "checkmark", "P", on: mine == .pick) { decide(.pick, image, shown) }
+            Rectangle().fill(Theme.wall).frame(width: 1, height: MacMetric.pt(18)).padding(.horizontal, MacMetric.pt(4))
+            verdictButton(L("Actual Size"), "plus.magnifyingglass", "Z", on: close.on) { look(image) }
+            verdictButton(L("Compare"), "rectangle.split.2x1", "C", on: pinned != nil) { compare(image, shown) }
+                .rowEnabled(pinned != nil || shown.count > 1)
         }
         .padding(MacMetric.pt(4))
         .modifier(CullFloat())
@@ -173,15 +222,21 @@ struct MacCullPage: View {
     }
 
     /// The verdict in words, the faces, the pictures taken with it.
-    private func details(_ image: MacImage) -> some View {
+    private func details(_ image: MacImage, _ shown: [MacImage]) -> some View {
         let key = culling.key(image), mark = culling.marks[key]
         let faces = culling.faces.values.filter { $0.key == key }.sorted { $0.box.area > $1.box.area }.prefix(12)
-        let group = mark?.leader.map { l in pictures.filter { culling.mark($0)?.leader == l } } ?? []
+        let group = self.group(of: image)
         return VStack(alignment: .leading, spacing: MacMetric.pt(8)) {
             HStack(spacing: MacMetric.pt(8)) {
                 if let v = culling.verdict(key) { CullBadge(verdict: v, size: 13) }
                 Text(sentence(key, mark)).font(MacMetric.font(12)).foregroundStyle(Theme.text)
                 Spacer(minLength: 0)
+                if group.count > 1 {
+                    CullButton(title: L("Keep Only This") + "  ⇧P") { keepOnly(image, shown) }
+                        .accessibilityIdentifier("mac.cull.keep-only")
+                }
+                MacColorTag(label: image.colorLabel)
+                MacRatingDots(rating: image.rating)
                 Text(image.fileName).font(MacMetric.font(12)).foregroundStyle(Theme.dim).lineLimit(1).truncationMode(.middle)
             }
             if !faces.isEmpty || group.count > 1 {
@@ -190,7 +245,7 @@ struct MacCullPage: View {
                         ForEach(Array(faces)) { CullFaceThumb(face: $0, side: MacMetric.pt(64)) }
                         if !faces.isEmpty, group.count > 1 { Rectangle().fill(Theme.wall).frame(width: 1, height: MacMetric.pt(56)) }
                         if group.count > 1 {
-                            ForEach(group.sorted { (culling.mark($0)?.score ?? 0) > (culling.mark($1)?.score ?? 0) }) { g in
+                            ForEach(group) { g in
                                 cell(g, side: MacMetric.pt(64), current: image.id)
                             }
                         }
@@ -262,10 +317,10 @@ struct MacCullPage: View {
                 }
             }
             .padding(MacMetric.pt(6))
-            if tab == .rejects, !shown.isEmpty {
+            if tab == .rejects || tab == .picks, !shown.isEmpty {
                 Button {
                     var q = store.query.cleared
-                    q.culling = [.reject]
+                    q.culling = [tab == .picks ? .pick : .reject]
                     Task { await store.apply(q) }
                     done()
                 } label: {
@@ -327,11 +382,108 @@ struct MacCullPage: View {
     private func decide(_ d: CullDecision?, _ image: MacImage, _ shown: [MacImage]) {
         let i = shown.firstIndex { $0.id == image.id } ?? 0
         let next = i + 1 < shown.count ? shown[i + 1].id : nil
-        culling.decide(d, for: [image])
+        let key = culling.key(image)
+        if culling.decisions[key] != d { steps.record(undo: .decisions(culling.put([key: d]))) }
         // Decided out of the tab it was seen in, the picture is gone from it: the next takes its place.
         if !belongs(image, tab) { focus = next ?? (i > 0 ? shown[i - 1].id : nil) }
         else if d != nil, model.settings.advanceAfterRating, let next { focus = next }
         else { focus = image.id }
+    }
+
+    /// The pictures taken with `image`, the best first; empty where it stands alone.
+    private func group(of image: MacImage) -> [MacImage] {
+        guard let l = culling.mark(image)?.leader else { return [] }
+        return pictures.filter { culling.mark($0)?.leader == l }
+            .sorted { (culling.mark($0)?.score ?? 0) > (culling.mark($1)?.score ?? 0) }
+    }
+
+    private func keepOnly(_ image: MacImage, _ shown: [MacImage]) {
+        let group = self.group(of: image)
+        guard group.count > 1 else { return }
+        let next = CullFlow.afterGroup(image.id, in: shown.map(\.id)) { id in shown.first { $0.id == id }.flatMap { culling.mark($0)?.leader } }
+        let new = CullFlow.keepOnly(culling.key(image), of: group.map(culling.key), decisions: culling.decisions)
+        if !new.isEmpty { steps.record(undo: .decisions(culling.put(new))) }
+        pinned = nil
+        focus = next ?? image.id
+    }
+
+    /// The middle of the largest face. A picture its camera cropped is shown cut, and its faces were found on the whole:
+    /// none is named for it.
+    private func face(_ image: MacImage) -> CullPoint? {
+        guard let reading = MacCameraCrops.shared.known(image.url), reading.crop == nil else { return nil }
+        let key = culling.key(image)
+        return CullCloseUp.face(culling.faces.values.filter { $0.key == key }.map(\.box))
+    }
+
+    /// 100 % by the key: on the face where there is one, else where the last look was.
+    private func look(_ image: MacImage) {
+        if !close.on, let face = self.face(image) { close.centre = face }
+        close.on.toggle()
+    }
+
+    /// The picture held at the left, and the best of the others taken with it (else the next) brought beside it.
+    private func compare(_ image: MacImage, _ shown: [MacImage]) {
+        if pinned != nil { pinned = nil; return }
+        guard let other = CullFlow.rival(of: image.id, group: group(of: image).map(\.id), in: shown.map(\.id)) else { return }
+        pinned = image.id
+        focus = other
+    }
+
+    /// Only a catalog or a session keeps ratings and labels (the library's own rule for these keys).
+    private var rates: Bool { store.selectedSource?.isHelperBacked == true }
+
+    private func rate(_ stars: Int, _ image: MacImage, _ shown: [MacImage]) {
+        guard rates else { return }
+        if image.rating != stars { steps.record(undo: set(rating: stars, image.id)) }
+        if model.settings.advanceAfterRating, let i = shown.firstIndex(where: { $0.id == image.id }), i + 1 < shown.count { focus = shown[i + 1].id }
+    }
+
+    private func label(_ label: MacColorLabel, _ image: MacImage) {
+        guard rates, image.colorLabel != label else { return }
+        steps.record(undo: set(label: label, image.id))
+    }
+
+    /// Does `step`, and answers with its opposite.
+    private func take(back step: Step) -> Step {
+        switch step {
+        case .decisions(let d):
+            // What changed is brought to the front, or an undo out of sight would seem to have done nothing.
+            if let image = pictures.first(where: { d[culling.key($0)] != nil }) { defer { show(image) }; return .decisions(culling.put(d)) }
+            return .decisions(culling.put(d))
+        case .rating(let id, let stars):
+            if let image = pictures.first(where: { $0.id == id }) { show(image) }
+            return set(rating: stars, id)
+        case .label(let id, let label):
+            if let image = pictures.first(where: { $0.id == id }) { show(image) }
+            return set(label: label, id)
+        }
+    }
+
+    private func set(rating stars: Int, _ id: MacImage.ID) -> Step {
+        let old = pictures.first { $0.id == id }?.rating ?? 0
+        write(id, { $0.rating = stars }, back: { $0.rating = old }) { try await store.setRating(stars, for: [id]) }
+        return .rating(id, old)
+    }
+
+    private func set(label: MacColorLabel?, _ id: MacImage.ID) -> Step {
+        let old = pictures.first { $0.id == id }?.colorLabel
+        write(id, { $0.colorLabel = label }, back: { $0.colorLabel = old }) { try await store.setColorLabel(label ?? .unlabelled, for: [id]) }
+        return .label(id, old)
+    }
+
+    /// Shown at once and written behind; a write that fails is said, and the picture says again what the library has.
+    private func write(_ id: MacImage.ID, _ change: @escaping (inout MacImage) -> Void, back: @escaping (inout MacImage) -> Void,
+                       _ body: @escaping @MainActor () async throws -> Void) {
+        func edit(_ e: (inout MacImage) -> Void) {
+            if let i = pictures.firstIndex(where: { $0.id == id }) { e(&pictures[i]) }
+            if let i = rows?.firstIndex(where: { $0.id == id }) { e(&rows![i]) }
+        }
+        edit(change)
+        let before = writing
+        writing = Task {
+            await before?.value
+            do { try await body() } catch { edit(back); said = error.localizedDescription }
+        }
     }
 
     private func keys(_ shown: [MacImage], _ image: MacImage?) -> some View {
@@ -349,8 +501,29 @@ struct MacCullPage: View {
             HiddenKeyEquivalent(title: L("Pick"), key: "p", enabled: free && image != nil) { if let image { decide(.pick, image, shown) } }
             HiddenKeyEquivalent(title: L("Reject"), key: "x", enabled: free && image != nil) { if let image { decide(.reject, image, shown) } }
             HiddenKeyEquivalent(title: L("Undecided"), key: "u", enabled: free && image != nil) { if let image { decide(nil, image, shown) } }
+            lookKeys(shown, image, free: free)
         }
         .accessibilityHidden(true)
+    }
+
+    /// The close look, the pair, the burst, and what the library keeps of a picture.
+    @ViewBuilder private func lookKeys(_ shown: [MacImage], _ image: MacImage?, free: Bool) -> some View {
+        let on = free && image != nil
+        Group {
+            HiddenKeyEquivalent(title: L("Keep Only This"), key: "p", modifiers: .shift, enabled: on) { if let image, !MacAppKitEdit.isKeyRepeat { keepOnly(image, shown) } }
+            HiddenKeyEquivalent(title: L("Actual Size"), key: "z", enabled: on) { if let image, !MacAppKitEdit.isKeyRepeat { look(image) } }
+            HiddenKeyEquivalent(title: L("Actual Size"), key: .space, enabled: on) { if let image, !MacAppKitEdit.isKeyRepeat { look(image) } }
+            HiddenKeyEquivalent(title: L("Compare"), key: "c", enabled: on) { if let image, !MacAppKitEdit.isKeyRepeat { compare(image, shown) } }
+            ForEach(0...5, id: \.self) { r in
+                HiddenKeyEquivalent(title: MacWords.rating(r), key: KeyEquivalent(Character(String(r))), enabled: on && rates) {
+                    // A digit held down is one rating, not one for each picture it would run through.
+                    if let image, !MacAppKitEdit.isKeyRepeat { rate(r, image, shown) }
+                }
+            }
+            MacShortcutButton(.red, enabled: on && rates) { if let image { label(.red, image) } }
+            MacShortcutButton(.yellow, enabled: on && rates) { if let image { label(.yellow, image) } }
+            MacShortcutButton(.green, enabled: on && rates) { if let image { label(.green, image) } }
+        }
     }
 }
 
@@ -386,6 +559,26 @@ struct CullButton: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
+    }
+}
+
+/// A switch of the bar, in the buttons' shape: what is on is filled, as everywhere.
+private struct CullToggle: View {
+    let title: String
+    let on: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: MacMetric.pt(5)) {
+                Image(systemName: on ? "checkmark.square.fill" : "square").font(MacMetric.font(12))
+                Text(title).font(MacMetric.font(12))
+            }
+            .foregroundStyle(on ? Theme.text : Theme.dim)
+            .frame(height: MacMetric.pt(26)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

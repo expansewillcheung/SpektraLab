@@ -138,7 +138,9 @@ extension LensProfileSelftest {
         var d1 = v.entries[0]; d1.distance = 0.5
         var d2 = v.entries[0]; d2.distance = 10000
         let wd = LCP.weights([d1, d2], target: .init(focal: 24, distance: 1), use: { _ in true })
-        expect(abs((wd.first { $0.0.distance == 0.5 }?.1 ?? 0) - (1 / 1 - 1 / 10000.0) / (1 / 0.5 - 1 / 10000.0)) < 1e-9,
+        let far: Double = 1 / 10000.0, near: Double = 1 / 0.5
+        let wanted: Double = (1 - far) / (near - far), weight: Double = wd.first { $0.0.distance == 0.5 }?.1 ?? 0
+        expect(abs(weight - wanted) < 1e-9,
                "focus distance is interpolated in 1/d")
     }
 

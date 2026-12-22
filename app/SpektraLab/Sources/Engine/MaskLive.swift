@@ -303,9 +303,10 @@ final class MaskLive {
     /// `shown`'s normalised coordinates, then the view's matrix — `MaskOverlay.render`'s `out` inverted.
     nonisolated static func pixelToS(_ p: Place) -> MaskMatrix {
         let sw = Double(max(p.shown.width, 1e-9)), sh = Double(max(p.shown.height, 1e-9)), k = Double(p.scale)
-        let toN = MaskMatrix([1 / (k * sw), 0, Double(p.visible.minX - p.shown.minX) / sw,
-                              0, 1 / (k * sh), Double(p.visible.minY - p.shown.minY) / sh, 0, 0, 1])
-        return p.toS.after(toN)
+        let across: [Double] = [1 / (k * sw), 0, Double(p.visible.minX - p.shown.minX) / sw]
+        let down: [Double] = [0, 1 / (k * sh), Double(p.visible.minY - p.shown.minY) / sh]
+        let last: [Double] = [0, 0, 1]
+        return p.toS.after(MaskMatrix(across + down + last))
     }
 
     /// The kernels' numbers: px → S and S → px (row-major), the target's and the plane's sizes, metric → texels, the
@@ -318,12 +319,21 @@ final class MaskLive {
         let s = l.brush
         let (w, h) = l.place.size
         var f = ps.floats + sp.floats
-        f += [Float(w), Float(h), Float(plane.width), Float(plane.height),
-              Float(Double(plane.width) / ax), Float(Double(plane.height) / ay),
-              Float(max(s?.radius ?? 0, 1e-6) * Double(max(plane.width, plane.height))),
-              Float(min(max(s?.hardness ?? 1, 0), 1)),
-              Float(1 - pow(1 - min(max(s?.flow ?? 1, 0), 1), 1.0 / 20)),
-              Float(l.op), l.alone ? 1 : 0, red.x, red.y, red.z, l.plane == nil ? 0 : 1, 0]
+        // In steps, each with its type: as one list it is more than Xcode 26.3's compiler takes.
+        let planeLong = Double(max(plane.width, plane.height))
+        let radius: Double = max(s?.radius ?? 0, 1e-6) * planeLong
+        let hardness: Double = min(max(s?.hardness ?? 1, 0), 1)
+        let flow: Double = min(max(s?.flow ?? 1, 0), 1)
+        let dab: Double = 1 - pow(1 - flow, 1.0 / 20)
+        let alone: Float = l.alone ? 1 : 0, hasPlane: Float = l.plane == nil ? 0 : 1
+        let sizes: [Float] = [Float(w), Float(h), Float(plane.width), Float(plane.height)]
+        let texels: [Float] = [Float(Double(plane.width) / ax), Float(Double(plane.height) / ay)]
+        let brush: [Float] = [Float(radius), Float(hardness), Float(dab)]
+        let rest: [Float] = [Float(l.op), alone, red.x, red.y, red.z, hasPlane, 0]
+        f += sizes
+        f += texels
+        f += brush
+        f += rest
         return f
     }
 

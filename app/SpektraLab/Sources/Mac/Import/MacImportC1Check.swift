@@ -282,8 +282,10 @@ enum MacImportC1Check {
 
         // 6. Capture One's files.
         let after = (census(c1Root), census(session))
-        let changed = Set(before.0.keys).union(after.0.keys).filter { before.0[$0] != after.0[$0] }
-            + Set(before.1.keys).union(after.1.keys).filter { before.1[$0] != after.1[$0] }
+        // Arrays in steps: Xcode 26.3 finds two `filter`s for a set whose result is an array.
+        let entries: [String] = Array(Set(before.0.keys).union(after.0.keys))
+        let sessions: [String] = Array(Set(before.1.keys).union(after.1.keys))
+        let changed: [String] = entries.filter { before.0[$0] != after.0[$0] } + sessions.filter { before.1[$0] != after.1[$0] }
         r.record("6 Capture One's files", ["catalog_entries": after.0.count, "session_entries": after.1.count, "changed": changed.sorted()])
         r.check(!before.0.isEmpty && !before.1.isEmpty, "the census saw Capture One's files")
         r.check(changed.isEmpty, "Capture One's catalog, its pictures and the session are untouched: \(changed.sorted())")

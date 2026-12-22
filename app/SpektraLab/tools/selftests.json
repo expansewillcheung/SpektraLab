@@ -52,6 +52,8 @@
     "-O",
     "-parse-as-library",
     "$src/Mac/Culling/CullRules.swift",
+    "$src/Mac/Culling/CullFlow.swift",
+    "$src/Mac/LibraryUI/LookTrail.swift",
     "$here/tools/cull_selftest.swift",
     "-o",
     "$out/cull_selftest"
@@ -88,6 +90,30 @@
     "SampleSources/scene_raw_srgb.jpg"
    ],
    "component": "library"
+  },
+  {
+   "id": "auto_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$src/Mac/Auto/AutoRules.swift",
+    "$here/tools/auto_selftest.swift",
+    "-o",
+    "$out/auto_selftest"
+   ],
+   "run": "\"$out/auto_selftest\"",
+   "component": "develop"
+  },
+  {
+   "id": "auto_analyzer_selftest",
+   "run": "bash \"$here/tools/auto_analyzer_selftest.sh\"",
+   "weight": 60,
+   "reads": [
+    "../../curated_RAW_test/",
+    "SampleSources/scene_raw_srgb.jpg",
+    "Resources/AutoTone.mlpackage/"
+   ],
+   "component": "develop"
   },
   {
    "id": "relink_selftest",

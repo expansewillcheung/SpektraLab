@@ -57,6 +57,27 @@ enum CullAnalyzer {
         return made
     }
 
+    /// `url` upright at its own size, for a look at its pixels: a RAW's embedded picture where that is most of the RAW's
+    /// size (many cameras embed one as large as the RAW), else the RAW decoded, which takes longer.
+    static func whole(_ url: URL) throws -> CGImage {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = properties[kCGImagePropertyPixelWidth] as? Int, let h = properties[kCGImagePropertyPixelHeight] as? Int, max(w, h) > 0
+        else { throw Failure.unreadable }
+        let long = max(w, h)
+        let isRAW = (CGImageSourceGetType(source) as String?).flatMap { UTType($0) }?.conforms(to: .rawImage) ?? false
+        let options: [CFString: Any] = [
+            (isRAW ? kCGImageSourceCreateThumbnailFromImageIfAbsent : kCGImageSourceCreateThumbnailFromImageAlways): true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: long,
+        ]
+        let made = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        if isRAW, made.map({ max($0.width, $0.height) < long * 9 / 10 }) ?? true, let raw = ImportService.rawDecoded(url, longEdge: long) { return raw }
+        guard let made else { throw Failure.unreadable }
+        return made
+    }
+
     /// 8-bit grey, top row first.
     static func greyed(_ image: CGImage) -> [UInt8]? {
         let w = image.width, h = image.height

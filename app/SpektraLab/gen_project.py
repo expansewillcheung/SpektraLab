@@ -14,6 +14,7 @@ adding a source file needs no project edit:
     `ASSETCATALOG_COMPILER_APPICON_NAME` selects it by name), `Resources/StockCatalog.json`,
     `Resources/Supporters.json` (Settings' Supporters);
   * `Resources/SFace.mlpackage`, the Core ML model that tells people apart;
+  * `Resources/AutoTone.mlpackage`, the Core ML model Auto reads a photograph's exposure and colour with;
   * `build/SampleFrames`, the demo library's pictures, copied here from
     `SampleSources/` (the owner's own photographs, already in the repository).
 
@@ -234,6 +235,8 @@ def main() -> None:
         # What the app reads of the system that Apple asks a reason for.
         # People's face model (tools/sface_to_coreml.py); Xcode compiles it to SFace.mlmodelc (`FaceEmbedder`).
         ("Resources/SFace.mlpackage", "folder.mlpackage"),
+        # Auto's exposure and white balance (tools/autotone_train.py), compiled the same way (`AutoTone`).
+        ("Resources/AutoTone.mlpackage", "folder.mlpackage"),
         ("Resources/PrivacyInfo.xcprivacy", "text.xml"),
         # The app's words in Simplified and Traditional Chinese and Japanese (English is the key),
         # and its name in each: Xcode compiles each catalog into the `.lproj` folders

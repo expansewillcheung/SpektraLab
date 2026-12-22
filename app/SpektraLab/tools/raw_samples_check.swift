@@ -421,15 +421,19 @@ enum RawSamplesCheck {
         s += "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
         for r in rows {
             s += "| \(r.file) | \(r.camera) | \(r.lens) | \(r.iso) | \(r.decoder) | \(r.size) | \(r.decoded ? "yes" : "**no**") | "
-            s += pct(r.before.belowZero) + " → " + pct(r.afterBelow) + " | " + r.bandsBefore.joined(separator: "; ") + " | "
-            s += r.bandsAfter.joined(separator: "; ") + " | " + (r.pedestal.isZero ? "0" : r.pedestal.text) + " | "
-            s += (r.identical == true ? "bit-identical" : r.identical == false ? "repaired" : "?") + " | \(r.corrector) | \(r.changed) | "
+            let below: [String] = [pct(r.before.belowZero), pct(r.afterBelow)]
+            let pedestal: String = r.pedestal.isZero ? "0" : r.pedestal.text
+            let same: String = r.identical == true ? "bit-identical" : r.identical == false ? "repaired" : "?"
+            let cells: [String] = [below.joined(separator: " → "), r.bandsBefore.joined(separator: "; "), r.bandsAfter.joined(separator: "; "),
+                                   pedestal, same, "\(r.corrector)", "\(r.changed)"]
+            s += cells.joined(separator: " | ") + " | "
             s += String(format: "%.0f |\n", r.measureMs)
         }
         for r in rows where r.before.found || r.file == affected {
             s += "\n\(r.file) — " + detail(r.before) + "\n"
-            s += "\n\(r.file) — bands, unrepaired: " + r.bandsBefore.joined(separator: "; ") + "; the pedestal alone: "
-                + r.bandsPedestal.joined(separator: "; ") + "; repaired: " + r.bandsAfter.joined(separator: "; ") + "\n"
+            s += "\n\(r.file) — bands, unrepaired: " + r.bandsBefore.joined(separator: "; ")
+            s += "; the pedestal alone: " + r.bandsPedestal.joined(separator: "; ")
+            s += "; repaired: " + r.bandsAfter.joined(separator: "; ") + "\n"
         }
         s += "\n\(failures.isEmpty ? "All bars met." : "**Failures:**\n\n" + failures.map { "- \($0)" }.joined(separator: "\n"))\n"
         return s

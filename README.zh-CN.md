@@ -8,6 +8,9 @@
 > - **Liquid Glass**：macOS 26 及以上，悬浮的控件改用系统玻璃材质。画面四周的面板保持不透明的中性色，避免影响判断颜色。
 > - **Apple RAW 9 解码**：需要 macOS 27 和带神经网络引擎的 Mac，用于它支持的相机；其他相机照旧解码。
 > - **智能选片**：在本机检查对焦、闭眼、视线和曝光，把相似的照片归为一组并建议最佳的一张。从不删除照片。
+> - **筛片操作**：`Z`、空格或点一下看 100%，`C` 两张并排，`⇧P` 连拍只留一张，可打星、打色标、撤销。
+> - **套用上一张与快速导出**：`⌥⌘P` 把上一张的设置套用到选中的照片；`⌥⇧⌘D` 按上次的配方导出。
+> - **自动建议**：在本机建议曝光、白平衡、胶片和构图，勾选后才会改动（[说明](app/SpektraLab/AUTO.md)）。
 > - **人物管理**：在本机把人脸归类，可命名、合并、隐藏，并按人物筛选。
 > - **性能**：修复查找、水印和切块改用系统 vImage 与多核并行，并精简了 GPU 模糊；批量导出时写文件与下一张的渲染同时进行。
 >
@@ -72,7 +75,7 @@ python3 tools/gate.py full          # 全部：自检、引擎，以及在运行
 
 **没有运行的部分会说明。** 少数检查需要仓库无法附带的东西（某台相机的文件、Adobe 的镜头配置文件、spektrafilm 的 Python 参考实现）。它们不算失败，而是在最后以 `not run here` 列出，并注明各需要什么。引擎的色彩在任何 Mac 上都由生成的色卡检验（`engine/tests/chart_checks.py`）；与 spektrafilm 逐项比对的一致性检验（`engine/tests/parity_*.py`）需要一份 spektrafilm 检出，方法见 [`docs/agents/BUILD-AND-TEST.md`](docs/agents/BUILD-AND-TEST.md)。
 
-**没有 Mac 也能构建。** 推送到 `claude/` 分支时，GitHub 的 Mac 会编译、自检并打包（[`mac-app.yml`](.github/workflows/mac-app.yml)）；提交信息里写 `[checks]` 会再运行应用内的检查。推送 `v0.1.0` 这样的标签会生成 DMG 并发布（[`release.yml`](.github/workflows/release.yml)）。
+**没有 Mac 也能构建。** 推送到 `claude/` 分支时，GitHub 的 Mac 会编译、自检并打包（[`mac-app-intel.yml`](.github/workflows/mac-app-intel.yml)）；提交信息里写 `[checks]` 会再运行应用内的检查。推送 `v0.1.0` 这样的标签会生成 DMG 并发布（[`release.yml`](.github/workflows/release.yml)）。
 
 ## 目录
 

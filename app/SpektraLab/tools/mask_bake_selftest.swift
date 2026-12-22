@@ -73,8 +73,16 @@ import Metal
             let k = (-r...r).map { exp(-0.5 * Double($0 * $0) / (sigma * sigma)) }
             let ks = k.reduce(0, +)
             var tmp = m
-            for j in 0..<h { for i in 0..<w { tmp[j * w + i] = (-r...r).reduce(0.0) { $0 + k[$1 + r] * m[j * w + min(max(i + $1, 0), w - 1)] } / ks } }
-            for j in 0..<h { for i in 0..<w { m[j * w + i] = (-r...r).reduce(0.0) { $0 + k[$1 + r] * tmp[min(max(j + $1, 0), h - 1) * w + i] } / ks } }
+            for j in 0..<h { for i in 0..<w {
+                var sum = 0.0
+                for d in -r...r { let x = min(max(i + d, 0), w - 1); sum += k[d + r] * m[j * w + x] }
+                tmp[j * w + i] = sum / ks
+            } }
+            for j in 0..<h { for i in 0..<w {
+                var sum = 0.0
+                for d in -r...r { let y = min(max(j + d, 0), h - 1); sum += k[d + r] * tmp[y * w + i] }
+                m[j * w + i] = sum / ks
+            } }
         }
         return m.map { v in let c = min(max(v, 0), 1); return l.invert ? 1 - c : c }
     }
