@@ -8,8 +8,9 @@
 //  - **By the file as it is**: its path, its size and its modification time. A file replaced or edited is asked again.
 //  - **Only "not supported" is kept on disk** (`LensProfiles/raw9-verdicts.json`), so a relaunch does not name such a file
 //    RAW 9 and then not. A supported file is the default answer, kept for the session so it is asked once.
-//  - **Of one system**: another macOS's verdicts are dropped. Apple also adds cameras between versions, so a decode of a
-//    file kept here asks it again (`RawExposure.filter`), and a "supported" takes it off.
+//  - **Of one system**: another macOS's verdicts are dropped. macOS also downloads support for cameras between versions
+//    (seen on macOS 27.4, 2026-12-22), so a kept "no" stands for the keys but is asked again once a launch, at the file's
+//    first request (`known`), and at any decode (`RawExposure.filter`); a "supported" takes it off.
 //
 //  Foundation only: `tools/raw9_verdicts_selftest.swift` compiles it.
 
@@ -32,6 +33,8 @@ enum Raw9Verdicts {
     private struct State {
         var file: URL?
         var files: [String: Verdict] = [:]
+        /// The files asked since launch: a "no" read from disk is not one.
+        var asked: Set<String> = []
         var writing = false
     }
 
@@ -51,7 +54,7 @@ enum Raw9Verdicts {
         var files: [String: Verdict] = [:]
         if let file, let data = try? Data(contentsOf: file), let kept = try? JSONDecoder().decode(Store.self, from: data),
            kept.system == system { files = kept.files }
-        state.withLock { $0.file = file; $0.files = files }
+        state.withLock { $0.file = file; $0.files = files; $0.asked = [] }
     }
 
     /// RAW 9 does not support this file as it is now. A file that cannot be read now (its disk away) keeps its last
@@ -63,11 +66,11 @@ enum Raw9Verdicts {
         return v.isOf(now)
     }
 
-    /// The file as it is now has been asked, or cannot be read to be asked.
+    /// The file as it is now has been asked since launch, or cannot be read to be asked.
     static func known(_ url: URL) -> Bool {
         let path = url.standardizedFileURL.path
         guard let now = stamp(path) else { return true }
-        return state.withLock { $0.files[path] }?.isOf(now) ?? false
+        return state.withLock { s in s.asked.contains(path) && s.files[path]?.isOf(now) == true }
     }
 
     /// Keeps what the file said; true where that is news.
@@ -77,6 +80,7 @@ enum Raw9Verdicts {
         guard let now = stamp(path) else { return false }
         let v = Verdict(size: now.size, modified: now.modified, supported: supported)
         let (changed, write) = state.withLock { s -> (Bool, Bool) in
+            s.asked.insert(path)
             let was = s.files[path]
             guard was != v else { return (false, false) }
             s.files[path] = v

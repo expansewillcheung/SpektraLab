@@ -40,6 +40,8 @@ final class Locked<Value>: @unchecked Sendable {
         Raw9Verdicts.flush()
         Raw9Verdicts.load(from: store)
         hold(Raw9Verdicts.lacks(no), "a no is kept across a relaunch")
+        hold(!Raw9Verdicts.known(no), "and asked again once: macOS adds cameras between versions")
+        hold(!Raw9Verdicts.record(no, supported: false) && Raw9Verdicts.known(no), "the same no is no news, and not asked twice")
         hold(!Raw9Verdicts.known(yes) && !Raw9Verdicts.lacks(yes), "a yes is asked again, and is RAW 9's meanwhile")
 
         // Its disk away: the last verdict stands, and nothing is asked.

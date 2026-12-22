@@ -69,8 +69,13 @@ enum RawExposure {
 
     /// The RAW 9 `filter` can decode its file with ("9", or "9.dng" for a DNG), nil where it has none. By the version's
     /// raw value: nothing here needs macOS 27's own symbols, and an older system lists no 9.
+    ///
+    /// A DNG of a camera Apple knows lists both, and they are two pictures (R0030032.DNG on macOS 27.4: 0.19 EV apart), so
+    /// it is not the list's first: the one of the kind Core Image opened the file with ("8" → "9", "8.dng" → "9.dng").
     static func raw9(of filter: CIRAWFilter) -> CIRAWDecoderVersion? {
-        filter.supportedDecoderVersions.first { $0.rawValue.split(separator: ".").first == "9" }
+        let nines = filter.supportedDecoderVersions.filter { $0.rawValue.split(separator: ".").first == "9" }
+        let dng = filter.decoderVersion.rawValue.hasSuffix(".dng")
+        return nines.first { $0.rawValue.hasSuffix(".dng") == dng } ?? nines.first
     }
 
     /// Core Image's filter for `url` under `decoder`, and under RAW 9 the frame the library planned for: the size of the
