@@ -119,7 +119,7 @@ SpektraLab never moves, renames or deletes the files in your folders. Choose **R
 
 ### 4.2 The sidebar
 
-The sidebar has three tabs: **Library**, **Filters** and **Info**.
+The sidebar has four tabs: **Library**, **Filters**, **People** and **Info**.
 
 **Library tab.** An outline of the source's collections, each with a count:
 
@@ -129,11 +129,13 @@ The sidebar has three tabs: **Library**, **Filters** and **Info**.
 
 A collection's menu has **Open in Develop**. Capture One's own collection names are shown as Capture One names them.
 
-**Filters tab.** Tick values to narrow the grid. The facets are **Rating**, **Colour Label**, **Date** (year, then month), **Camera**, **Lens**, **File Type** and **Keywords** (when there are any). SpektraLab adds one of its own: **Opened in Develop**. Each value shows a count, worked out with your other ticks applied. **Clear Filters** removes them all. The **Filter** field at the bottom of the sidebar narrows the rows of the tab you are looking at.
+**Filters tab.** Tick values to narrow the grid. The facets are **Rating**, **Colour Label**, **Date** (year, then month), **Camera**, **Lens**, **File Type** and **Keywords** (when there are any). SpektraLab adds its own: **Opened in Develop**, and once pictures have been analyzed **Culling** and **Problems** (see 4.8). Each value shows a count, worked out with your other ticks applied. **Clear Filters** removes them all. The **Filter** field at the bottom of the sidebar narrows the rows of the tab you are looking at.
+
+**People tab.** Everybody found in the pictures you have analyzed (see 4.8).
 
 **Info tab.** The chosen picture's details: when it was taken, camera and lens, exposure, size, film, whether it is developed, and where the original is. A picture with several variants has a **Variant** row, for example "2 of 3".
 
-At the top of the sidebar are **Import** and **Export** buttons.
+At the top of the sidebar are **Cull**, **Import** and **Export** buttons.
 
 ### 4.3 Capture One catalogs and sessions
 
@@ -205,6 +207,20 @@ The three are in the cell's menu, and in the **Image** menu in the menu bar. In 
 - **Capture One's own variants** are shown as cells too, each with its own SpektraLab edit. SpektraLab never deletes them: delete a Capture One variant in Capture One.
 
 ---
+
+### 4.8 Culling and people
+
+**Cull** (at the top of the sidebar, or **Cull…** in the menu of several chosen pictures) opens the chosen pictures, or the whole collection. Press **Analyze**: SpektraLab looks at each picture once, on this Mac, and suggests a **Pick**, **Review** or **Reject**. **Stop** keeps what is done.
+
+It looks for **Missed Focus** (on the eyes where there is a face), **Slightly Soft**, **Eyes Closed**, **Looking Away**, **Overexposed** and **Underexposed**. Pictures of one moment that look alike are grouped, and the best of them is starred. Under the picture are its faces close up and the pictures of its group.
+
+- **P** picks, **X** rejects, **U** takes your choice back. Your choice always wins over the suggestion.
+- **Apply Labels…** labels picks green and rejects red. A picture you have labelled yourself keeps its label.
+- **Show in Library** (on the **Rejects** tab) shows the rejects in the grid, where you can remove them. Culling itself never deletes or moves a picture.
+
+**The People tab** shows everybody found. Click a face to see their pictures. The menu of a face has **Name…**, **Same Person As**, **Hide** and **Show Faces**, where **Not This Person** sends a wrong face away. **Delete People Data…** removes names and face data from this Mac.
+
+The suggestions are only that: a small missed focus can pass, and glasses, a profile or a laugh can be taken for closed eyes.
 
 ## 5. Import
 

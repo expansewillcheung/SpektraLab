@@ -78,6 +78,11 @@ struct MacLibraryPage: View {
                     .interfaceScaled(.macPoints)
                     .appEnvironment(model)
             }
+            .fullScreenCover(item: Binding(get: { MacCulling.shared.request }, set: { MacCulling.shared.request = $0 })) { request in
+                MacCullPage(store: store, request: request) { MacCulling.shared.request = nil }
+                    .interfaceScaled(.macPoints)
+                    .appEnvironment(model)
+            }
             // The SpektraLab Library becoming a catalog, once (`MacLibraryMove`, 2026-10-24): offered at
             // the store's start while the app library has frames no catalog took.
             .fullScreenCover(isPresented: Binding(get: { store.move.showsPage }, set: { if !$0 { store.move.dismiss() } })) {

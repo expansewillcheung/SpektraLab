@@ -337,6 +337,16 @@ struct MacImageDetail: Sendable, Equatable {
 
 // MARK: - the query and the facets
 
+/// Culling's ticks in the Filters tool (`Sources/Mac/Culling`): the app's own knowledge of a file, as "Developed" is.
+enum MacCullFilter: String, CaseIterable, Hashable, Sendable {
+    case pick, review, reject, best
+    case missedFocus, soft, eyesClosed, lookingAway, overexposed, underexposed
+
+    /// The two facets they are: any within one, both across.
+    static let verdicts: Set<MacCullFilter> = [.pick, .review, .reject, .best]
+    static let problems = Set(allCases).subtracting(verdicts)
+}
+
 /// What the grid shows of the selected collection: its order and the facets' ticks.
 struct MacImageQuery: Equatable, Sendable {
     enum Sort: String, CaseIterable, Sendable {
@@ -363,14 +373,20 @@ struct MacImageQuery: Equatable, Sendable {
     var keywords: Set<String> = []
     /// Only pictures SpektraLab has made a frame of (opened in Develop).
     var developedOnly = false
+    var culling: Set<MacCullFilter> = []
+    /// Only pictures this person is in (`CullPeople.Person`).
+    var person: UUID?
     /// A folder's images and its subfolders' (Capture One shows a folder's own).
     var includeSubfolders = false
 
     var isFiltered: Bool {
         !text.isEmpty || !ratings.isEmpty || minimumRating != nil || !colorLabels.isEmpty || !kinds.isEmpty
             || capturedFrom != nil || capturedTo != nil || !cameras.isEmpty || !lenses.isEmpty || !keywords.isEmpty
-            || developedOnly
+            || developedOnly || asksCulling
     }
+
+    /// Whether it asks what culling knows (`MacCulling.files(for:)`).
+    var asksCulling: Bool { !culling.isEmpty || person != nil }
 
     /// Every tick off, the order kept.
     var cleared: MacImageQuery { MacImageQuery(sort: sort, descending: descending, includeSubfolders: includeSubfolders) }
@@ -417,6 +433,8 @@ struct MacFacets: Equatable, Sendable {
     var keywords: [Value<String>] = []
     /// Pictures SpektraLab has made a frame of, in this collection.
     var developed = 0
+    /// Culling's, in the order of `MacCullFilter`; empty until something was analysed.
+    var culling: [Value<MacCullFilter>] = []
     /// Files a folder sync found whose headers are still being read: their date, camera and lens fill in.
     var undescribed = 0
 

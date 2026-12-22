@@ -47,13 +47,13 @@ points, a 34-pt title 26. Settings › Appearance's interface scale is applied o
 
 | Xcode 27 navigator | Capture One | SpektraLab Mac |
 |---|---|---|
-| a row of navigator icons at the top | tool tabs at the top of the left panel | **three tabs**: Library (`folder`), Filters (`line.3.horizontal.decrease.circle`), Info (`info.circle`) |
+| a row of navigator icons at the top | tool tabs at the top of the left panel | **four tabs**: Library (`folder`), Filters (`line.3.horizontal.decrease.circle`), People (`person.2`, 2026-12-22, `MAC-LIBRARY-DATA.md` §5a), Info (`info.circle`) |
 | an outline tree | Library tool: catalog picker, Catalog Collections, User Collections, Folders | **Library**: the source picker, then an outline of collections, each with its count |
 | — | Filters tool: search, Rating, Colour Tag, Date, Keywords, Camera/Lens, each with counts | **Filters**: Rating (none, ★…★★★★★), Colour Label (none + Capture One's seven), Date (year ▸ month), Camera, Lens, File Type, Keywords (when any), and "Opened in Develop"; each value a checkmark row with its count, each facet counted with the other ticks applied (the store's `MacFacets`) |
 | — | Metadata tool | **Info**: the selected frame's metadata, label/value rows |
 | "+" and a Filter field at the bottom | — | **"+"** (Open Catalog or Folder…, Import…, Read Again, Remove from List, Sources, Settings) and a **Filter** field that narrows the rows of the tab shown, as Xcode's does |
 
-Why three tabs and no more: these are the three kinds of content that exist today (where the
+Why three tabs and no more (until People, 2026-12-22): these are the three kinds of content that exist today (where the
 pictures are; which of them to show; what one of them is). Dates are a facet, not a place: Capture
 One files them under Filters, and so does this. Films are not yet a facet of the store; "Opened in
 Develop" is the one SpektraLab facet it has.

@@ -236,6 +236,10 @@
     "render"
    ],
    "paths": [
+    "Sources/Mac/Culling/",
+    "Resources/SFace.mlpackage/",
+    "tools/cull_*",
+    "tools/sface_to_coreml.py",
     "Sources/Mac/Library/",
     "Sources/Mac/LibraryUI/",
     "Sources/Mac/Import/",

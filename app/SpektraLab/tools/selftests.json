@@ -60,6 +60,49 @@
    "component": "library"
   },
   {
+   "id": "cull_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$src/Mac/Culling/CullRules.swift",
+    "$here/tools/cull_selftest.swift",
+    "-o",
+    "$out/cull_selftest"
+   ],
+   "run": "\"$out/cull_selftest\"",
+   "component": "library"
+  },
+  {
+   "id": "cull_model_check",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$here/tools/cull_model_check.swift",
+    "-o",
+    "$out/cull_model_check"
+   ],
+   "run": "\"$out/cull_model_check\" \"$here/Resources/SFace.mlpackage\"",
+   "component": "library"
+  },
+  {
+   "id": "cull_analyzer_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$src/Mac/Culling/CullRules.swift",
+    "$src/Mac/Culling/CullAnalyzer.swift",
+    "$here/tools/cull_analyzer_selftest.swift",
+    "-o",
+    "$out/cull_analyzer_selftest"
+   ],
+   "run": "\"$out/cull_analyzer_selftest\" \"$here/../../curated_RAW_test/\"*.NEF \"$here/../../curated_RAW_test/\"*.DNG \"$here/SampleSources/scene_raw_srgb.jpg\"",
+   "reads": [
+    "../../curated_RAW_test/",
+    "SampleSources/scene_raw_srgb.jpg"
+   ],
+   "component": "library"
+  },
+  {
    "id": "libraw_verdicts_selftest",
    "build": [
     "-O",
