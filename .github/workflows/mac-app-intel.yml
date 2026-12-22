@@ -1,16 +1,15 @@
-# The app for Apple silicon, built on GitHub's Intel Macs with Xcode 26: for the days when no Xcode 27 Mac is to be had.
+# The app on every kind of Mac GitHub has for free, for days when they are few: Xcode 27 (`xcode-27`, the build to publish),
+# Xcode 26 on Intel (`macos-26-intel`) and on Apple silicon (`macos-15`).
 #
-# The sources compile against the macOS 26 SDK. What such a build lacks is macOS 27's own: the system's face grouping
-# (SFace does it instead), and whatever AppKit gives only an app linked with 27. So it is an app to try and to test, and
-# mac-app.yml's, with Xcode 27, is the one to publish. The app is universal, so that the Intel Mac can open it once;
-# the self-tests follow it, those that a virtual Mac can.
+# With Xcode 26 the sources compile against the macOS 26 SDK: such a build lacks the system's face grouping (SFace does it
+# instead) and whatever AppKit gives only an app linked with 27. The app is universal; each Mac opens its own half.
 #
 # GitHub drops a job no Mac has taken in 15 minutes, so each kind of Mac is asked for up to six times, one after the other
-# (mac-app-one.yml does the work). macos-15 is Apple silicon: there it is the arm64 half that opens.
+# (mac-app-one.yml does the work).
 #
 # "parts" is what only Xcode's tools make (the kernels, the icon, the strings): kept even when the app does not build.
 
-name: Mac app (Xcode 26, Intel Macs)
+name: Mac app, on whichever Mac comes
 
 on:
   push:
@@ -93,3 +92,37 @@ jobs:
     if: ${{ !cancelled() && needs.arm-5.result != 'skipped' && needs.arm-5.outputs.got != 'yes' }}
     uses: ./.github/workflows/mac-app-one.yml
     with: { mac: macos-15 }
+  x27-1:
+    name: xcode-27, try 1
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: xcode-27 }
+  x27-2:
+    name: xcode-27, try 2
+    needs: x27-1
+    if: ${{ !cancelled() && needs.x27-1.result != 'skipped' && needs.x27-1.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: xcode-27 }
+  x27-3:
+    name: xcode-27, try 3
+    needs: x27-2
+    if: ${{ !cancelled() && needs.x27-2.result != 'skipped' && needs.x27-2.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: xcode-27 }
+  x27-4:
+    name: xcode-27, try 4
+    needs: x27-3
+    if: ${{ !cancelled() && needs.x27-3.result != 'skipped' && needs.x27-3.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: xcode-27 }
+  x27-5:
+    name: xcode-27, try 5
+    needs: x27-4
+    if: ${{ !cancelled() && needs.x27-4.result != 'skipped' && needs.x27-4.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: xcode-27 }
+  x27-6:
+    name: xcode-27, try 6
+    needs: x27-5
+    if: ${{ !cancelled() && needs.x27-5.result != 'skipped' && needs.x27-5.outputs.got != 'yes' }}
+    uses: ./.github/workflows/mac-app-one.yml
+    with: { mac: xcode-27 }

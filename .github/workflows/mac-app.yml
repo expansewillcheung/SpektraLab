@@ -1,6 +1,6 @@
 # The Mac app, built, tested and packed on GitHub's own Macs, for work done without one.
 #
-# Every push to a claude/ branch: the Debug app (what the checks run), the self-tests, and the Release app as a
+# Started by hand; a push has mac-app-intel.yml, which asks again when no Mac comes. The Debug app (what the checks run), the self-tests, and the Release app as a
 # download (the run's page, Artifacts, "SpektraLab-app"). The in-app checks take hours of a Mac, so a commit asks for
 # them in its message: `[checks]` for all, `[checks: masks,lut]` for some (.github/scripts/mac_checks.py). A branch
 # takes this up by carrying this file and that script; nothing in the app changes for it.
@@ -12,8 +12,6 @@
 name: Mac app
 
 on:
-  push:
-    branches: ['claude/**']
   workflow_dispatch:
     inputs:
       checks:

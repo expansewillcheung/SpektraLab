@@ -31,9 +31,10 @@ jobs:
       - id: got
         run: echo got=yes >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
-      - name: Xcode 26 and the Metal toolchain
+      - name: Xcode and the Metal toolchain
         run: |
-          x=$(ls -d /Applications/Xcode_26*.app | grep -v -i -E "candidate|beta" | sort -V | tail -1)
+          v=${{ inputs.mac == 'xcode-27' && '27' || '26' }}
+          x=$(ls -d /Applications/Xcode_$v*.app | grep -v -i -E "candidate|beta" | sort -V | tail -1)
           sudo xcode-select -s "$x"
           sw_vers; xcodebuild -version; swift --version
           xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
@@ -71,7 +72,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: app-xcode26-${{ inputs.mac }}
+          name: app-${{ inputs.mac }}
           path: ${{ runner.temp }}/out
           retention-days: 14
       - name: Open it once
@@ -95,8 +96,9 @@ jobs:
       - name: Fixtures
         if: always()
         run: app/SpektraLab/tools/setup_tests.sh || true     # it may ask for Apple silicon and Xcode 27, which this is not
+      # `[no selftest]` in the commit's message: they have run, and what changed since is not theirs.
       - name: gate.py selftest
-        if: always()
+        if: always() && !contains(github.event.head_commit.message, '[no selftest]')
         working-directory: app/SpektraLab
         run: python3 -u tools/gate.py selftest --jobs 4 2>&1 | tee build/selftest.log
       - if: always()

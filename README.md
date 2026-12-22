@@ -119,7 +119,7 @@ harnesses (`engine/tests/parity_*.py`), which compare it with spektrafilm itself
 [`docs/agents/BUILD-AND-TEST.md`](docs/agents/BUILD-AND-TEST.md) says how.
 
 **Without a Mac.** Every push to a `claude/` branch is built, self-tested and packed on GitHub's Macs
-([`mac-app.yml`](.github/workflows/mac-app.yml)); `[checks]` in the commit message also runs the checks in the running app.
+([`mac-app-intel.yml`](.github/workflows/mac-app-intel.yml)); `[checks]` in the commit message also runs the checks in the running app.
 Pushing a tag such as `v0.1.0` builds the DMG and publishes it ([`release.yml`](.github/workflows/release.yml)).
 
 ## Layout

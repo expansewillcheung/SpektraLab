@@ -75,7 +75,7 @@ python3 tools/gate.py full          # 全部：自检、引擎，以及在运行
 
 **没有运行的部分会说明。** 少数检查需要仓库无法附带的东西（某台相机的文件、Adobe 的镜头配置文件、spektrafilm 的 Python 参考实现）。它们不算失败，而是在最后以 `not run here` 列出，并注明各需要什么。引擎的色彩在任何 Mac 上都由生成的色卡检验（`engine/tests/chart_checks.py`）；与 spektrafilm 逐项比对的一致性检验（`engine/tests/parity_*.py`）需要一份 spektrafilm 检出，方法见 [`docs/agents/BUILD-AND-TEST.md`](docs/agents/BUILD-AND-TEST.md)。
 
-**没有 Mac 也能构建。** 推送到 `claude/` 分支时，GitHub 的 Mac 会编译、自检并打包（[`mac-app.yml`](.github/workflows/mac-app.yml)）；提交信息里写 `[checks]` 会再运行应用内的检查。推送 `v0.1.0` 这样的标签会生成 DMG 并发布（[`release.yml`](.github/workflows/release.yml)）。
+**没有 Mac 也能构建。** 推送到 `claude/` 分支时，GitHub 的 Mac 会编译、自检并打包（[`mac-app-intel.yml`](.github/workflows/mac-app-intel.yml)）；提交信息里写 `[checks]` 会再运行应用内的检查。推送 `v0.1.0` 这样的标签会生成 DMG 并发布（[`release.yml`](.github/workflows/release.yml)）。
 
 ## 目录
 
