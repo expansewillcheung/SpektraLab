@@ -47,19 +47,6 @@
    "run": "\"$out/library_browser_selftest\""
   },
   {
-   "id": "relink_selftest",
-   "build": [
-    "-O",
-    "-parse-as-library",
-    "$src/Mac/Library/MacRelinkPlan.swift",
-    "$here/tools/relink_selftest.swift",
-    "-o",
-    "$out/relink_selftest"
-   ],
-   "run": "\"$out/relink_selftest\"",
-   "component": "library"
-  },
-  {
    "id": "cull_selftest",
    "build": [
     "-O",
@@ -100,6 +87,19 @@
     "../../curated_RAW_test/",
     "SampleSources/scene_raw_srgb.jpg"
    ],
+   "component": "library"
+  },
+  {
+   "id": "relink_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "$src/Mac/Library/MacRelinkPlan.swift",
+    "$here/tools/relink_selftest.swift",
+    "-o",
+    "$out/relink_selftest"
+   ],
+   "run": "\"$out/relink_selftest\"",
    "component": "library"
   },
   {
