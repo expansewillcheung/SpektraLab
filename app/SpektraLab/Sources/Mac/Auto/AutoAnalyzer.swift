@@ -63,7 +63,8 @@ enum AutoAnalyzer {
     /// The picture Vision is shown.
     static let longEdge = 1024
 
-    enum Failure: Error { case unreadable }
+    /// Which step had no answer: the log's only clue to a file that is not measured.
+    enum Failure: Error { case unreadable(String) }
 
     /// What one photograph came to. (`CGImage` never changes once made.)
     struct Reading: @unchecked Sendable {
@@ -86,14 +87,14 @@ enum AutoAnalyzer {
         if isRAW {
             var asShot = decode
             asShot.setAsShot()
-            guard let made = try RawExposure.prepared(url, settings: asShot, longEdge: longEdge, decoder: decoder) else { throw Failure.unreadable }
+            guard let made = try RawExposure.prepared(url, settings: asShot, longEdge: longEdge, decoder: decoder) else { throw Failure.unreadable("decode") }
             return (atOrigin(made.image), made.asShot.temperature, made.facts.captureISO)
         }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let small = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                   kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: longEdge,
                   kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true] as [CFString: Any] as CFDictionary)
-        else { throw Failure.unreadable }
+        else { throw Failure.unreadable("file") }
         let all = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         let exif = all?[kCGImagePropertyExifDictionary] as? [CFString: Any]
         return (CIImage(cgImage: small), nil, (exif?[kCGImagePropertyExifISOSpeedRatings] as? [NSNumber])?.first?.doubleValue)
@@ -109,6 +110,15 @@ enum AutoAnalyzer {
         var width: Int, height: Int
         /// Red, green, blue and alpha, one after another.
         var values: [Float]
+
+        /// Without the odd pixel a decode leaves not a number, which would take every mean it is in with it: black. A
+        /// picture with many of them was not decoded.
+        func finite() throws -> Pixels {
+            var out = self, odd = 0
+            for i in values.indices where !values[i].isFinite { out.values[i] = 0; odd += 1 }
+            guard odd * 100 <= values.count else { throw Failure.unreadable("\(odd) of \(values.count) values are no numbers") }
+            return out
+        }
 
         /// The mean of a box, normalised; nil where it holds no pixel.
         func mean(_ b: AutoBox) -> SIMD3<Double>? {
@@ -167,9 +177,9 @@ enum AutoAnalyzer {
                      model: AutoTone? = .shared) throws -> Reading {
         let (image, kelvin, iso) = try scene(url, isRAW: isRAW, decode: decode, decoder: decoder)
         let e = image.extent.integral
-        guard e.width >= 16, e.height >= 16 else { throw Failure.unreadable }
-        let light = pixels(image), small = light.reduced(to: AutoTone.side)
-        guard let tones = AutoTones(linear: small) else { throw Failure.unreadable }
+        guard e.width >= 16, e.height >= 16 else { throw Failure.unreadable("size \(e)") }
+        let light = try pixels(image).finite(), small = light.reduced(to: AutoTone.side)
+        guard let tones = AutoTones(linear: small) else { throw Failure.unreadable("tones") }
         var out = AutoScene(width: Int(e.width), height: Int(e.height), isRAW: isRAW, tones: tones, iso: iso, kelvin: kelvin)
         if let model, let picture = encoded(small, side: AutoTone.side) {
             do { out.correction = AutoCorrection(model: try model.numbers(picture)) }
@@ -178,7 +188,7 @@ enum AutoAnalyzer {
         // Vision's picture: in the light the model asks for, so that a dark one can be seen into.
         let lift = min(max(out.correction?.exposure ?? 0, -2), 3)
         let shown = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: lift])
-        guard let picture = context.createCGImage(shown, from: e, format: .RGBA8, colorSpace: srgb) else { throw Failure.unreadable }
+        guard let picture = context.createCGImage(shown, from: e, format: .RGBA8, colorSpace: srgb) else { throw Failure.unreadable("picture") }
 
         let handler = VNImageRequestHandler(cgImage: picture, options: [:])
         let faces = VNDetectFaceRectanglesRequest()
