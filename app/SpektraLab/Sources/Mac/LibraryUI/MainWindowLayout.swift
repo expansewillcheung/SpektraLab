@@ -354,9 +354,21 @@ struct MainWindowLayout: View {
         MacShortcutButton(.paste, enabled: free && library.clipboard != nil && (dev != nil || !browser.selection.isEmpty)) {
             pasteSettings(store, rows, dev)
         }
+        MacShortcutButton(.previousSettings, enabled: free && dev != nil && actions.previousFrame(model) != nil) {
+            if !MacAppKitEdit.isKeyRepeat { actions.applyPrevious(rows: rows, model: model) }
+        }
         MacShortcutButton(.reset, enabled: free && dev?.resetEnabled == true) { dev?.reset() }
         MacShortcutButton(.export, enabled: free && (dev != nil || !browser.selection.isEmpty)) {
             if let dev { dev.export() } else { browser.exportAsked = true }
+        }
+        MacShortcutButton(.exportAgain, enabled: free && (dev != nil || !browser.selection.isEmpty)) {
+            if MacAppKitEdit.isKeyRepeat { return }
+            if let dev {
+                actions.exportAgain({ MacExportPage.pictures(MacDevelopExport.ids(current: dev.frameID, model: model), in: library) }, model: model, page: dev.export)
+            } else {
+                let chosen = rows.filter { browser.selection.contains($0.id) }
+                actions.exportAgain({ try await MacExportPage.resolve(chosen, in: store) }, model: model) { browser.exportAsked = true }
+            }
         }
         ForEach([MacShortcut.red, .yellow, .green], id: \.rawValue) { shortcut in
             MacShortcutButton(shortcut, enabled: free && !browser.selection.isEmpty && store.selectedSource?.isHelperBacked == true) {
@@ -557,6 +569,7 @@ struct MainWindowLayout: View {
 struct MacDevelopActions: View {
     let bar: MacDevelopBar
     @Environment(AppSettings.self) private var settings
+    @Environment(AppServices.self) private var model
 
     private var disc: CGFloat { MacMetric.pt(28) }
 
@@ -578,6 +591,13 @@ struct MacDevelopActions: View {
                         .disabled(!bar.resetEnabled)
                     Divider()
                     Button(L("Copy Settings"), action: bar.copySettings)
+                    // Whose settings they are is in the item: the last picture may be one only passed by.
+                    let last = MacLibraryActions.shared.previousFrame(model)
+                    Button(last.map { L("Apply Settings of \($0.fileName)") } ?? L("Apply Previous Settings")) {
+                        MacLibraryActions.shared.applyPrevious(rows: MacLibraryUI.store(model).images, model: model)
+                    }
+                    .disabled(last == nil)
+                    .accessibilityIdentifier("mac.develop.apply-previous")
                     Button(L("Edit Combinations"), action: bar.presets)
                     Divider()
                     // The space the canvas shows its picture in (`CanvasGamut`, 2.2.1): a proof, never an edit. This is

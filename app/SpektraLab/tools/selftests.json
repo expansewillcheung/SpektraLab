@@ -52,6 +52,8 @@
     "-O",
     "-parse-as-library",
     "$src/Mac/Culling/CullRules.swift",
+    "$src/Mac/Culling/CullFlow.swift",
+    "$src/Mac/LibraryUI/LookTrail.swift",
     "$here/tools/cull_selftest.swift",
     "-o",
     "$out/cull_selftest"

@@ -193,6 +193,7 @@ extension DevelopWorkspace {
     private func joinWideWindow() {
         keysFocused = true
         UndoRedoRecipient.session = session
+        MacLibraryActions.shared.opened(frame.id)
     }
 
     /// The column never folds its panel away: it has the room (its toggle puts the whole column away).
@@ -401,7 +402,10 @@ extension DevelopWorkspace {
         let row = MacLibraryUI.store(model).images.first { $0.develop?.frameID == frame.id }
         let item = row.map(MacInfoStrip.Item.init) ?? MacInfoStrip.Item(name: frame.fileName)
         // 仅显示蒙版 (MASKS-SPEC §6.1): while the picked layer's mask is shown alone, the strip's line says so.
-        let line = MaskTools.shared.aloneShown(session) ? (L("Show Mask Alone"), false) : (status.text, status.busy)
+        var line: (text: String, busy: Bool) = (text: status.text, busy: status.busy)
+        // An export without its page says how it goes here (`MacLibraryActions.exportAgain`).
+        if let export = MacLibraryActions.shared.exportLine { line = (text: export, busy: MacExportRun.shared.isRunning) }
+        if MaskTools.shared.aloneShown(session) { line = (text: L("Show Mask Alone"), busy: false) }
         // 修复's marks waiting for the film (DESIGN 2.5.0 §1): Develop Now at the line's end, greyed while it develops.
         let session = session
         let developNow = session.repairsPending > 0

@@ -1783,6 +1783,28 @@
         }
       }
     },
+    "%@ pictures exported to %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@枚を“%@”に書き出しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已导出 %@ 张到“%@”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已輸出 %@ 張到「%@」。"
+          }
+        }
+      }
+    },
     "%@ pictures found" : {
       "localizations" : {
         "ja" : {
@@ -1889,6 +1911,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 張照片匯出時未套用其 LUT（該 LUT 已缺失）：%2$@。"
+          }
+        }
+      }
+    },
+    "%@ pictures were not exported" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@枚を書き出せませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %@ 张照片没有导出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %@ 張照片沒有輸出"
           }
         }
       }
@@ -4093,6 +4137,28 @@
         }
       }
     },
+    "1 picture exported to %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1枚を“%@”に書き出しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已导出 1 张到“%@”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已輸出 1 張到「%@」。"
+          }
+        }
+      }
+    },
     "1 picture in this folder" : {
       "localizations" : {
         "ja" : {
@@ -4111,6 +4177,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個檔案夾中有 1 張照片"
+          }
+        }
+      }
+    },
+    "1 picture was not exported" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1枚を書き出せませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 1 张照片没有导出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 1 張照片沒有輸出"
           }
         }
       }
@@ -6553,6 +6641,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "套用標籤…"
+          }
+        }
+      }
+    },
+    "Apply Previous Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前の写真の設定を適用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "套用上一张的设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "套用上一張的設定"
+          }
+        }
+      }
+    },
+    "Apply Settings of %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”の設定を適用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "套用“%@”的设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "套用「%@」的設定"
           }
         }
       }
@@ -14697,6 +14829,28 @@
         }
       }
     },
+    "Export with Last Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回の設定で書き出す"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按上次的设置导出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "依上次的設定輸出"
+          }
+        }
+      }
+    },
     "Exporting" : {
       "localizations" : {
         "ja" : {
@@ -14715,6 +14869,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在輸出"
+          }
+        }
+      }
+    },
+    "Exporting %@…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書き出し中 %@…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在导出 %@…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在輸出 %@…"
           }
         }
       }
@@ -19995,6 +20171,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保持現狀"
+          }
+        }
+      }
+    },
+    "Keep Only This" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この1枚だけ残す"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只留这张"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只留這張"
           }
         }
       }
@@ -39817,6 +40015,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法打開這張照片"
+          }
+        }
+      }
+    },
+    "This picture could not be read at full size" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この写真を原寸で読み込めませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法以原始尺寸读取这张照片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法以原始尺寸讀取這張照片"
           }
         }
       }

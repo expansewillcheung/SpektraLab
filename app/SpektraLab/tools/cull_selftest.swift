@@ -220,6 +220,50 @@ import Foundation
         hold(p.people.first { $0.name == "Dee" }?.faces.count == 2, "a named person's faces are not taken")
         hold(Set(p.people.flatMap(\.faces)).count == p.people.flatMap(\.faces).count, "a face is one person's")
 
+        // Culling by hand (`CullFlow`): 100 % stands inside the picture, a drag moves it, a click lands where it was made.
+        hold(CullCloseUp.origin(0.5, drawn: 1000, pane: 400) == -300 && CullCloseUp.origin(0, drawn: 1000, pane: 400) == 0
+             && CullCloseUp.origin(1, drawn: 1000, pane: 400) == -600, "a close look never leaves the picture")
+        hold(CullCloseUp.origin(0.1, drawn: 200, pane: 400) == 100, "a picture smaller than its pane stands in the middle")
+        let moved = CullCloseUp.dragged(0, by: -50, drawn: 1000, pane: 400)
+        hold(CullCloseUp.origin(moved, drawn: 1000, pane: 400) == -50, "a drag from the edge answers at once")
+        hold(CullCloseUp.origin(CullCloseUp.dragged(0.5, by: 9000, drawn: 1000, pane: 400), drawn: 1000, pane: 400) == 0, "and stops at the other")
+        hold(CullCloseUp.place(x: 150, y: 100, aspect: 1, width: 300, height: 200) == .middle, "the middle of a fitted picture")
+        hold(CullCloseUp.place(x: 10, y: 100, aspect: 1, width: 300, height: 200) == nil, "beside the picture is no place in it")
+        hold(CullCloseUp.face([CullBox(x: 0, y: 0, width: 0.1, height: 0.1), CullBox(x: 0.4, y: 0.2, width: 0.4, height: 0.4)])
+             .map { abs($0.x - 0.6) < 1e-9 && abs($0.y - 0.4) < 1e-9 } == true && CullCloseUp.face([]) == nil, "the largest face is looked at")
+
+        // Keep only this one: the rest rejected, but for the person's own picks; and back.
+        var said: [String: CullDecision] = ["b": .pick, "z": .reject]
+        let only = CullFlow.keepOnly("a", of: ["a", "b", "c"], decisions: said)
+        hold(only.count == 2 && only["a"] == .some(.some(.pick)) && only["c"] == .some(.some(.reject)), "keep only this one spares the person's picks")
+        hold(CullFlow.keepOnly("b", of: ["b"], decisions: said).isEmpty, "nothing to change is no step")
+        let of = ["a": "g", "b": "g", "c": "g", "e": "h"]
+        hold(CullFlow.afterGroup("a", in: ["a", "b", "c", "d"], leader: { of[$0] }) == "d", "past the burst")
+        hold(CullFlow.afterGroup("d", in: ["d", "f"], leader: { of[$0] }) == "f" && CullFlow.afterGroup("c", in: ["a", "c"], leader: { of[$0] }) == nil,
+             "one alone goes to the next; the last nowhere")
+        hold(CullFlow.rival(of: "a", group: ["a", "c", "b"], in: ["a", "b", "c"]) == "c", "compared with the best of the others")
+        hold(CullFlow.rival(of: "a", group: ["a", "c"], in: ["x", "a"]) == "x" && CullFlow.rival(of: "a", group: [], in: ["a"]) == nil, "else with its neighbour")
+
+        // Undo and redo, each step answering with its opposite.
+        var steps = CullSteps<[String: CullDecision?]>()
+        func put(_ d: [String: CullDecision?]) -> [String: CullDecision?] {
+            var old: [String: CullDecision?] = [:]
+            for (k, v) in d { old.updateValue(said[k], forKey: k); said[k] = v }
+            return old
+        }
+        let first = said
+        steps.record(undo: put(only))
+        let kept = said
+        steps.undo(put); hold(said == first, "undo puts back every decision of the step")
+        steps.redo(put); hold(said == kept && steps.undone.isEmpty, "redo does it again")
+        steps.undo(put); steps.record(undo: put(["z": .some(.pick)]))
+        hold(steps.undone.isEmpty && steps.done.count == 1, "a new step ends what could be redone")
+
+        var trail = LookTrail<Int>()
+        trail.opened(1); hold(trail.previous == nil, "the first picture has none before it")
+        trail.opened(2); trail.opened(2); hold(trail.previous == 1, "the library and back is no step")
+        trail.opened(1); hold(trail.previous == 2, "back and forth")
+
         // The template turned, scaled and shifted comes back to itself.
         let turn = 0.4, k = 3.0
         let points = FaceAlignment.template.map { t in (x: k * (cos(turn) * t.x - sin(turn) * t.y) + 50, y: k * (sin(turn) * t.x + cos(turn) * t.y) - 20) }

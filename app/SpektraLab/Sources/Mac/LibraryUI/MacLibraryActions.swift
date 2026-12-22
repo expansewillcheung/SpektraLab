@@ -351,6 +351,76 @@ final class MacLibraryActions {
         model.copySettings(of: frameID, groups: ClipboardGroup.remembered())
     }
 
+    // MARK: Apply Previous Settings (2026-12-22)
+
+    /// The develop page's pictures, in the order they were in front.
+    private var trail = LookTrail<LibraryFrame.ID>()
+    func opened(_ id: LibraryFrame.ID) { trail.opened(id) }
+
+    /// The picture that was in front before this one, while the library still has it.
+    func previousFrame(_ model: AppServices) -> LibraryFrame? { trail.previous.flatMap { model.library.frame($0) } }
+
+    /// ⌥⌘P: the last picture's settings on this one — on all the chosen ones where there are several — in one press, where
+    /// copying meant going back for them. The groups are ⌘C's (`ClipboardGroup.remembered`: never the crop unless it was
+    /// ticked), the clipboard is left as it is, and one Undo takes it back, as a paste's.
+    func applyPrevious(rows: [MacImage], model: AppServices) {
+        guard let current = trail.current, let from = previousFrame(model),
+              let clip = model.settingsClip(of: from.id, groups: ClipboardGroup.remembered()) else { return }
+        let chosen = rows.filter { MacLibraryBrowser.shared.selection.contains($0.id) && $0.develop?.frameID != from.id }
+        if chosen.count > 1 { pasteSettings(onto: chosen, store: MacLibraryUI.store(model), model: model, given: clip); return }
+        guard let session = model.openSession(current) else { return }
+        if let line = clip.missingMaterialsLine {
+            refusalTitle = L("Settings cannot be pasted")
+            refusal = line
+            return
+        }
+        session.recording(.paste, .paste(from: clip.sourceName)) { model.applyLook(clip, to: session) }
+    }
+
+    // MARK: Export with Last Settings (2026-12-22)
+
+    /// How an export without its page goes, and for a while how it went.
+    private(set) var exportLine: String?
+
+    /// ⌥⇧⌘D: `pictures` into the folder and with the recipe the last export had, and no page. Where there is nothing to
+    /// repeat — no folder chosen yet or it has gone, a recipe that shares or cannot be made, a batch under way — the page
+    /// opens instead (`page`), which asks or says why. The batch is the page's own (`MacExportRun`): the page opened
+    /// meanwhile shows it, with its Stop.
+    func exportAgain(_ pictures: @escaping @MainActor () async throws -> [MacExportPage.Picture], model: AppServices, page: @escaping () -> Void) {
+        let run = MacExportRun.shared, recipe = ExportRecipe.opening(model.settings.recipe)
+        guard recipe.destination == .files, !recipe.isRefused, !run.isRunning,
+              !model.exporter.isExporting, !MacBatchDevelop.shared.isRunning, let folder = MacExportFolder.saved() else { page(); return }
+        Task {
+            let all: [MacExportPage.Picture]
+            do { all = try await pictures() } catch { refusal = error.localizedDescription; return }
+            let left = all.compactMap { p in p.why.map { MacExportRun.LeftOut(name: p.image.fileName, why: $0) } }
+            guard run.start(all.compactMap(\.frameID), leftOut: left, recipe: recipe, folder: folder, exporter: model.exporter,
+                            pictureIDs: Set(all.map(\.image.id))) else { page(); return }
+            while run.isRunning {
+                export(says: L("Exporting \(run.countText)…"), for: nil)
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            let place = folder.lastPathComponent
+            export(says: run.saved == 1 ? L("1 picture exported to \(place).") : L("\(run.saved) pictures exported to \(place)."), for: .seconds(8))
+            if !run.problems.isEmpty {
+                refusalTitle = run.problems.count == 1 ? L("1 picture was not exported") : L("\(run.problems.count) pictures were not exported")
+                refusal = run.problems.prefix(6).map { "\($0.name): \($0.problem ?? "")" }.joined(separator: "\n") + (run.problems.count > 6 ? "\n…" : "")
+            }
+        }
+    }
+
+    /// In the sidebar's line and the strip's, as a paste's notice is, and in the develop page's status.
+    private func export(says line: String, for time: Duration?) {
+        guard exportLine != line || time != nil else { return }
+        exportLine = line
+        say(Notice(said: line), for: time)
+        guard let time else { return }
+        Task {
+            try? await Task.sleep(for: time)
+            if exportLine == line { exportLine = nil }
+        }
+    }
+
     /// What the last paste onto pictures that are not open says, for a while: in the sidebar's activity
     /// line (图库) and in the info strip under the picture while several are chosen (all three modes).
     /// Their tiles keep their old develop until each is opened or exported (the Mac's rule, below), so
@@ -392,8 +462,10 @@ final class MacLibraryActions {
     ///   page's edits, Edit's render, an export and the cards; one at a time, each yielding to a page
     ///   edit (`RenderQueue`). Opening one cancels its own (`OpenFrameSession.open`); a second paste
     ///   replaces the queued ones; Stop on the activity line takes them out (`stopPreviews`).
-    func pasteSettings(onto images: [MacImage], store: any MacLibraryData, model: AppServices) {
-        guard let clip = model.library.clipboard, !images.isEmpty else { return }
+    ///
+    /// `given`: these settings, and not the clipboard's (`applyPrevious`).
+    func pasteSettings(onto images: [MacImage], store: any MacLibraryData, model: AppServices, given: SettingsClip? = nil) {
+        guard let clip = given ?? model.library.clipboard, !images.isEmpty else { return }
         if let line = clip.missingMaterialsLine {
             refusalTitle = L("Settings cannot be pasted")
             refusal = line

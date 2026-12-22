@@ -140,6 +140,16 @@ final class MacCulling {
         keep("a decision") { try await $0.put(decision: decision, for: keys) }
     }
 
+    /// Several decisions at once, by file; what they were, to put back.
+    @discardableResult func put(_ new: [String: CullDecision?]) -> [String: CullDecision?] {
+        var old: [String: CullDecision?] = [:]
+        for (k, d) in new { old.updateValue(decisions[k], forKey: k); decisions[k] = d }
+        for (d, keys) in Dictionary(grouping: new.keys, by: { new[$0] ?? nil }) {
+            keep("a decision") { try await $0.put(decision: d, for: keys) }
+        }
+        return old
+    }
+
     // MARK: - the analysis
 
     /// How many of `images` an analysis would look at: photographs whose file is there, once each.
