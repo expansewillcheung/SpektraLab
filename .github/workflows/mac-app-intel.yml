@@ -23,10 +23,15 @@ defaults:
 
 jobs:
   build:
-    name: Universal app
-    runs-on: macos-26-intel
+    name: Universal app (${{ matrix.mac }})
+    # Whichever of the two has a Mac to spare: macos-15 is Apple silicon, so there the arm64 half is what opens.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26-intel, macos-15]
+    runs-on: ${{ matrix.mac }}
     concurrency:                  # each job its own: a newer push replaces only the same job
-      group: xcode26-app-${{ github.ref }}
+      group: xcode26-app-${{ matrix.mac }}-${{ github.ref }}
       cancel-in-progress: true
     timeout-minutes: 120
     steps:
@@ -71,7 +76,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: app-xcode26
+          name: app-xcode26-${{ matrix.mac }}
           path: ${{ runner.temp }}/out
           retention-days: 14
       - name: Open it once
@@ -85,7 +90,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: first-window
+          name: first-window-${{ matrix.mac }}
           path: |
             ${{ runner.temp }}/shots
             ~/Library/Logs/DiagnosticReports/*.ips
@@ -96,10 +101,15 @@ jobs:
         run: exit 1
 
   selftest:
-    name: Self-tests
-    runs-on: macos-26-intel
+    name: Self-tests (${{ matrix.mac }})
+    # Whichever of the two has a Mac to spare: macos-15 is Apple silicon, so there the arm64 half is what opens.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26-intel, macos-15]
+    runs-on: ${{ matrix.mac }}
     concurrency:                  # each job its own: a newer push replaces only the same job
-      group: xcode26-selftest-${{ github.ref }}
+      group: xcode26-selftest-${{ matrix.mac }}-${{ github.ref }}
       cancel-in-progress: true
     timeout-minutes: 150
     steps:
@@ -117,7 +127,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: logs-selftest
+          name: logs-selftest-${{ matrix.mac }}
           path: |
             app/SpektraLab/build/*.log
             app/SpektraLab/build/*-check/**/*.log
