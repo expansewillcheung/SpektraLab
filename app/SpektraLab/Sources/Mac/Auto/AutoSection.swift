@@ -21,7 +21,7 @@ struct AutoSection: View {
     private var prefs: DevelopPanelPrefs { .shared }
 
     /// A pair's or a double's photographs are each their own; the whole has no one picture to read.
-    static func shows(_ session: OpenFrameSession) -> Bool { session.layerPiece.isSingle && session.findSource != nil }
+    static func shows(_ session: OpenFrameSession) -> Bool { session.layerPiece.isSingle && session.frame?.developSource != nil }
 
     var body: some View {
         let measuring = desk.isMeasuring(session.frameID), found = desk.found(session)

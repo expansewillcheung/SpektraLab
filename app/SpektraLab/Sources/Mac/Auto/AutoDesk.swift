@@ -23,9 +23,23 @@ final class AutoDesk {
         var picture: CGImage?
     }
 
+    /// Which picture was measured: the file, how its lens is corrected, and whose decode. Read on every pass of the page,
+    /// so nothing here asks the disk (`OpenFrameSession.findSource` does).
+    struct Key: Equatable, Sendable {
+        var url: URL
+        var lens: DecodeSettings.LensFields
+        var decoder: RawDecoderChoice
+        @MainActor init?(_ session: OpenFrameSession) {
+            guard let url = session.frame?.developSource else { return nil }
+            self.url = url
+            lens = session.edit.decode.lensFields
+            decoder = .current
+        }
+    }
+
     /// What was found of one photograph.
     struct Found: Sendable {
-        var tag: FindTag
+        var key: Key
         var reading: AutoAnalyzer.Reading
         var balance: Balance?
         var films: [AutoFilmChoice]
@@ -54,7 +68,7 @@ final class AutoDesk {
 
     /// What was found of this photograph, while it is still of the picture the page decodes.
     func found(_ session: OpenFrameSession) -> Found? {
-        guard case .ready(let f)? = states[session.frameID], f.tag == session.findSource?.tag else { return nil }
+        guard case .ready(let f)? = states[session.frameID], f.key == Key(session) else { return nil }
         return f
     }
     func isMeasuring(_ id: UUID) -> Bool { if case .measuring? = states[id] { true } else { false } }
@@ -63,7 +77,7 @@ final class AutoDesk {
     // MARK: measuring
 
     func measure(_ session: OpenFrameSession) {
-        guard let source = session.findSource, !isMeasuring(session.frameID) else { return }
+        guard let source = session.findSource, let key = Key(session), !isMeasuring(session.frameID) else { return }
         let id = session.frameID, shape = shape
         states[id] = .measuring
         count += 1
@@ -72,7 +86,7 @@ final class AutoDesk {
         Task {
             let made: State
             do {
-                made = .ready(try await CullAnalyzer.off { try Self.find(source, shape: shape) })
+                made = .ready(try await CullAnalyzer.off { try Self.find(source, key, shape: shape) })
             } catch {
                 Log.warn(.library, "auto: the photograph was not measured", ["error": Log.words(error)])
                 made = .failed
@@ -85,7 +99,7 @@ final class AutoDesk {
         }
     }
 
-    private nonisolated static func find(_ source: FindSource, shape: CropAspect) throws -> Found {
+    private nonisolated static func find(_ source: FindSource, _ key: Key, shape: CropAspect) throws -> Found {
         let r = try AutoAnalyzer.read(source.url, isRAW: source.isRAW, decode: source.decode, decoder: source.decoder)
         var balance: Found.Balance?
         if let b = AutoRules.balance(r.scene) {
@@ -97,7 +111,7 @@ final class AutoDesk {
                 balance = .init(cast: b.cast, suggestion: .printBalance(temperature: p.temperature, tint: p.tint))
             }
         }
-        return Found(tag: source.tag, reading: r, balance: balance, films: AutoRules.films(r.scene), shape: shape, crops: crops(r, shape))
+        return Found(key: key, reading: r, balance: balance, films: AutoRules.films(r.scene), shape: shape, crops: crops(r, shape))
     }
 
     private nonisolated static func crops(_ r: AutoAnalyzer.Reading, _ shape: CropAspect) -> [Offer] {

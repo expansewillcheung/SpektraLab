@@ -2,7 +2,7 @@
 //
 //  A suggestion owns the few fields its control sets and touches no other (`take`). Taking one back puts those fields
 //  as they were when it was applied; a field the person has moved since is theirs, and the suggestion then no longer
-//  counts as applied. No SwiftUI here: `tools/auto_apply_selftest.swift` compiles it.
+//  counts as applied. No SwiftUI here: `tools/auto_analyzer_selftest.swift` compiles it.
 
 import CoreGraphics
 import Foundation

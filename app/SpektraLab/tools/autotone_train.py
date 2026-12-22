@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """autotone_train.py -- train Resources/AutoTone.mlpackage, the model behind Auto's exposure and white balance.
 
-    python3 -m venv v && v/bin/pip install torch torchvision coremltools==9.0 numpy pillow requests pyarrow
+    python3 -m venv v && v/bin/pip install torch==2.7.0 coremltools==9.0 numpy pillow requests pyarrow
     v/bin/python tools/autotone_fetch.py imgs.npy            # CC0 photographs, 96 x 96, from Spawning/PD3M
     v/bin/python tools/autotone_train.py imgs.npy AutoTone.mlpackage
 
@@ -195,7 +195,7 @@ def main():
     r = report(net, held)
     print(json.dumps(r, indent=1))
     torch.save(net.state_dict(), "autotone.pt")
-    # The picture `tools/autotone_check.swift` draws, so that the Core ML package is held to these numbers on a Mac.
+    # The picture `tools/auto_analyzer_selftest.swift` draws, so that the Core ML package is held to these numbers on a Mac.
     y, x = np.mgrid[0:SIDE, 0:SIDE]
     pic = np.stack([(x * 3 + y) % 256, (x + y * 2) % 256, (x * y // 16) % 256]).astype(np.float32) / 255
     with torch.no_grad():
