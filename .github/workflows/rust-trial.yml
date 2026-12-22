@@ -1,0 +1,31 @@
+# The Rust trial of the engine's setup tables, on real Macs. Free runners only.
+name: Rust trial
+on:
+  push:
+    branches: ['claude/project-thread-5whmxd']
+permissions:
+  contents: read
+jobs:
+  tables:
+    name: Tables (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu
+          rustc --version || brew install rust
+      - run: engine/rust-trial/run.sh origin/claude/project-thread-ij5g7e "$RUNNER_TEMP/trial"
+      - name: The archive a Mac Catalyst app would link
+        if: always()
+        run: |
+          rustup target add aarch64-apple-ios-macabi x86_64-apple-ios-macabi
+          for t in aarch64-apple-ios-macabi x86_64-apple-ios-macabi; do
+            cargo build --release --manifest-path engine/rust-trial/Cargo.toml --target $t --target-dir "$RUNNER_TEMP/cat"
+            ls -l "$RUNNER_TEMP/cat/$t/release/libspk_setup.a"
+          done

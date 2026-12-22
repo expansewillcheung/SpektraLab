@@ -1,0 +1,18 @@
+[package]
+name = "spk_setup"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[lib]
+crate-type = ["staticlib", "cdylib"]
+
+[features]
+# Round once in every a*b + c, as clang does on arm64 (-ffp-contract=on).
+fused = []
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+panic = "abort"
