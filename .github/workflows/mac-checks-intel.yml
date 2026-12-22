@@ -108,6 +108,6 @@ jobs:
             app/SpektraLab/build/*-check/**/*.log
             app/SpektraLab/build/*-check/**/*.json
             app/SpektraLab/build/*-check/**/*.png
-            ~/Library/Logs/DiagnosticReports/*.ips
+            ~/Library/Logs/DiagnosticReports/SpektraLab*.ips
           if-no-files-found: ignore
           retention-days: 14
