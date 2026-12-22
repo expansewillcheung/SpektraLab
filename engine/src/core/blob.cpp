@@ -12,7 +12,6 @@
 #include <unistd.h>
 #endif
 
-#include <cmath>
 #include <cstring>
 #include <limits>
 
@@ -27,24 +26,6 @@ constexpr size_t kNameLen = 64;
 // compile error rather than a garbled table.
 constexpr size_t kEntrySize = kNameLen + 4 * 6 + 8 * 2;
 
-// float16 -> double, including subnormals and the specials. The spectra LUT
-// is stored half; every value in it is finite and positive, but the specials
-// are handled anyway because a reader that quietly mangles them is a reader
-// that will mangle a future table.
-double half_to_double(uint16_t h) {
-    const uint32_t sign = uint32_t(h >> 15) & 1u;
-    const uint32_t exp = uint32_t(h >> 10) & 0x1Fu;
-    const uint32_t man = uint32_t(h) & 0x3FFu;
-    double value;
-    if (exp == 0) value = man == 0 ? 0.0 : double(man) * 5.9604644775390625e-08;  // 2^-24
-    else if (exp == 31) value = man == 0 ? std::numeric_limits<double>::infinity()
-                                       : std::numeric_limits<double>::quiet_NaN();
-    else {
-        const int e = int(exp) - 15;
-        value = (1.0 + double(man) / 1024.0) * std::ldexp(1.0, e);
-    }
-    return sign ? -value : value;
-}
 }  // namespace
 
 Blob::~Blob() {
@@ -127,7 +108,16 @@ bool Blob::open(const std::string& path, std::string& error) {
         std::memcpy(e.dims, p, 16);  p += 16;
         std::memcpy(&e.offset, p, 8); p += 8;
         std::memcpy(&e.nbytes, p, 8);
-        if (e.offset + e.nbytes > size_) { error = path + ": entry '" + e.name + "' runs past the file"; return false; }
+        if (e.offset > size_ || e.nbytes > size_ - e.offset) { error = path + ": entry '" + e.name + "' runs past the file"; return false; }
+        // Every element is at least a byte, so a shape with more of them than the file has bytes is damage.
+        // Checked by division: the product itself could wrap.
+        bool shape = e.ndim <= 4;
+        size_t n = 1;
+        for (uint32_t d = 0; shape && d < e.ndim; ++d) {
+            shape = e.dims[d] == 0 || n <= size_ / e.dims[d];
+            n *= e.dims[d];
+        }
+        if (!shape) { error = path + ": entry '" + e.name + "' has an impossible shape"; return false; }
         entries_.push_back(std::move(e));
     }
     return true;
@@ -139,6 +129,14 @@ const BlobEntry* Blob::find(const std::string& name) const {
 }
 
 bool Blob::has(const std::string& name) const { return find(name) != nullptr; }
+
+const uint8_t* Blob::half_view(const std::string& name, uint32_t dims[4], uint32_t& ndim) const {
+    const BlobEntry* e = find(name);
+    if (!e || e->dtype != 2 || e->nbytes != e->count() * 2) return nullptr;
+    std::memcpy(dims, e->dims, sizeof e->dims);
+    ndim = e->ndim;
+    return base_ + e->offset;
+}
 
 std::vector<std::string> Blob::names() const {
     std::vector<std::string> out;
@@ -164,7 +162,7 @@ bool Blob::get(const std::string& name, std::vector<double>& out, uint32_t dims[
     switch (e->dtype) {
         case 0: {  // float64
             if (e->nbytes != n * 8) { error = name + ": size does not match its shape"; return false; }
-            std::memcpy(out.data(), src, e->nbytes);
+            if (n) std::memcpy(out.data(), src, e->nbytes);
             break;
         }
         case 1: {  // float32
@@ -174,7 +172,7 @@ bool Blob::get(const std::string& name, std::vector<double>& out, uint32_t dims[
         }
         case 2: {  // float16
             if (e->nbytes != n * 2) { error = name + ": size does not match its shape"; return false; }
-            for (size_t i = 0; i < n; ++i) { uint16_t v; std::memcpy(&v, src + 2 * i, 2); out[i] = half_to_double(v); }
+            for (size_t i = 0; i < n; ++i) out[i] = half_to_double(src + 2 * i);
             break;
         }
         case 3: {  // int32
