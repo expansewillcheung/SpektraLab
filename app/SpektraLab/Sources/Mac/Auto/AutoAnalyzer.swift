@@ -111,12 +111,9 @@ enum AutoAnalyzer {
         /// Red, green, blue and alpha, one after another.
         var values: [Float]
 
-        /// What a render gave, if it gave a picture. **A render that failed can say nothing**, and its buffer, all zero, is
-        /// a black photograph to everything after (a cloud Mac, 2026-12-22): but it has no opacity anywhere, which no
-        /// picture has. The odd pixel that is not a number would take every mean it is in with it, and is black; a picture
-        /// with many of them was not made.
-        func checked() throws -> Pixels {
-            guard stride(from: 3, to: values.count, by: 4).contains(where: { values[$0] > 0 }) else { throw Failure.unreadable("an empty render") }
+        /// Without the odd pixel a decode leaves not a number, which would take every mean it is in with it: black. A
+        /// picture with many of them was not decoded.
+        func finite() throws -> Pixels {
             var out = self, odd = 0
             for i in values.indices where !values[i].isFinite { out.values[i] = 0; odd += 1 }
             guard odd * 100 <= values.count else { throw Failure.unreadable("\(odd) of \(values.count) values are no numbers") }
@@ -154,19 +151,11 @@ enum AutoAnalyzer {
         }
     }
 
-    static func pixels(_ image: CIImage) throws -> Pixels {
+    static func pixels(_ image: CIImage) -> Pixels {
         let e = image.extent.integral, w = Int(e.width), h = Int(e.height)
-        func rendered() throws -> Pixels {
-            // Not a number until it is written: what a failed render leaves out is then seen, and not read as black.
-            var px = [Float](repeating: .nan, count: w * h * 4)
-            context.render(image, toBitmap: &px, rowBytes: w * 16, bounds: e, format: .RGBAf, colorSpace: linear)
-            return try Pixels(width: w, height: h, values: px).checked()
-        }
-        // Once more, with what Core Image kept let go: a Mac short of memory for one moment has it the next.
-        do { return try rendered() } catch {
-            context.clearCaches()
-            return try rendered()
-        }
+        var px = [Float](repeating: 0, count: w * h * 4)
+        context.render(image, toBitmap: &px, rowBytes: w * 16, bounds: e, format: .RGBAf, colorSpace: linear)
+        return Pixels(width: w, height: h, values: px)
     }
 
     /// Linear triples as the 8-bit sRGB picture the model was trained on.
@@ -182,24 +171,6 @@ enum AutoAnalyzer {
         }
     }
 
-    /// The pixels as a picture, `lift` stops up: from the one render, so what Vision sees is what was measured.
-    static func shown(_ p: Pixels, lift: Double) -> CGImage? {
-        let gain = Float(exp2(lift)), steps = 4096
-        // The curve once, by the square root of the light: fine in the shadows, where it is steep.
-        let curve = (0...steps).map { i in UInt8((AutoTones.encoded(pow(Double(i) / Double(steps), 2)) * 255).rounded()) }
-        var bytes = [UInt8](repeating: 255, count: p.width * p.height * 4)
-        for i in 0..<p.width * p.height {
-            for c in 0..<3 {
-                let v = min(max(p.values[4 * i + c] * gain, 0), 1)
-                bytes[4 * i + c] = curve[Int((v.squareRoot() * Float(steps)).rounded())]
-            }
-        }
-        return bytes.withUnsafeMutableBytes { b in
-            CGContext(data: b.baseAddress, width: p.width, height: p.height, bitsPerComponent: 8, bytesPerRow: p.width * 4, space: srgb,
-                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage()
-        }
-    }
-
     // MARK: measuring
 
     static func read(_ url: URL, isRAW: Bool, decode: DecodeSettings = DecodeSettings(), decoder: RawDecoderChoice = .system,
@@ -207,7 +178,7 @@ enum AutoAnalyzer {
         let (image, kelvin, iso) = try scene(url, isRAW: isRAW, decode: decode, decoder: decoder)
         let e = image.extent.integral
         guard e.width >= 16, e.height >= 16 else { throw Failure.unreadable("size \(e)") }
-        let light = try pixels(image), small = light.reduced(to: AutoTone.side)
+        let light = try pixels(image).finite(), small = light.reduced(to: AutoTone.side)
         guard let tones = AutoTones(linear: small) else { throw Failure.unreadable("tones") }
         var out = AutoScene(width: Int(e.width), height: Int(e.height), isRAW: isRAW, tones: tones, iso: iso, kelvin: kelvin)
         if let model, let picture = encoded(small, side: AutoTone.side) {
@@ -216,7 +187,8 @@ enum AutoAnalyzer {
         }
         // Vision's picture: in the light the model asks for, so that a dark one can be seen into.
         let lift = min(max(out.correction?.exposure ?? 0, -2), 3)
-        guard let picture = shown(light, lift: lift) else { throw Failure.unreadable("picture") }
+        let shown = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: lift])
+        guard let picture = context.createCGImage(shown, from: e, format: .RGBA8, colorSpace: srgb) else { throw Failure.unreadable("picture") }
 
         let handler = VNImageRequestHandler(cgImage: picture, options: [:])
         let faces = VNDetectFaceRectanglesRequest()
