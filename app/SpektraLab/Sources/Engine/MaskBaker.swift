@@ -139,7 +139,7 @@ actor MaskBaker {
     /// Safe math, as the engine's kernels and Layer 2's are compiled (`Layer2Kernel.options`).
     nonisolated static func options() -> MTLCompileOptions {
         let options = MTLCompileOptions()
-        if #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *) {
+        if #available(macOS 15.0, *) {
             options.mathMode = .safe
             options.mathFloatingPointFunctions = .precise
         } else {

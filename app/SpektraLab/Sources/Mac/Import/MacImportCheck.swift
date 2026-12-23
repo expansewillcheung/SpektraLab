@@ -42,7 +42,7 @@
 #if DEBUG
 import CryptoKit
 import Foundation
-import UIKit
+import AppKit
 
 @MainActor
 enum MacImportCheck {
@@ -428,8 +428,8 @@ enum MacImportCheck {
         try? fm.removeItem(at: folder)
         try? fm.createDirectory(at: folder.appending(path: "sub"), withIntermediateDirectories: true)
         for i in 0..<12 {
-            let picture = UIGraphicsImageRenderer(size: CGSize(width: 96, height: 64)).image { ctx in
-                UIColor(hue: CGFloat(i) / 12, saturation: 0.7, brightness: 0.9, alpha: 1).setFill()
+            let picture = BitmapCanvas.frame(size: CGSize(width: 96, height: 64)) { ctx in
+                NSColor(hue: CGFloat(i) / 12, saturation: 0.7, brightness: 0.9, alpha: 1).setFill()
                 ctx.fill(CGRect(x: 0, y: 0, width: 96, height: 64))
             }
             let name = String(format: "p%02d", i)
@@ -474,14 +474,14 @@ enum MacImportCheck {
         r.record("9a checks against the selection", 0, ["title_checked": title, "filtered": "\(filtered)", "after_uncheck": s.importTitle])
         s.close()
 
-        #if targetEnvironment(macCatalyst)
+        #if os(macOS)
         await pageChecks(r, store: store, out: out, folder: folder, paths: paths)
         #else
         r.notRun.append("9b the page by a hand's events: Mac only")
         #endif
     }
 
-    #if targetEnvironment(macCatalyst)
+    #if os(macOS)
     /// 9b–9f, on the page presented over the library, by events posted into the app's own queue.
     private static func pageChecks(_ r: Report, store: any MacLibraryData, out: URL, folder: URL,
                                    paths: ([MacImage]) -> Set<String>) async {
@@ -602,8 +602,8 @@ enum MacImportCheck {
         _ = await until(1.5) { MacKeyFocus.editingField != nil }
         let editing = MacKeyFocus.editingField != nil
         // While the field has the keys no command offers Space (trap 32: the menu would take it first), so it is the field's.
-        let offered = MacShortcutRegistry.shared.keyCommands.contains { $0.input == " " && $0.modifierFlags.isEmpty }
-        let performs = MacShortcutRegistry.shared.canPerform(UIKeyCommand(input: " ", modifierFlags: [], action: #selector(MacKeyAnchor.spkShortcut(_:))))
+        let offered = MacShortcutRegistry.shared.keys.contains(MacKeySpec(input: " "))
+        let performs = MacShortcutRegistry.shared.canPerform(MacKeySpec(input: " "))
         _ = await k.key(keyCode: 49)
         _ = await k.key(keyCode: 7)
         let typed = s.newCatalogName
@@ -700,7 +700,7 @@ enum MacImportCheck {
             let begun = await until(1, from: t0) { MacImportDropCheck.openPanel(visible: false) != nil }
             try? await Task.sleep(for: .milliseconds(300))
             let tc = ContinuousClock.now
-            (MacImportDropCheck.openPanel() ?? MacImportDropCheck.openPanel(visible: false))?.perform(NSSelectorFromString("cancel:"), with: nil)
+            (MacImportDropCheck.openPanel() ?? MacImportDropCheck.openPanel(visible: false))?.cancel(nil)
             let off = await until(5, from: tc, meanwhile: { coverWatch(&coverSeen) }) { idle && !library.importFinding }
             let m = marks()
             rowsA.append(["run": i, "panel_visible_ms": visible, "panel_begun_ms": begun, "cover_shown": coverSeen,
@@ -756,7 +756,7 @@ enum MacImportCheck {
             let m = marks()
             let picked = s.picked == [folder]
             rowsC.append(["run": i, "cancel_after_appear_ms": delay, "cover_at_cancel": state, "page_appeared_ms": appeared,
-                          "cancel_to_idle_ms": off, "watchdog": m["watchdog"] != nil, "by_uikit": m["taken down by UIKit"] != nil,
+                          "cancel_to_idle_ms": off, "watchdog": m["watchdog"] != nil, "taken_down": m["taken down"] != nil,
                           "picks_taken": picked, "marks": m])
             print("import-check: 8c #\(i) cancel \(delay) ms after appearing (\(state)): to idle \(off) ms, watchdog \(m["watchdog"] != nil), marks \(m)")
             if off < 0 { library.importAsked = false; _ = await until(4) { idle } }
@@ -824,18 +824,12 @@ enum MacImportCheck {
         try? await Task.sleep(for: .seconds(1))
     }
 
-    /// The key window, drawn by the app (no Screen Recording permission), to `<out>/<name>.png`.
+    /// The page in front (no Screen Recording permission), to `<out>/<name>.png`.
     private static func draw(_ out: URL, _ name: String) -> String {
-        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows).filter { !$0.isHidden && $0.bounds.width > 0 }
-        guard let w = windows.first(where: \.isKeyWindow) ?? windows.first else { return "no window" }
-        w.setNeedsLayout()
-        w.layoutIfNeeded()
-        let image = UIGraphicsImageRenderer(bounds: w.bounds).image { _ in
-            w.drawHierarchy(in: w.bounds, afterScreenUpdates: true)
-        }
+        guard CheckWindow.content != nil else { return "no window" }
         let url = out.appending(path: name + ".png")
-        try? image.pngData()?.write(to: url)
+        CheckWindow.layout()
+        guard CheckWindow.capture(to: url) else { return "not drawn" }
         return url.path
     }
 
@@ -845,8 +839,8 @@ enum MacImportCheck {
         let fm = FileManager.default
         try? fm.removeItem(at: folder)
         for dir in ["sub", "CaptureOne/Cache"] { try? fm.createDirectory(at: folder.appending(path: dir), withIntermediateDirectories: true) }
-        let picture = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 48)).image { ctx in
-            UIColor.orange.setFill()
+        let picture = BitmapCanvas.frame(size: CGSize(width: 64, height: 48)) { ctx in
+            NSColor.orange.setFill()
             ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
         }
         let jpeg = picture.jpegData(compressionQuality: 0.9) ?? Data()

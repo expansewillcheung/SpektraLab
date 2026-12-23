@@ -108,24 +108,10 @@ enum DigitalDecode {
         let base = buffer.contents().assumingMemoryBound(to: UInt16.self)
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Unorm, width: w, height: h, mipmapped: false)
         d.usage = [.shaderRead]
-        #if targetEnvironment(simulator)
-        d.storageMode = .private
-        guard let texture = device.makeTexture(descriptor: d), let queue = device.makeCommandQueue(),
-              let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder() else {
-            throw EngineError.resource("no texture for Apple's decode")
-        }
-        blit.copy(from: buffer, sourceOffset: 0, sourceBytesPerRow: rowBytes, sourceBytesPerImage: rowBytes * h,
-                  sourceSize: MTLSize(width: w, height: h, depth: 1), to: texture, destinationSlice: 0, destinationLevel: 0,
-                  destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
-        blit.endEncoding()
-        commands.commit()
-        commands.waitUntilCompleted()
-        #else
         d.storageMode = .shared
         guard let texture = buffer.makeTexture(descriptor: d, offset: 0, bytesPerRow: rowBytes) else {
             throw EngineError.resource("no texture for Apple's decode")
         }
-        #endif
         return RenderedPixels(texture: texture, rgba16: UnsafePointer(base), size: PixelSize(width: w, height: h),
                               rowStridePixels: rowBytes / 8, keep: buffer)
     }

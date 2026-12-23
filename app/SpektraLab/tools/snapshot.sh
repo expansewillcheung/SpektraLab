@@ -12,7 +12,7 @@
 # Every page is drawn in the Mac's column layout; a wide `--size` (1440x900) is the Mac's window.
 # `--insets` names the safe area outright.
 #
-# The build is Mac Catalyst, the app as it runs on this Mac.
+# The build is the app as it runs on this Mac.
 #
 # The pages are drawn in English, whatever this Mac is set to: the drawings are
 # English; `tools/same_snapshots.sh` compares captures from two runs.
@@ -54,7 +54,7 @@ if [[ -z "$out" ]]; then
 fi
 python3 "$here/gen_project.py" > /dev/null
 derived="${derived:-$here/build/DerivedData}"
-destination='platform=macOS,variant=Mac Catalyst'
+destination='platform=macOS'
 log="$derived/snapshot-build.log"
 mkdir -p "$derived" "$out"
 out=$(cd "$out" && pwd)
@@ -67,7 +67,7 @@ if ! xcodebuild -project "$here/SpektraLab.xcodeproj" -scheme SpektraLab -config
 fi
 grep -E "\.swift:[0-9]+:[0-9]+: warning" "$log" | sort -u | head -20 || true
 # A copy with a bundle identifier of this run's own: the build's preferences are never reachable (tools/check_app.sh).
-source "$here/tools/check_app.sh"; check_app_isolate "$derived/Build/Products/$config-maccatalyst/SpektraLab.app"
+source "$here/tools/check_app.sh"; check_app_isolate "$derived/Build/Products/$config/SpektraLab.app"
 app="$bin"
 "$app" --snapshot "$out" ${args[@]+"${args[@]}"} 2>&1 | grep -E "^snapshot" &
 pid=$!

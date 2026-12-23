@@ -23,7 +23,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 @MainActor
 enum MacRepairCheck {
@@ -273,6 +273,6 @@ enum MacRepairCheck {
         return (sum / 256, worst)
     }
 
-    static func write(_ image: CGImage, _ url: URL) { try? UIImage(cgImage: image).pngData()?.write(to: url) }
+    static func write(_ image: CGImage, _ url: URL) { try? FrameImage(cgImage: image).pngData()?.write(to: url) }
 }
 #endif

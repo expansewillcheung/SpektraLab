@@ -341,7 +341,7 @@ enum RawDecoderChoice: String, CaseIterable, Sendable {
     /// has none, Core Image still lists version 9 for a file and hands over a wrong picture with only a line in the system's
     /// log (GitHub's xcode-27 runner, 2026-12-22, R0030032.DNG: 3.1 EV off, its log luminance uncorrelated with version 8's).
     static let hasRaw9: Bool = {
-        guard #available(iOS 27.0, macCatalyst 27.0, macOS 27.0, *) else { return false }
+        guard #available(macOS 27.0, *) else { return false }
         return MLComputeDevice.allComputeDevices.contains { if case .neuralEngine = $0 { true } else { false } }
     }()
     /// What an app nobody has chosen a decoder in uses: the newest Apple decoder this system has.

@@ -2,7 +2,7 @@
 //  transparency is seen: #6F6F6E / #8A8A88), and a mark's thumbnail on it.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// The checkerboard under a mark: two mid greys, `cell` points a square. The same in Light and Dark Mode: a white
 /// mark and a black one both read on it.
@@ -37,7 +37,7 @@ struct WatermarkThumbnail: View {
         ZStack {
             WatermarkCheckerboard(cell: cell)
             if let image = store.thumbnails[mark] {
-                Image(uiImage: UIImage(cgImage: image)).resizable().interpolation(.high).scaledToFit().padding(2)
+                Image(frame: FrameImage(cgImage: image)).resizable().interpolation(.high).scaledToFit().padding(2)
             } else if store.mark(mark) == nil {
                 Image(systemName: "questionmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.white.opacity(0.85))
             }

@@ -14,7 +14,7 @@
 //    mask layer's habit expect: the watermark's way in is its own disc, not a menu on +.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct WatermarkLayerRowView: View {
     let row: LayerRow
@@ -151,7 +151,7 @@ struct WatermarkAddDisc: View {
             Image(systemName: "signature").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.text)
                 .frame(width: 22, height: 22).background(Theme.card, in: Circle()).contentShape(Circle())
         }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
         .opacity(refusal == nil ? 1 : Theme.disabledOpacity)
         .disabled(refusal != nil)
         .help(refusal ?? L("Add Watermark"))

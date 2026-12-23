@@ -7,7 +7,7 @@
 
 import Observation
 import SwiftUI
-import UIKit
+import AppKit
 
 @MainActor
 enum MacLibraryUI {
@@ -25,11 +25,11 @@ extension CatalogSourcesStore: MacDevelopRefreshing {}
 
 // MARK: - Mac points
 
-/// The design's figures are Mac points (the HIG's). The app runs *scaled Catalyst mode*, where a window
-/// point is drawn at 77 % of a Mac's, so a Mac figure is written `pt(x)`.
+/// The design's figures are Mac points (the HIG's), and so are the window's: `scale` is 1. A Mac figure is still written
+/// `pt(x)`, which tells it from the develop page's own points (`InterfaceScale.padPoints`).
 @MainActor
 enum MacMetric {
-    static let scale: CGFloat = UIDevice.current.userInterfaceIdiom == .mac ? 1 : 0.77
+    static let scale: CGFloat = 1
     static func pt(_ mac: CGFloat) -> CGFloat { (mac / scale).rounded(.toNearestOrEven) }
     static func font(_ mac: CGFloat, _ weight: Font.Weight = .regular) -> Font { Theme.Font.ui(mac / scale, weight) }
 
@@ -265,7 +265,7 @@ final class MacLibraryBrowser {
     /// page (`MacLibraryPage`). While either is up the library's keys stand down.
     ///
     /// The import page is one *request* at a time (2026-11-05), and the cover is presented by it
-    /// (`fullScreenCover(item:)`, the flow's identity its id). A Boolean was not enough: asked again within
+    /// (`windowCover(item:)`, the flow's identity its id). A Boolean was not enough: asked again within
     /// the half second a Cancel's dismissal takes, SwiftUI reversed the dismissal and handed back the page
     /// just closed — its session closed, its first appearance done, so it took no drop and no picks — and
     /// that page's Cancel then closed nothing (measured on 2.1.3 itself: 5 of 7 asks 0–350 ms after a
@@ -280,7 +280,7 @@ final class MacLibraryBrowser {
             // plain Cancel leave it presented, not dismissing, with nothing asked — round 1's "stuck" page,
             // which until then only a new Import or drop let go of.
             if importRequest == nil, let old = oldValue, importShown != nil {
-                // One frame for SwiftUI's dismissal, then UIKit (`MacImportCover.closed`); the watchdog stays
+                // One frame for SwiftUI's dismissal, then the window's covers (`MacImportCover.closed`); the watchdog stays
                 // only as the last resort under that.
                 if importShown == old.id { MacImportCover.closed(old.id) }
                 watchLeavingPage(after: .milliseconds(1500))
@@ -296,9 +296,9 @@ final class MacLibraryBrowser {
         return nil
     }
     /// A closed page must not stay, nor hold the next one back for ever. A dismissal takes about half a
-    /// second; if the page has not said it has gone (`onDisappear`) after `delay`, UIKit is looked at: the
+    /// second; if the page has not said it has gone (`onDisappear`) after `delay`, the window is looked at: the
     /// closed page still standing (the cover SwiftUI let stand after Cancel, round 1's "stuck" page) is
-    /// taken down — that page's controller only (`MacImportCover`) — a page still going is given time,
+    /// taken down — that page only (`MacImportCover`) — a page still going is given time,
     /// and then the next is let through.
     private func watchLeavingPage(after delay: Duration) {
         guard let leaving = importShown else { return }
@@ -390,7 +390,7 @@ final class MacLibraryBrowser {
     /// Folded sections, closed tree rows and opened years, by id.
     var folded: Set<String> = []
     /// A text field has the keyboard: the arrows, Return and Delete are its.
-    var typing = false { didSet { if typing != oldValue { MacShortcutRegistry.shared.typingMayHaveChanged() } } }
+    var typing = false
     /// The search field's text, handed to the store's query a moment after the typing stops.
     var search = ""
 

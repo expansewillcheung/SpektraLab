@@ -26,7 +26,7 @@
 
 #if DEBUG
 import Foundation
-import UIKit
+import AppKit
 
 @MainActor
 enum MacEditPresetsCheck {
@@ -99,25 +99,17 @@ enum MacEditPresetsCheck {
     /// active, and SwiftUI's passes for a window that is not key come late (measured here: a row restored by Undo Delete
     /// drawn only when the capture laid the window out, 10 s on) — the same layout `MacWindowCapture` makes.
     static func shown() -> EditPresetsShown? {
-        // A layout alone did not do it (F7 read a star 3 s late); a draw after the screen's updates does, as the capture's
-        // does. At most every 0.4 s, into a 1 × 1 image.
+        // A layout alone did not do it (F7 read a star 3 s late); a draw with it does. At most every 0.4 s.
         if Date().timeIntervalSince(drawnAt) > 0.4 {
             drawnAt = Date()
-            for w in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows) where !w.isHidden {
-                w.setNeedsLayout(); w.layoutIfNeeded()
-                _ = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in
-                    w.drawHierarchy(in: w.bounds, afterScreenUpdates: true)
-                }
-            }
+            CheckWindow.layout()
         }
         return EditPresetsShown.last
     }
     private static var drawnAt = Date.distantPast
 
     static func dismissAll() {
-        for w in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows) {
-            w.rootViewController?.presentedViewController?.dismiss(animated: false)
-        }
+        CheckWindow.takeDown()
     }
 
     /// The steps of the frame's history, after every call sent before.
@@ -308,7 +300,7 @@ enum MacEditPresetsCheck {
         dismissAll()
         _ = await until(5) { MacImportDropCheck.covers().isEmpty }
         NotificationCenter.default.post(name: .spkDebugPresets, object: nil)
-        let up = await until(5) { MacImportDropCheck.covers().contains { $0.hasPrefix("PresentationHostingController") } }
+        let up = await until(5) { MacImportDropCheck.covers().contains("sheet") }
         await pause(0.6)
         NotificationCenter.default.post(name: MacDriver.presetApply, object: "Night")
         _ = await until(5) { pageB.edit.params.exposureCompensationEV == 1.7 }

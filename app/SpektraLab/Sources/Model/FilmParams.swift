@@ -169,15 +169,8 @@ struct FilmFrame: Identifiable, Hashable, Sendable {
         return cards
     }
 
-    /// The cards the page shows: the sheets on the Mac alone (a desktop's large
-    /// format; a build for any other platform does not offer them).
-    static var offered: [FilmFrame] {
-        #if targetEnvironment(macCatalyst)
-        return presets
-        #else
-        return presets.filter { !$0.isSheet }
-        #endif
-    }
+    /// The cards the page shows, the sheets (a desktop's large format) among them.
+    static var offered: [FilmFrame] { presets }
 
     static var all: [FilmFrame] { cine + still + sheet + [eight, max65] }
     static func named(_ id: String) -> FilmFrame { all.first { $0.id == id } ?? custom }

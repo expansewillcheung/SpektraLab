@@ -28,7 +28,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 @MainActor
 enum MacLUTCheck {
@@ -345,9 +345,7 @@ enum MacLUTCheck {
     private static func capture(_ session: OpenFrameSession, _ name: String) async {
         session.pageNavigation.open(.lut)
         try? await Task.sleep(for: .seconds(1))
-        for w in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows) where !w.isHidden {
-            w.setNeedsLayout(); w.layoutIfNeeded()
-        }
+        CheckWindow.layout()
         try? await Task.sleep(for: .milliseconds(300))
         MacWindowCapture.capture(named: name)
     }
@@ -458,6 +456,6 @@ enum MacLUTCheck {
         return out
     }
 
-    private static func write(_ image: CGImage, _ url: URL) { try? UIImage(cgImage: image).pngData()?.write(to: url) }
+    private static func write(_ image: CGImage, _ url: URL) { try? FrameImage(cgImage: image).pngData()?.write(to: url) }
 }
 #endif

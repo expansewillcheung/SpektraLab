@@ -49,7 +49,7 @@ enum MemoryProbe {
     /// it the pages of a Mac it is not running on.
     static func reading(free: UInt64, inactive: UInt64, purgeable: UInt64, wired: UInt64, compressed: UInt64,
                         footprint: UInt64) -> MemoryReading {
-        #if targetEnvironment(macCatalyst) || os(macOS)
+        #if os(macOS)
         let available = macAllowance(free: free, inactive: inactive, purgeable: purgeable, compressed: compressed)
         #else
         let available = appAvailable()

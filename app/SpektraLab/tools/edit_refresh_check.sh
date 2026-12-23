@@ -13,7 +13,7 @@
 # A run that prints nothing new for 120 s is killed and red.
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-out="$here/build/edit-refresh-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"; keep=0; selftest=0
+out="$here/build/edit-refresh-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"; keep=0; selftest=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) out=$2; shift 2 ;;

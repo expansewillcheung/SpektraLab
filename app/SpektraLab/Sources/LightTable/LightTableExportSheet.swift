@@ -3,8 +3,8 @@
 //  The owner, 2026-10-17: "allow the user to choose different exports … we click into the sharing,
 //  and we may choose this. Grey out options that's not selectable, particularly for the poster
 //  version." The table's *Share* opens this sheet; its button draws the picture offscreen and hands
-//  the **file** to Apple's share sheet (`UIActivityViewController`), so Save to Files keeps a PNG's
-//  transparency and its full size.
+//  the **file** to the system's share menu (`NSSharingServicePicker`), with *Save* in it, so the file saved
+//  keeps a PNG's transparency and its full size.
 //
 //      ┌ Share                                  ⓧ ┐   the app's sheet: `SheetHeader`, its plot colour
 //      │ 8 films · A4 (· Landscape)               │
@@ -26,11 +26,12 @@
 //    setting). While it draws, the note becomes the status line with the share done, and the
 //    button *Stop*; leaving the sheet stops it too.
 //
-//  Presented by UIKit over the table's page (`present`), dressed as `spkSheet` dresses the app's
-//  sheets, so the page itself changes only in its Share button's action.
+//  Presented by the table's page with SwiftUI's `.sheet` (`LightTablePane`), at `size`: a sheet on the Mac is as
+//  large as its content.
 
 import SwiftUI
-import UIKit
+import AppKit
+import UniformTypeIdentifiers
 
 extension LightTableExportKind {
     var title: String { self == .poster ? L("Poster") : L("Contact Sheet") }
@@ -44,8 +45,6 @@ struct LightTableExportSheet: View {
     let table: LightTableController
     /// Closes the sheet.
     let close: () -> Void
-    /// The file made, to the system's share sheet; `done(true)` once it was used, and the file goes.
-    let hand: (URL, @escaping (Bool) -> Void) -> Void
 
     enum Keys {
         static let kind = "lighttable.export.kind"
@@ -63,8 +62,10 @@ struct LightTableExportSheet: View {
     @State private var cancel: LightTableExportCancel?
     @State private var problem: String?
 
-    /// The sheet's height above the home indicator: `present`'s detent.
-    static let height: CGFloat = 470
+    /// The system's share menu, from over the button.
+    @State private var sharer = LightTableSharer()
+
+    static let size = CGSize(width: 560, height: 470)
 
     private var choice: LightTableExportChoice {
         LightTableExportChoice(kind: kind, style: style, format: format, shortEdge: LightTableExportPlan.clampShortEdge(shortEdge))
@@ -78,8 +79,7 @@ struct LightTableExportSheet: View {
                 cancel?.cancel()
                 close()
             }
-            // On a host on its side the sheet is shorter than its rows: they scroll, the button stays
-            // at the foot. Upright they fit, and nothing moves.
+            // Should the rows be taller than the sheet (a longer language) they scroll, and the button stays at the foot.
             ScrollView {
                 VStack(spacing: 0) {
                     SegmentedSwitch(options: LightTableExportKind.allCases, selection: $kind, title: \.title, height: 32, track: Theme.card)
@@ -129,11 +129,14 @@ struct LightTableExportSheet: View {
             }
             .glassControls()
             .padding(.horizontal, Theme.Metric.margin)
+            .background(ShareAnchor(sharer: sharer))
             .padding(.bottom, SheetLayout.buttonBottom)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
         .background(Theme.sheet.ignoresSafeArea())
-        .ignoresSafeArea(edges: .bottom)
+        .background {
+            Button(L("Cancel")) { cancel?.cancel(); close() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
+        }
         .foregroundStyle(Theme.text)
         .appColorScheme()
         .onDisappear { cancel?.cancel() }
@@ -246,9 +249,10 @@ struct LightTableExportSheet: View {
                 }
                 progress = nil
                 cancel = nil
-                hand(made.url) { used in
-                    try? FileManager.default.removeItem(at: made.url.deletingLastPathComponent())
-                    if used { close() }
+                sharer.share(made.url) { used in
+                    // One that was used is left to the temporary folder: a copy on the pasteboard, a message being
+                    // sent, still read it.
+                    if used { close() } else { try? FileManager.default.removeItem(at: made.url.deletingLastPathComponent()) }
                 }
             } catch {
                 progress = nil
@@ -263,47 +267,95 @@ struct LightTableExportSheet: View {
     }
 }
 
-// MARK: - presenting it
+// MARK: - handing the file over
 
+/// The system's share menu for one file, with *Save* in it.
 @MainActor
-enum LightTableExportPresenter {
-    private final class Holder { weak var host: UIViewController? }
+final class LightTableSharer: NSObject, NSSharingServicePickerDelegate, NSSharingServiceDelegate {
+    /// What the menu opens over.
+    fileprivate weak var anchor: NSView?
+    private var picker: NSSharingServicePicker?
+    /// The menu's own *Save*, which says itself when it is done.
+    private var saver: NSSharingService?
+    private var file: URL?
+    private var done: ((Bool) -> Void)?
 
-    /// The sheet over whatever is in front: the table's page.
-    static func present(_ table: LightTableController, onClose: (() -> Void)? = nil) {
-        guard let top = topController() else { return }
-        let holder = Holder()
-        let sheet = LightTableExportSheet(
-            table: table,
-            close: { holder.host?.dismiss(animated: true) },
-            hand: { url, done in share(url, over: holder.host, done) })
-        let host = UIHostingController(rootView: sheet)
-        holder.host = host
-        host.overrideUserInterfaceStyle = .dark
-        host.view.backgroundColor = UIColor(Theme.sheet)
-        host.modalPresentationStyle = .pageSheet
-        if let s = host.sheetPresentationController {
-            s.detents = [.custom(identifier: .init("lighttable.export")) { ctx in min(LightTableExportSheet.height, ctx.maximumDetentValue) }]
-            s.preferredCornerRadius = Theme.Metric.sheetRadius
-            s.prefersGrabberVisible = false            // `SheetHeader` draws the drawing's own
+    /// `done(true)` once the file was shared or saved, `done(false)` when it was not.
+    func share(_ url: URL, _ done: @escaping (Bool) -> Void) {
+        guard let anchor, anchor.window != nil else { done(false); return }
+        file = url
+        self.done = done
+        let p = NSSharingServicePicker(items: [url])
+        p.delegate = self
+        picker = p
+        p.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
+    }
+
+    private func finish(_ used: Bool) {
+        let done = self.done
+        self.done = nil
+        picker = nil
+        saver = nil
+        file = nil
+        done?(used)
+    }
+
+    /// A copy where the person says.
+    private func save() {
+        guard let file, let window = anchor?.window else { finish(false); return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = file.lastPathComponent
+        if let type = UTType(filenameExtension: file.pathExtension) { panel.allowedContentTypes = [type] }
+        panel.canCreateDirectories = true
+        panel.beginSheetModal(for: window) { [weak self] answer in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                guard answer == .OK, let to = panel.url else { self.finish(false); return }
+                do {
+                    try? FileManager.default.removeItem(at: to)         // the panel has asked before replacing it
+                    try FileManager.default.copyItem(at: file, to: to)
+                    self.finish(true)
+                } catch {
+                    NSAlert(error: error).beginSheetModal(for: window) { _ in }
+                    self.finish(false)
+                }
+            }
         }
-        top.present(host, animated: true)
     }
 
-    /// Apple's share sheet with the file, over the export sheet.
-    static func share(_ url: URL, over host: UIViewController?, _ done: @escaping (Bool) -> Void) {
-        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        sheet.completionWithItemsHandler = { _, completed, _, _ in done(completed) }
-        guard let over = host ?? topController() else { done(false); return }
-        sheet.popoverPresentationController?.sourceView = over.view
-        over.present(sheet, animated: true)
+    // MARK: the menu's own calls
+
+    func sharingServicePicker(_ sharingServicePicker: NSSharingServicePicker, sharingServicesForItems items: [Any],
+                              proposedSharingServices proposedServices: [NSSharingService]) -> [NSSharingService] {
+        let image = NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: nil) ?? NSImage()
+        let save = NSSharingService(title: L("Save"), image: image, alternateImage: nil) { [weak self] in
+            MainActor.assumeIsolated { self?.save() }
+        }
+        saver = save
+        return [save] + proposedServices
     }
 
-    static func topController() -> UIViewController? {
-        let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows).first { $0.isKeyWindow }
-        var top = window?.rootViewController
-        while let next = top?.presentedViewController { top = next }
-        return top
+    func sharingServicePicker(_ sharingServicePicker: NSSharingServicePicker,
+                              delegateFor sharingService: NSSharingService) -> NSSharingServiceDelegate? {
+        sharingService === saver ? nil : self
     }
+
+    func sharingServicePicker(_ sharingServicePicker: NSSharingServicePicker, didChoose service: NSSharingService?) {
+        if service == nil { finish(false) }         // put away with nothing chosen
+    }
+
+    func sharingService(_ sharingService: NSSharingService, didShareItems items: [Any]) { finish(true) }
+
+    func sharingService(_ sharingService: NSSharingService, didFailToShareItems items: [Any], error: Error) { finish(false) }
+}
+
+/// The view the share menu opens over: the button's place.
+private struct ShareAnchor: NSViewRepresentable {
+    let sharer: LightTableSharer
+    func makeNSView(context: Context) -> NSView {
+        let v = NSView()
+        sharer.anchor = v
+        return v
+    }
+    func updateNSView(_ view: NSView, context: Context) { sharer.anchor = view }
 }

@@ -23,8 +23,8 @@
 //  7. what a paste onto pictures not open says (`MacLibraryActions.notice`), that each one's preview is
 //     developed again of the pasted edit with nothing opened, and none for the frame open in 冲洗 (2026-11-05),
 //     and that ⌘C in 冲洗 copies the page's settings with the picture's shape;
-//  8. selectable text (Info's rows, `.textSelection(.enabled)`): what Catalyst makes of it, and that with
-//     it first and nothing selected ⌘C is still Copy Settings;
+//  8. selectable text (Info's rows, `.textSelection(.enabled)`): what AppKit has of it, that with
+//     it first and nothing selected ⌘C is still Copy Settings, and that with words selected ⌘C copies the words;
 //  9. with `--clipboard-check-many <n>`: n more never-opened pictures (copies of the first wide one) all
 //     chosen and pasted onto at once — above `CatalogSourcesStore.carryLimit` every one of them gets its frame,
 //     every one's preview is queued, the main thread's lag is measured while they are fed to the queue and
@@ -33,7 +33,7 @@
 //  Not in a release build.
 
 #if DEBUG
-import UIKit
+import AppKit
 
 @MainActor
 enum MacClipboardCheck {
@@ -79,12 +79,12 @@ enum MacClipboardCheck {
     /// Each responder from the first, and what it says to `action`: where an Edit action goes, or stops.
     private static func chain(_ action: Selector) -> [String] {
         var out: [String] = []
-        var r = UIResponder.spkFirstResponder
+        var r = NSResponder.spkFirstResponder
         while let x = r, out.count < 40 {
-            out.append("\(String(reflecting: type(of: x)).prefix(90)) can=\(x.canPerformAction(action, withSender: nil)) target=\(x.target(forAction: action, withSender: nil).map { "\(type(of: $0))" } ?? "nil")")
-            r = x.next
+            out.append("\(String(reflecting: type(of: x)).prefix(90)) can=\(x.responds(to: action))")
+            r = x.nextResponder
         }
-        if let d = UIApplication.shared.delegate { out.append("delegate \(String(reflecting: type(of: d))) ours=\(d is AppDelegate) can=\((d as? UIResponder)?.canPerformAction(action, withSender: nil) ?? false)") }
+        out.append("target \(NSApp.target(forAction: action).map { String(reflecting: type(of: $0)) } ?? "nil")")
         return out
     }
 
@@ -102,22 +102,28 @@ enum MacClipboardCheck {
         return a[i + 1]
     }
 
-    /// Views that may hold selectable text: text views and fields, and anything with a text interaction.
-    private static func selectable(in view: UIView, into out: inout [UIView]) {
-        let name = String(describing: type(of: view))
-        let texty = view.interactions.contains { i in
-            let n = String(describing: type(of: i))
-            return n.contains("TextInteraction") || n.contains("TextSelection") || n.contains("EditMenu")
+    /// Views that hold selectable text and can have the keys: text views and fields, and SwiftUI's own of either kind.
+    private static func selectable() -> [NSView] {
+        CheckWindow.tree(CheckWindow.content).filter { v in
+            guard !v.isHiddenOrHasHiddenAncestor else { return false }
+            if let text = v as? NSText { return text.isSelectable && !text.isEditable }
+            if let field = v as? NSTextField { return field.isSelectable && !field.isEditable }
+            return v is NSTextInputClient && v.acceptsFirstResponder && v.responds(to: #selector(NSText.copy(_:)))
         }
-        if view is UITextView || view is UITextField || texty || (name.contains("Text") && !(view is UILabel) && view.canBecomeFirstResponder) {
-            out.append(view)
-        }
-        for v in view.subviews { selectable(in: v, into: &out) }
     }
 
-    private static func describe(_ v: UIView) -> String {
-        "\(String(reflecting: type(of: v)).prefix(80)) first=\(v.canBecomeFirstResponder) copy=\(v.canPerformAction(#selector(UIResponder.copy(_:)), withSender: nil)) "
-            + "interactions=\(v.interactions.map { String(describing: type(of: $0)) }) text=\(((v as? UITextView)?.text ?? "").prefix(30))"
+    private static func describe(_ v: NSView) -> String {
+        "\(String(reflecting: type(of: v)).prefix(80)) first=\(v.acceptsFirstResponder) copy=\(v.responds(to: #selector(NSText.copy(_:)))) "
+            + "text=\(((v as? NSText)?.string ?? (v as? NSTextField)?.stringValue ?? "").prefix(30))"
+    }
+
+    /// What the person's clipboard holds, to put back.
+    private static func kept(_ board: NSPasteboard) -> [NSPasteboardItem] {
+        (board.pasteboardItems ?? []).map { item in
+            let copy = NSPasteboardItem()
+            for type in item.types { if let data = item.data(forType: type) { copy.setData(data, forType: type) } }
+            return copy
+        }
     }
 
     private static func choose(_ rows: [MacImage]) {
@@ -171,8 +177,8 @@ enum MacClipboardCheck {
             library.clipboard = nil
             choose([store.images.first { $0.id == upright.id } ?? upright])
             await settle()
-            let responder = UIResponder.spkFirstResponder.map { String(describing: type(of: $0)) } ?? "none"
-            let copied = send(#selector(UIResponder.copy(_:)))
+            let responder = NSResponder.spkFirstResponder.map { String(describing: type(of: $0)) } ?? "none"
+            let copied = send(#selector(NSText.copy(_:)))
             r.note("⌘C on the upright picture", ["first_responder": responder, "sent": copied, "size": "\(frame.originalSize.width)x\(frame.originalSize.height)",
                                                 "turn": library.frame(source)?.edit.filmEdge.turn ?? -1,
                                                 "clip_groups": library.clipboard.map { $0.groups.map(\.rawValue).sorted() } ?? []])
@@ -185,7 +191,7 @@ enum MacClipboardCheck {
             // 3. Two wide pictures that have never been opened: ⌘V.
             choose([wide, wide2])
             await settle()
-            let pasted = send(#selector(UIResponder.paste(_:)))
+            let pasted = send(#selector(NSText.paste(_:)))
             _ = await wait(15) { store.images.filter { [wide.id, wide2.id].contains($0.id) }.allSatisfy { $0.develop != nil } }
             await settle()
             let targets = try await store.frames(for: [wide.id, wide2.id], focus: nil).frames
@@ -219,7 +225,7 @@ enum MacClipboardCheck {
             // 4. 冲洗 on the second upright one, the wide one's settings copied first in 图库.
             choose([store.images.first { $0.id == wide.id } ?? wide])
             await settle()
-            _ = send(#selector(UIResponder.copy(_:)))
+            _ = send(#selector(NSText.copy(_:)))
             r.check(library.clipboard?.settings.filmEdge.turn == 0, "copied from the wide picture: across")
             try await store.openInDevelop([upright2.id], focus: upright2.id)
             let opened = await wait(20) { MacShellBar.shared.develop.flatMap { model.openSession($0.frameID) } != nil }
@@ -228,13 +234,13 @@ enum MacClipboardCheck {
             }
             await settle(1.5)
             let undoBefore = session.canUndo
-            r.note("the chain for paste: in 冲洗", ["chain": chain(#selector(UIResponder.paste(_:))),
-                                                   "registry": MacShortcutRegistry.shared.canPerformStandard(#selector(UIResponder.paste(_:)))])
+            r.note("the chain for paste: in 冲洗", ["chain": chain(#selector(NSText.paste(_:))),
+                                                   "registry": MacShortcutRegistry.shared.canPerformStandard(#selector(NSText.paste(_:)))])
             // Edit's paste: down the chain alone, as the system's item sent it before (2026-11-05): no one.
-            let chainAlone = UIApplication.shared.sendAction(#selector(UIResponder.paste(_:)), to: nil, from: nil, for: nil)
-            let paged = send(#selector(UIResponder.paste(_:)))
+            let chainAlone = MacEditCommands.send(#selector(NSText.paste(_:)))
+            let paged = send(#selector(NSText.paste(_:)))
             await settle()
-            r.note("⌘V in 冲洗 on the open upright picture", ["sent": paged, "chain_alone_reached": chainAlone, "first_responder": UIResponder.spkFirstResponder.map { String(describing: type(of: $0)) } ?? "none",
+            r.note("⌘V in 冲洗 on the open upright picture", ["sent": paged, "chain_alone_reached": chainAlone, "first_responder": NSResponder.spkFirstResponder.map { String(describing: type(of: $0)) } ?? "none",
                                                              "selection": MacLibraryBrowser.shared.selection.count,
                                                              "turn": session.edit.filmEdge.turn, "active": session.edit.filmEdge.active,
                                                              "undo_before": undoBefore, "undo_after": session.canUndo])
@@ -244,7 +250,7 @@ enum MacClipboardCheck {
             r.check(model.scheduler.snapshot(frameID: session.frameID, where: { $0.kind == .importDevelop && $0.tier != .full }) == nil,
                     "the open frame gets no preview develop of the library's: its page develops it")
             // ⌘C on the open page: its settings, with the picture's shape (the session's copy).
-            let pageCopied = send(#selector(UIResponder.copy(_:)))
+            let pageCopied = send(#selector(NSText.copy(_:)))
             let upright2Size = session.frame?.originalSize ?? PixelSize(width: 0, height: 0)
             r.note("⌘C in 冲洗", ["sent": pageCopied, "copier": MacEditCommands.copier.map { String(describing: type(of: $0)) } ?? "none",
                                   "turn": library.clipboard?.settings.filmEdge.turn ?? -1, "aspect": library.clipboard?.sourceAspect ?? -1])
@@ -256,19 +262,18 @@ enum MacClipboardCheck {
             // 冲洗's Presets (the bar's menu, as `--mac-drive presets` presses it): its sheet opens, with the
             // app's objects (2026-11-05: it ended the app, "No Observable object of type AppServices found").
             NotificationCenter.default.post(name: .spkDebugPresets, object: nil)
-            let presetsUp = await wait(5) { MacImportDropCheck.covers().contains { $0.hasPrefix("PresentationHostingController") } }
+            let presetsUp = await wait(5) { MacImportDropCheck.covers().contains("sheet") }
             r.note("冲洗's Presets", ["presented": MacImportDropCheck.covers()])
             r.check(presetsUp, "冲洗's Presets opens its sheet")
-            for w in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows) {
-                w.rootViewController?.presentedViewController?.dismiss(animated: false)
-            }
+            CheckWindow.takeDown()
             _ = await wait(5) { MacImportDropCheck.covers().isEmpty }
 
             // 5. A field being edited keeps Edit's Copy and Paste.
             library.clipboard = nil
             MacLibraryBrowser.shared.typing = true
             await settle()
-            let refused = !send(#selector(UIResponder.copy(_:))) && library.clipboard == nil
+            _ = send(#selector(NSText.copy(_:)))
+            let refused = library.clipboard == nil
             MacLibraryBrowser.shared.typing = false
             r.note("⌘C while a field is edited", ["copied_settings": library.clipboard != nil])
             r.check(refused, "while a field is edited ⌘C is not Copy Settings")
@@ -312,33 +317,39 @@ enum MacClipboardCheck {
             choose([store.images.first { $0.id == upright.id } ?? upright])
             MacLibraryBrowser.shared.navigator = .info
             await settle(1.5)
-            var found: [UIView] = []
-            if let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first {
-                selectable(in: window, into: &found)
-            }
+            let found = selectable()
             let probe = found.prefix(12).map(describe)
             r.note("selectable text in Info", ["views": probe, "count": found.count, "copier": MacEditCommands.copier.map { String(describing: type(of: $0)) } ?? "none",
                                                "appkit": MacAppKitEdit.keyWindowFacts])
             r.check(MacEditCommands.copier == nil, "with nothing selected no responder copies, so ⌘C is Copy Settings")
-            // SwiftUI's selectable text on Catalyst (measured 2026-11-05): a `TextSelectionInteractionView`
-            // with UIKit's text interactions, a UITextInput that can be first responder and that says it can
-            // copy with nothing selected. Its document reads empty from here (the text is SwiftUI's until a
-            // person's drag selects in it), so a selection cannot be made by a check: made first with
-            // nothing selected, ⌘C must still be Copy Settings. A drag's selection is copied as the chain's
-            // (`MacEditCommands.copier`); that needs a person's drag in an active window.
-            if let view = found.first(where: { $0 is UITextInput }) {
-                let became = view.becomeFirstResponder()
+            // Made first with nothing selected, ⌘C must still be Copy Settings; with words selected in it, ⌘C copies the
+            // words and the settings' clipboard is left (`MacEditCommands.copier`).
+            if let view = found.first, let window = view.window {
+                let became = window.makeFirstResponder(view)
                 await settle(0.3)
+                // A field's words are its editor's; both come with the words selected or not, as AppKit likes.
+                let text = window.firstResponder as? NSText
+                text?.selectedRange = NSRange(location: 0, length: 0)
                 let emptyCopier = MacEditCommands.copier
-                let canCopy = view.canPerformAction(#selector(UIResponder.copy(_:)), withSender: nil)
-                let copied = send(#selector(UIResponder.copy(_:)))
-                r.note("selectable text first, nothing selected", ["became_first": became,
-                                                                   "first": UIResponder.spkFirstResponder.map { String(describing: type(of: $0)) } ?? "none",
-                                                                   "can_copy": canCopy, "copier": emptyCopier.map { String(describing: type(of: $0)) } ?? "none",
+                let copied = send(#selector(NSText.copy(_:)))
+                r.note("selectable text first, nothing selected", ["became_first": became, "first": CheckWindow.firstResponder,
+                                                                   "copier": emptyCopier.map { String(describing: type(of: $0)) } ?? "none",
                                                                    "settings_copied_from": library.clipboard?.sourceName ?? "-"])
-                r.check(became && canCopy, "Info's selectable text can be first and says it can copy")
+                r.check(became, "Info's selectable text can be first")
                 r.check(emptyCopier == nil && copied && library.clipboard?.sourceName != "check",
                         "with it first and nothing selected ⌘C is still Copy Settings")
+                if let text, !text.string.isEmpty {
+                    let board = NSPasteboard.general, was = kept(board)
+                    library.clipboard = nil
+                    text.selectAll(nil)
+                    _ = send(#selector(NSText.copy(_:)))
+                    let words = board.string(forType: .string)
+                    r.note("selectable text first, all of it selected", ["copied": words ?? "-"])
+                    r.check(words == text.string && library.clipboard == nil, "with words selected ⌘C copies the words, not the settings")
+                    board.clearContents()
+                    if !was.isEmpty { board.writeObjects(was) }
+                }
+                window.makeFirstResponder(nil)
                 MacKeyFocus.shared.takeKeys()
                 await settle()
             } else {

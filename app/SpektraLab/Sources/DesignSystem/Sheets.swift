@@ -2,9 +2,8 @@
 //
 //  The drawings' sheet (`sheet_top` in gen_flow.py): the plot colour, 26 pt top
 //  corners, a grabber, a 19 pt title with an optional line under it, a close
-//  button — over a 0.62 black scrim. On the host it is a real `.sheet`, so it
-//  drags, dismisses and avoids the keyboard as the operating system sheets do; `spkSheet`
-//  dresses it. `SheetStage` draws the same content the way the drawing shows
+//  button — over a 0.62 black scrim. It is a real `.sheet`, a window over the page; `spkSheet`
+//  dresses it and says its size (`SheetSize`). `SheetStage` draws the same content the way the drawing shows
 //  it, over a page and a scrim, for the snapshot harness and nothing else.
 
 import SwiftUI
@@ -52,16 +51,15 @@ struct SheetHeader: View {
 
 private struct SpkSheetModifier<Item: Identifiable, SheetContent: View>: ViewModifier {
     @Binding var item: Item?
-    let detents: Set<PresentationDetent>
+    let detents: Set<SheetSize>
     @ViewBuilder var sheet: (Item) -> SheetContent
 
     func body(content: Content) -> some View {
         content.sheet(item: $item) { item in
             sheet(item)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .presentationDetents(detents)
-                .presentationDragIndicator(.hidden)          // `SheetHeader` draws the drawing's own
-                .presentationCornerRadius(Theme.Metric.sheetRadius)
+                .sheetSized(.tallest(detents))
+                .controlDefaults()
                 .presentationBackground(Theme.sheet)
                 .appColorScheme()
         }
@@ -73,10 +71,37 @@ extension View {
     /// draws it; `.large` for the tall ones (Export, Copy Settings).
     func spkSheet<Item: Identifiable, SheetContent: View>(
         item: Binding<Item?>,
-        detents: Set<PresentationDetent> = [.large],
+        detents: Set<SheetSize> = [.large],
         @ViewBuilder content: @escaping (Item) -> SheetContent
     ) -> some View {
         modifier(SpkSheetModifier(item: item, detents: detents, sheet: content))
+    }
+}
+
+extension View {
+    /// What a plain control is on the app's pages: a word or a glyph with no bezel, a switch, a field with no box, a
+    /// menu that shows its own label. AppKit's defaults are a push button, a check box, a bordered field and a pop-up
+    /// button. A control's own style still wins. Set at the root and on every cover (`appEnvironment`), and on a sheet.
+    func controlDefaults() -> some View {
+        buttonStyle(.borderless)
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .toggleStyle(.switch)
+            .textFieldStyle(.plain)
+            .focusEffectDisabled()
+    }
+}
+
+/// A form on one of the app's sheets. The sheet is drawn in the drawings' points (`InterfaceScale.sheet`) and AppKit's
+/// own text sizes are Mac points: left alone they came out at 0.77 of themselves.
+enum SheetForm {
+    static let body = Font.system(size: 13 / InterfaceScale.sheet)
+    static let caption = Font.system(size: 11 / InterfaceScale.sheet)
+}
+
+extension View {
+    func sheetForm() -> some View {
+        formStyle(.grouped).scrollContentBackground(.hidden).font(SheetForm.body).controlSize(.large)
     }
 }
 

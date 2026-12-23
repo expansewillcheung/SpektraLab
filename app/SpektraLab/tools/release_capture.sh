@@ -24,7 +24,7 @@ swiftc -O "$here/tools/post_keys.swift" -o "$here/build/tools/post_keys" 2> /dev
 out="$here/build/masks-check/captures"
 mkdir -p "$out"; rm -f "$out"/release-*
 source "$here/tools/check_app.sh"
-check_app_isolate "$here/build/DerivedData/Build/Products/Release-maccatalyst/SpektraLab.app" || exit 2
+check_app_isolate "$here/build/DerivedData/Build/Products/Release/SpektraLab.app" || exit 2
 home=$(mktemp -d "${TMPDIR:-/tmp}/release-capture.XXXXXX")
 suite="spk.release-capture.$(basename "$home")"
 mkdir -p "$home/in"

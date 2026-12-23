@@ -12,7 +12,7 @@
 //  (`PadDevelopPage`). Every act one step of Undo (`RepairActs`).
 
 import SwiftUI
-import UIKit
+import AppKit
 
 // MARK: - the row
 
@@ -150,7 +150,7 @@ struct RepairPage: View {
             .frame(maxWidth: .infinity, alignment: .top)
             .padding(.bottom, 12)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .accessibilityIdentifier("layers.page")
     }
 

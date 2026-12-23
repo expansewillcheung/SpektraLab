@@ -16,12 +16,13 @@
 //  its contrast.
 //
 //  Kept as `ui.background.dark` / `ui.background.light` ("#RRGGBB", absent for the default). The colour
-//  providers read the chosen grounds from here (`chosen`) on whatever thread draws; a change bumps a trait
-//  of every window (`AppGroundTrait`), which UIKit and SwiftUI take as a change of colour appearance, so
-//  every page redraws at once, its state kept. An reference device never reads any of this (`Theme.tone`).
+//  providers read the chosen grounds from here (`chosen`) on whatever thread draws. A change is a new `generation`,
+//  which every token that follows the ground reads as it is asked for (`Theme.ground`), so every view that drew with
+//  one is drawn again at once, its state kept, with colours made anew.
 
 import SwiftUI
-import UIKit
+import AppKit
+import Observation
 import os
 
 enum AppBackground {
@@ -85,14 +86,25 @@ enum AppBackground {
     /// Read by the colour providers wherever they run; written on the main thread.
     static let chosen = OSAllocatedUnfairLock(initialState: Grounds(.standard))
 
-    /// Every window's colours asked again: a new value of `AppGroundTrait` on each scene.
-    @MainActor private static func redraw() {
-        generation += 1
-        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-            scene.traitOverrides[AppGroundTrait.self] = generation
+    /// Every view that draws with a ground drawn again.
+    @MainActor private static func redraw() { change.bump() }
+    private static let change = Change()
+
+    /// How often a ground has been chosen. Read in a view's body, the view is drawn again at the next; any thread.
+    static var generation: Int { change.generation }
+
+    /// `Observable` by hand: the macro's class is one thread's, and a colour is asked for from any.
+    private final class Change: Observable, @unchecked Sendable {
+        private let registrar = ObservationRegistrar()
+        private let count = OSAllocatedUnfairLock(initialState: 0)
+        var generation: Int {
+            registrar.access(self, keyPath: \.generation)
+            return count.withLock { $0 }
+        }
+        func bump() {
+            registrar.withMutation(of: self, keyPath: \.generation) { count.withLock { $0 += 1 } }
         }
     }
-    @MainActor private static var generation = 0
 
     // MARK: hex
 
@@ -110,10 +122,11 @@ enum AppBackground {
 
     /// A `Color`'s sRGB value (what a colour picker hands back).
     static func hex(of color: Color) -> UInt32 {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        let ui = UIColor(color)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
+        let ui = NSColor(color)
         let srgb = ui.cgColor.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)
-        if let c = srgb?.components, c.count >= 3 { r = c[0]; g = c[1]; b = c[2] } else { ui.getRed(&r, green: &g, blue: &b, alpha: &a) }
+        if let c = srgb?.components, c.count >= 3 { r = c[0]; g = c[1]; b = c[2] }
+        else if let c = ui.usingColorSpace(.sRGB) { r = c.redComponent; g = c.greenComponent; b = c.blueComponent }
         func byte(_ x: CGFloat) -> UInt32 { UInt32((min(max(x, 0), 1) * 255).rounded()) }
         return byte(r) << 16 | byte(g) << 8 | byte(b)
     }
@@ -184,12 +197,4 @@ enum AppBackground {
             return enc(r) << 16 | enc(g) << 8 | enc(bl)
         }
     }
-}
-
-/// A trait whose only job is to change when a ground is chosen: UIKit takes it as a change of colour
-/// appearance and asks every dynamic colour again, SwiftUI's with them (`AppBackground.redraw`).
-struct AppGroundTrait: UITraitDefinition {
-    static let defaultValue = 0
-    static let affectsColorAppearance = true
-    static let name = "SpektraLabGround"
 }

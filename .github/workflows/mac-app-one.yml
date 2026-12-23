@@ -38,7 +38,7 @@ jobs:
           sudo xcode-select -s "$x"
           sw_vers; xcodebuild -version; swift --version
           xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
-      - name: Engine for Mac Catalyst
+      - name: Engine
         run: |
           app/SpektraLab/tools/build_engine_mac.sh
           # An archive of this Mac's GPU is of no use on another; the engine does without one.
@@ -51,7 +51,7 @@ jobs:
           python3 gen_project.py --brand Silverbath --version 0.1.0 --build "$GITHUB_RUN_NUMBER" \
             --update-feed "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/mac.json"
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Release \
-            -destination 'generic/platform=macOS,variant=Mac Catalyst' \
+            -destination 'generic/platform=macOS' \
             -IDEBuildingContinueBuildingAfterErrors=YES -derivedDataPath build/DerivedData build > build/app.log 2>&1 \
             || { grep -E "error:" build/app.log | sort -u | sed "s|$PWD/||" | head -150; exit 1; }
       - name: Pack
@@ -59,7 +59,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/out"; mkdir -p "$out/parts"; cd app/SpektraLab
           cp -R build/engine-macosx/EngineResources "$out/parts/"
-          app=build/DerivedData/Build/Products/Release-maccatalyst/SpektraLab.app
+          app=build/DerivedData/Build/Products/Release/SpektraLab.app
           if [ "${{ steps.app.outcome }}" = success ]; then
             codesign --verify --deep --strict --verbose=2 "$app"
             ditto "$app" "$RUNNER_TEMP/Silverbath.app"
@@ -129,15 +129,40 @@ jobs:
       # `[asan]` in the commit's message: with AddressSanitizer, which stops the app at the first bad read or write.
       - name: App (Debug)
         id: debug
-        if: always() && steps.app.outcome == 'success' && steps.checks.outputs.ids != ''
+        if: always() && steps.app.outcome == 'success' && (steps.checks.outputs.ids != '' || contains(github.event.head_commit.message, '[pages]'))
         working-directory: app/SpektraLab
         run: |
           python3 gen_project.py
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-            -destination 'platform=macOS,variant=Mac Catalyst' -quiet ${{ contains(github.event.head_commit.message, '[asan]') && '-enableAddressSanitizer YES' || '' }} \
+            -destination 'platform=macOS' -quiet ${{ contains(github.event.head_commit.message, '[asan]') && '-enableAddressSanitizer YES' || '' }} \
             -derivedDataPath build/DerivedData build
+      # `[pages]`: every page's picture, by the tour and a few launches of their own. `[before]`: the same of the last
+      # Catalyst release, for setting side by side.
+      - name: Pages
+        if: always() && steps.debug.outcome == 'success' && contains(github.event.head_commit.message, '[pages]')
+        continue-on-error: true
+        working-directory: app/SpektraLab
+        run: tools/look.sh build/DerivedData/Build/Products/Debug/SpektraLab.app build/shots/native
+      - name: The Catalyst release's pages
+        if: always() && contains(github.event.head_commit.message, '[before]')
+        continue-on-error: true
+        working-directory: app/SpektraLab
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/before"; mkdir -p "$d/mnt"
+          gh release download v0.1.0-beta.1 --pattern '*.dmg' --dir "$d"
+          hdiutil attach -nobrowse -readonly -mountpoint "$d/mnt" "$d"/*.dmg
+          tools/look.sh "$(ls -d "$d"/mnt/*.app | head -1)" build/shots/before
+      - if: always() && contains(github.event.head_commit.message, '[pages]')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-${{ inputs.mac }}
+          path: app/SpektraLab/build/shots
+          if-no-files-found: ignore
+          retention-days: 14
       - name: In-app checks
-        if: always() && steps.debug.outcome == 'success'
+        if: always() && steps.debug.outcome == 'success' && steps.checks.outputs.ids != ''
         env:
           CHECKS: ${{ steps.checks.outputs.ids }}
           QUIET_FACTOR: ${{ contains(github.event.head_commit.message, '[asan]') && '10' || '3' }}

@@ -38,7 +38,7 @@
 #if DEBUG
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 
 @MainActor
@@ -630,14 +630,7 @@ enum MacExportCheck {
 
     /// The page in front, drawn as the window holds it, to `<dir>/<name>.png`.
     static func snapshot(_ name: String, out: URL) {
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
-              let window = scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first else { return }
-        var top = window.rootViewController
-        while let next = top?.presentedViewController { top = next }
-        guard let view = top?.view, view.bounds.width > 0 else { return }
-        let picture = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
-            _ = view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
-        }
+        guard let picture = CheckWindow.page().map({ FrameImage(cgImage: $0) }) else { return }
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         try? picture.pngData()?.write(to: out.appending(path: "\(name).png"))
     }

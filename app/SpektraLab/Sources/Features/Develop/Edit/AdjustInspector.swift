@@ -118,7 +118,7 @@ struct AdjustStrip: View {
                 }
                 .padding(.horizontal, 16)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .accessibilityIdentifier("adjust.strip")
         }
     }
@@ -196,11 +196,11 @@ struct AdjustToolBar: View {
         switch tool {
         case .tone:
             menu(state.tone.title) {
-                Picker(L("Tone"), selection: $state.tone) { ForEach(TonePage.allCases) { Text($0.title).tag($0) } }
+                Picker(L("Tone"), selection: $state.tone) { ForEach(TonePage.allCases) { Text($0.title).tag($0) } }.pickerStyle(.inline)
             }
         case .curve:
             menu(state.curveMode.title) {
-                Picker(L("Curve"), selection: $state.curveMode) { ForEach(CurveMode.allCases) { Text($0.title).tag($0) } }
+                Picker(L("Curve"), selection: $state.curveMode) { ForEach(CurveMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.inline)
             }
         default:
             Text(tool.title).font(Theme.Font.ui(15, .semibold)).lineLimit(1).minimumScaleFactor(0.75)

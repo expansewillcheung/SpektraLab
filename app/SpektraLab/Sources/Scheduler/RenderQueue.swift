@@ -120,7 +120,7 @@ final class RenderQueue {
     /// (`MemoryProbe`: it lags by up to ~2 s); then 1.5 s more, ten of the 0.15 s re-plans a waiting queue makes,
     /// for the host's own compressor to answer. Nil: never (off the Mac, where the allowance is the OS's own).
     @ObservationIgnored var forceAnywayAfter: Double? = {
-        #if targetEnvironment(macCatalyst) || os(macOS)
+        #if os(macOS)
         return 5.0
         #else
         return nil

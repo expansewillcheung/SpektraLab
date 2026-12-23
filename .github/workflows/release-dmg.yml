@@ -49,7 +49,7 @@ jobs:
           xcodebuild -version
           xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
 
-      - name: Engine for Mac Catalyst
+      - name: Engine
         run: |
           app/SpektraLab/tools/build_engine_mac.sh
           # An archive of an Intel Mac's GPU is of no use on another; the engine does without one.
@@ -65,13 +65,13 @@ jobs:
             --version "${VERSION%%-*}" --build "$GITHUB_RUN_NUMBER" \
             --update-feed "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/mac.json"
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Release \
-            -destination 'generic/platform=macOS,variant=Mac Catalyst' -jobs 3 -quiet \
+            -destination 'generic/platform=macOS' -jobs 3 -quiet \
             -derivedDataPath build/DerivedData build
 
       - name: DMG
         run: |
           VERSION=${VERSION#v}
-          built=app/SpektraLab/build/DerivedData/Build/Products/Release-maccatalyst/SpektraLab.app
+          built=app/SpektraLab/build/DerivedData/Build/Products/Release/SpektraLab.app
           mkdir -p "$RUNNER_TEMP/out"
           .github/scripts/dmg.sh "$built" "$NAME" "$RUNNER_TEMP/out/$NAME-$VERSION.dmg"
 

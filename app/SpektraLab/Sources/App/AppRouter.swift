@@ -66,17 +66,9 @@ enum SheetRoute: Equatable, Identifiable, Sendable {
         }
     }
 
-    /// The sheet's height as a share of the screen, from the drawing.
-    var detent: PresentationDetent {
+    /// The sheet's height as a share of the page, from the drawing.
+    var size: SheetSize {
         .fraction((Theme.Metric.designHeight - top) / Theme.Metric.designHeight)
-    }
-
-    /// Every height this slot takes, so the sheet can move between them.
-    var slotDetents: Set<PresentationDetent> {
-        switch self {
-        case .export, .exporting: [SheetRoute.export([]).detent, SheetRoute.exporting.detent]
-        default: [detent]
-        }
     }
 }
 
@@ -118,7 +110,7 @@ final class AppRouter {
         path.append(route)
     }
     /// The page on top goes, and the one under it is in front: a pushed
-    /// page's ‹, and the edge swipe, which UIKit's own stack does.
+    /// page's ‹.
     func back() { path = BackWay.back(path) }
     func home() { path = [] }
 
@@ -225,7 +217,7 @@ struct SheetHost: ViewModifier {
         content.sheet(item: item) { route in
             SheetLevel(level: level, opened: route).appEnvironment(model)
         }
-        .fullScreenCover(item: page) { route in
+        .windowCover(item: page) { route in
             MacExportRoute(level: level, opened: route)
                 .interfaceScaled(.macPoints)                  // at the interface scale (InterfaceScale.swift, 2026-10-24)
                 .modifier(SheetHost(level: level + 1))      // a sheet over it, as over the window's sheet
@@ -277,12 +269,9 @@ private struct SheetLevel: View {
 
     var body: some View {
         let current = router.sheets.count > level ? router.sheets[level] : opened
-        let height = Binding<PresentationDetent>(get: { current.detent }, set: { _ in })
         SheetContent(route: current)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .presentationDetents(current.slotDetents, selection: height)
-            .presentationDragIndicator(.hidden)
-            .presentationCornerRadius(Theme.Metric.sheetRadius)
+            .sheetSized(current.size)
             .presentationBackground(Theme.sheet)
             .appColorScheme()
             .modifier(SheetHost(level: level + 1))

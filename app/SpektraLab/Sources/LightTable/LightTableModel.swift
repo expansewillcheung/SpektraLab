@@ -12,11 +12,11 @@
 //  says where a statement differs and why.
 //
 //  Units are the website's: millimetres on the table, x to the right and y **up**, (0, 0) the middle
-//  of the lit area; points on the screen, y down, as a UIView has them (the website's CSS pixels).
+//  of the lit area; points on the screen, y down, as a flipped NSView has them (the website's CSS pixels).
 //  Angles are radians, counter-clockwise on the table, any value — a film turned twice round is
 //  turned twice round, and the shown angle takes the shortest way to it.
 //
-//  Pure Swift, `Codable`, no Metal and no UIKit: `tools/lighttable_selftest.swift` compiles it on a
+//  Pure Swift, `Codable`, no Metal and no AppKit: `tools/lighttable_selftest.swift` compiles it on a
 //  Mac with the film layout and holds it against the website's own numbers.
 //
 //  **What is not here, on purpose.** The website's tray (the photos waiting off the table), its
@@ -766,7 +766,7 @@ struct LightTableViewport: Equatable, Sendable {
     /// The most the zoom gives past 1× and 8× under the fingers, in its logarithm: e^0.35, about 1.4×.
     static let zoomGive = 0.35
 
-    /// The give past a limit (UIScrollView's rubber band): `o` asked past it, `d` the most it ever
+    /// The give past a limit (a scroll view's rubber band): `o` asked past it, `d` the most it ever
     /// gives; continuous, and the same way back.
     static func band(_ o: Double, _ d: Double) -> Double { (1 - 1 / (o * 0.55 / d + 1)) * d }
     static func unband(_ b: Double, _ d: Double) -> Double { let b = min(b, 0.999 * d); return b * d / ((d - b) * 0.55) }
@@ -866,9 +866,10 @@ struct LightTableViewport: Equatable, Sendable {
         return true
     }
 
-    /// The loupe's lens radius and glass rim, points: the website's for a narrow window.
-    var lensRadius: Double { size.width < 600 ? 72 : 102 }
-    var lensRim: Double { size.width < 600 ? 5 : 7 }
+    /// The loupe's lens radius and glass rim, points: the website's for a narrow window (72) and a wide one (102, drawn at the 0.77
+    /// of a Mac point it has always had here).
+    var lensRadius: Double { size.width < 600 ? 72 : 79 }
+    var lensRim: Double { size.width < 600 ? 5 : 5.5 }
 }
 
 // MARK: - what is shown

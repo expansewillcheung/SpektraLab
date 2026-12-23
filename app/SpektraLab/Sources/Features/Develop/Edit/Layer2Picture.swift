@@ -12,7 +12,7 @@
 //  (`Layer2Live.renderedNow`).
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct Layer2Picture<Base: View>: View {
     let live: Layer2Live

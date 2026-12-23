@@ -37,7 +37,7 @@
 # the window for drawings 04-07 too.
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-out="$here/build/masks-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"; keep=0; selftest=0; raw=""; raw24=""
+out="$here/build/masks-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"; keep=0; selftest=0; raw=""; raw24=""
 mode=whole; skip=""
 while [[ $# -gt 0 ]]; do
   case "$1" in

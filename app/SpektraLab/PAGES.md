@@ -8,14 +8,13 @@ what holds in `app/SpektraLab` today; the window's layout and metrics are `desig
 - **The window is Capture One's arrangement in v2's language** (`design/MAC-LIBRARY-UI.md` §8): one left
   column whose mode row reads 图库 · 冲洗 · 编辑, the picture at the centre, a browser shared by every mode
   (`MainWindowLayout`). The Light Table, Import, Export and Settings are full-window pages.
-- **Two kinds of point** (`Sources/DesignSystem/InterfaceScale.swift`). The app is a Mac Catalyst app at the
-  scaled idiom, so a point of the Catalyst scene is drawn at 0.77 of a Mac point (`MacMetric.scale`). The
-  library, Settings, Import and Export are written in **Mac points**, `MacMetric.pt(x)` = x / 0.77, the units
-  the HIG gives. The develop page, the crop page and the film-edge flow are written in **scene points**. Settings
-  › Appearance's interface scale (80, 100, 120, 150 %, kept as `ui.scale`) draws a Mac-point page at
-  choice × 10/9 and a scene-point page at choice × `padTarget` / 0.77, so at 100 % a scene point stands at
-  0.9625 of a Mac point and the two kinds of page agree. A figure is never converted by hand in a view: write it
-  in the page's own kind of point and let `interfaceScaled(_:)` scale the page.
+- **Two kinds of point** (`Sources/DesignSystem/InterfaceScale.swift`). The library, Settings, Import and Export are
+  written in **Mac points** (`MacMetric.pt(x)`, which is x: `MacMetric.scale` is 1), the units the HIG gives. The
+  develop page, the crop page and the film-edge flow are written in larger **pad points**. Settings › Appearance's
+  interface scale (80, 100, 120, 150 %, kept as `ui.scale`) draws a Mac-point page at choice × 10/9 and a pad-point
+  page at choice × `padTarget`, so at 100 % a pad point stands at 0.9625 of a Mac point and the two kinds of page
+  agree. A figure is never converted by hand in a view: write it in the page's own kind of point and let
+  `interfaceScaled(_:)` scale the page.
 - **Type is never below 11 Mac points**: "shrink the gaps, never the type" (the owner, 2026-09-28).
 - **Weights:** 400 regular, 500 medium, 600 semibold, 700 bold. `Theme.Font.ui(size, weight)`, or
   `MacMetric.font(size, weight)` on a Mac-point page.
@@ -208,7 +207,7 @@ Their pages are `Features/FilmEdge`, their model `Sources/FilmEdge` and `Model/F
 ## 7. The loop
 
 ```bash
-app/SpektraLab/tools/snapshot.sh --only ID,ID --size 1440x900    # draw pages offscreen, Mac Catalyst
+app/SpektraLab/tools/snapshot.sh --only ID,ID --size 1440x900    # draw pages offscreen
 app/SpektraLab/tools/same_snapshots.sh <before> <after>          # which pages moved, and by how much
 app/SpektraLab/tools/selftest.sh                                 # the self-tests (no Xcode project)
 ```

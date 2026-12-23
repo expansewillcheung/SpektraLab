@@ -27,7 +27,7 @@
 //    (`ExportPlan`: "the film keeps its size under the cut"): the millimetres a pixel are the uncut
 //    frame's.
 //
-//  Pure arithmetic on the app's own types, no UIKit: `tools/lighttable_selftest.swift` holds it
+//  Pure arithmetic on the app's own types, no AppKit: `tools/lighttable_selftest.swift` holds it
 //  against the layout for every format and both views. The library's side — which of the three a
 //  frame is — is `LightTableFrames.swift`.
 

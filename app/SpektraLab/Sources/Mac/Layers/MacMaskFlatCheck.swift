@@ -23,7 +23,7 @@
 #if DEBUG && SPK_ENGINE
 import CoreGraphics
 import Foundation
-import UIKit
+import AppKit
 
 @MainActor
 enum MacMaskFlatCheck {

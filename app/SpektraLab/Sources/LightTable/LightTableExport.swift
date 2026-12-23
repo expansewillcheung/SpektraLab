@@ -33,7 +33,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Metal
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 
 /// A stop asked for from the sheet, read by the drawing on its own thread.

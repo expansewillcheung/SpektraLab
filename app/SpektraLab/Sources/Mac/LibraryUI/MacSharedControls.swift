@@ -127,6 +127,8 @@ struct MacSortControls: View {
                 .frame(height: MacMetric.pt(22))
                 .controlGround(RoundedRectangle(cornerRadius: MacMetric.pt(5), style: .continuous))
             }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
             .accessibilityLabel(L("Sort"))

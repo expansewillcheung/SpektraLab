@@ -50,7 +50,7 @@
 import Foundation
 import ImageIO
 import Observation
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 import os
 
@@ -58,13 +58,13 @@ import os
 enum StockPreviewState: Equatable {
     /// Not made yet for the frame as it stands: the stock's swatch and the
     /// ring — over the card's last picture, where it has one.
-    case rendering(previous: UIImage?)
-    case ready(UIImage)
+    case rendering(previous: FrameImage?)
+    case ready(FrameImage)
     /// Nothing to make it from here — no engine, an
     /// original that cannot be read — or the engine failed: the swatch.
     case failed
 
-    var image: UIImage? {
+    var image: FrameImage? {
         switch self {
         case .ready(let image): image
         case .rendering(let previous): previous
@@ -211,7 +211,7 @@ final class StockPreviews {
     @ObservationIgnored private let log = Logger(subsystem: "com.spektralab.mac", category: "strips")
 
     // memory
-    private struct Kept { var image: UIImage; var bytes: Int; var used: UInt64 }
+    private struct Kept { var image: FrameImage; var bytes: Int; var used: UInt64 }
     @ObservationIgnored private var memory: [String: Kept] = [:]
     @ObservationIgnored private(set) var memoryBytes = 0
     @ObservationIgnored private var uses: UInt64 = 0
@@ -487,7 +487,7 @@ final class StockPreviews {
         switch outcome {
         case .finished:
             if let image {
-                landed(UIImage(cgImage: image), id: memoryID, frame: f.frame, key: f.key, source: f.source, cg: image)
+                landed(FrameImage(cgImage: image), id: memoryID, frame: f.frame, key: f.key, source: f.source, cg: image)
                 run?.rendered += 1
                 StockPerf.tally.rendered += 1
             } else {
@@ -514,7 +514,7 @@ final class StockPreviews {
     }
 
     /// A card's picture: into memory, onto every strip whose card it is, and to disk.
-    private func landed(_ image: UIImage, id: String, frame: LibraryFrame.ID, key: String, source: String, cg: CGImage?) {
+    private func landed(_ image: FrameImage, id: String, frame: LibraryFrame.ID, key: String, source: String, cg: CGImage?) {
         remember(image, id: id)
         for strip in strips.values where strip.frameID == frame {
             for card in strip.shown where strip.plans[card.id]??.key == key { strip.set(card, .ready(image)) }
@@ -530,7 +530,7 @@ final class StockPreviews {
         }
     }
 
-    private func remember(_ image: UIImage, id: String) {
+    private func remember(_ image: FrameImage, id: String) {
         let bytes = Int(image.size.width * image.scale * image.size.height * image.scale) * 4
         uses += 1
         if let old = memory[id] { memoryBytes -= old.bytes }
@@ -610,13 +610,13 @@ final class StockPreviews {
     }
 
     /// A card from disk; its file is dated now, which is what the limit reads.
-    nonisolated private static func load(_ file: URL) -> UIImage? {
+    nonisolated private static func load(_ file: URL) -> FrameImage? {
         autoreleasepool {
             guard let source = CGImageSourceCreateWithURL(file as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
                   let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
             else { return nil }
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
-            return UIImage(cgImage: image)
+            return FrameImage(cgImage: image)
         }
     }
 }

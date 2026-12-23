@@ -61,6 +61,8 @@ struct MacMetadataPicker: View {
             .frame(minHeight: MacMetric.pt(24))
             .contentShape(Rectangle())
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .disabled(!editable)
         .accessibilityLabel(title)

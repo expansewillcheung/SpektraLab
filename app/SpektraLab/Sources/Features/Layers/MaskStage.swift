@@ -13,13 +13,13 @@
 //  of a line). So a brush keeps its size at every zoom, and its cursor grows with the zoom.
 //
 //  The pointer: a press-to-release is one stroke or one drag, one step of Undo (`MaskTools`). ⇧ and ⌥ are read from
-//  AppKit's own modifier state at each event (`MacModifiers`), since a touch carries none. The system arrow is hidden
+//  AppKit's own modifier state at each event (`MacModifiers`), since a SwiftUI gesture carries none. The system arrow is hidden
 //  over the picture while a brush is lit: the cursor is the brush's circle (§6.2), a layer the pointer's own event
 //  moves (`MaskPointer`, 2.4.0 A1), never this view's state. While a stroke is drawn live (`MaskLive`) the made
 //  overlay of its layer is left off: the live drawing is the whole overlay until the exact one of the stroke lands.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct MaskStage: View {
     let session: OpenFrameSession
@@ -87,7 +87,7 @@ struct MaskStage: View {
                 // read here meanwhile: each of the stroke's overlays landing would make this view again (measured:
                 // ~15 ms of the main actor every third frame of a stroke in a Debug build).
             } else if let made = overlay.made, made.layer == layer?.id, (alone && made.mode == .alone) || (overlayShown && made.mode == .overlay) {
-                Image(uiImage: made.image).resizable().interpolation(.medium)
+                Image(frame: made.image).resizable().interpolation(.medium)
                     .frame(width: made.rect.width, height: made.rect.height)
                     .position(x: made.rect.midX, y: made.rect.midY)
                     .allowsHitTesting(false)
@@ -406,16 +406,11 @@ struct MaskStage: View {
     }
 }
 
-/// ⇧ and ⌥ as AppKit has them now (`NSEvent.modifierFlags`, through the Objective-C runtime: Catalyst links AppKit but
-/// its headers are not ours). A SwiftUI drag carries no modifiers.
+/// ⇧ and ⌥ as they are held now. A SwiftUI drag carries no modifiers.
+@MainActor
 enum MacModifiers {
-    static var flags: UInt {
-        guard let cls = NSClassFromString("NSEvent") as AnyObject?, cls.responds(to: NSSelectorFromString("modifierFlags")),
-              let n = cls.value(forKey: "modifierFlags") as? NSNumber else { return 0 }
-        return n.uintValue
-    }
-    static var shift: Bool { flags & (1 << 17) != 0 }
-    static var option: Bool { flags & (1 << 19) != 0 }
+    static var shift: Bool { NSEvent.modifierFlags.contains(.shift) }
+    static var option: Bool { NSEvent.modifierFlags.contains(.option) }
 }
 
 #if DEBUG

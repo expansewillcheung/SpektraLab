@@ -35,7 +35,7 @@
 
 #if DEBUG
 import Foundation
-import UIKit
+import AppKit
 
 @MainActor
 enum MacHistoryPageCheck {
@@ -59,10 +59,7 @@ enum MacHistoryPageCheck {
     }
 
     static func layoutWindows() {
-        for w in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows) {
-            w.setNeedsLayout()
-            w.layoutIfNeeded()
-        }
+        CheckWindow.layout()
     }
 
     static func closePage(_ m: AppServices) async {
@@ -400,30 +397,21 @@ enum MacHistoryPageCheck {
     static func editMenu(_ model: AppServices, _ r: R, a: UUID) async {
         guard await develop(model, a) != nil else { r.check(false, "M: A opens in Develop"); return }
         await pause(1)
-        let app = (NSClassFromString("NSApplication") as? NSObject.Type)?.value(forKey: "sharedApplication") as? NSObject
-        // The menu bar is built as the app comes to the front; a check's launch may never have been in front.
-        app?.perform(NSSelectorFromString("activateIgnoringOtherApps:"), with: true)
-        UIMenuSystem.main.setNeedsRebuild()
+        // The menu bar is filled as the app comes to the front; a check's launch may never have been in front.
+        NSApp.activate()
         await pause(1)
-        let mm = app?.value(forKey: "mainMenu") as? NSObject
-        r.note("M: the main menu", ["menu": String(describing: mm).prefix(200), "count": (mm?.value(forKey: "numberOfItems") as? Int) ?? -1])
-        guard let main = app?.value(forKey: "mainMenu") as? NSObject, let items = main.value(forKey: "itemArray") as? [NSObject] else {
-            r.check(false, "M: the main menu is there"); return
-        }
-        r.note("M: the menu bar", ["titles": items.map { ($0.value(forKey: "title") as? String) ?? "?" }])
+        guard let main = NSApp.mainMenu else { r.check(false, "M: the main menu is there"); return }
+        r.note("M: the menu bar", ["titles": main.items.map { $0.submenu?.title ?? $0.title }])
         // The system's menus are titled in the Mac's own language (here 编辑): the Edit menu is the one holding Undo.
-        func titlesOf(_ menu: NSObject?) -> [String] { (menu?.value(forKey: "itemArray") as? [NSObject] ?? []).map { ($0.value(forKey: "title") as? String) ?? "" } }
-        let edit = items.compactMap { $0.value(forKey: "submenu") as? NSObject }.first { titlesOf($0).contains("Undo") }
-        let titles = (edit?.value(forKey: "itemArray") as? [NSObject] ?? []).map { ($0.value(forKey: "title") as? String) ?? "" }
+        let menus = main.items.compactMap(\.submenu)
+        for menu in menus { CheckWindow.fill(menu) }
+        let edit = menus.first { $0.items.contains { $0.title == "Undo" } }
+        let titles = edit?.items.map(\.title) ?? []
         r.note("M: the Edit menu", ["items": titles])
         guard let edit, let i = titles.firstIndex(of: "Edit History…") else { r.check(false, "M: Edit has Edit History…"); return }
-        let item = (edit.value(forKey: "itemArray") as? [NSObject])?[i]
-        let key = (item?.value(forKey: "keyEquivalent") as? String) ?? "?"
+        let key = edit.items[i].keyEquivalent
         r.check(i > 0 && titles[i - 1] == "Redo" && key.isEmpty, "M: Edit History… comes right after Redo, with no key (\(titles[max(0, i - 1)]), key \"\(key)\")")
-        let sel = NSSelectorFromString("performActionForItemAtIndex:")
-        typealias Perform = @convention(c) (AnyObject, Selector, Int) -> Void
-        let imp = unsafeBitCast(edit.method(for: sel), to: Perform.self)
-        imp(edit, sel, i)
+        CheckWindow.press(i, of: edit)
         let shown = await until(5) { model.router.sheets.last == .history(a) }
         r.check(shown, "M: performed, it opens the page of the picture on the develop page")
         await capture("page-en-from-edit-menu")
@@ -502,16 +490,14 @@ enum MacHistoryPageCheck {
         _ = model.presets.save(name: "Night", clip: SettingsClip(groups: [.filmExposure], settings: look, sourceName: ""))
         n = await count(k)
         NotificationCenter.default.post(name: .spkDebugPresets, object: nil)
-        let up = await until(5) { MacImportDropCheck.covers().contains { $0.hasPrefix("PresentationHostingController") } }
+        let up = await until(5) { MacImportDropCheck.covers().contains("sheet") }
         await pause(0.6)
         NotificationCenter.default.post(name: MacDriver.presetApply, object: "Night")
         _ = await until(5) { sk.edit.params.exposureCompensationEV == 1.7 }
         await model.history.drained()
         r.check(up, "R: the Edit Combinations sheet opens")
         await one(k, after: n, .combination, .combination("Night"), "a combination from the Edit Combinations sheet")
-        for w in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows) {
-            w.rootViewController?.presentedViewController?.dismiss(animated: false)
-        }
+        CheckWindow.takeDown()
         await library(model)
 
         // ⌘V (Edit › Paste) on the grid, two chosen: two pictures of a scratch catalog (the app library's own frames
@@ -540,7 +526,7 @@ enum MacHistoryPageCheck {
         MacLibraryBrowser.shared.selection = Set(rows.map(\.id))
         MacLibraryBrowser.shared.focus = rows.first?.id
         await pause(0.6)
-        let sent = MacEditCommands.edit(#selector(UIResponder.paste(_:)))
+        let sent = MacEditCommands.edit(#selector(NSText.paste(_:)))
         _ = await until(20) {
             let ids = store.images.compactMap { $0.develop?.frameID }
             return ids.count == 2 && ids.allSatisfy { model.library.frame($0)?.edit.params.exposureCompensationEV == -0.7 }

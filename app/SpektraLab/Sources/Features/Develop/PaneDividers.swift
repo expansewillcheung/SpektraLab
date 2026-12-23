@@ -7,7 +7,7 @@
 //  Marked in place as "Mac change ".
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// A crop made in the develop page rather than on a page of its own (the owner: "we don't need another
 /// page that pops up"): the column's controls are the crop's, and the crop is over the picture, until
@@ -103,6 +103,7 @@ struct DividerGrip: View {
 
     @State private var base: CGFloat?
     @State private var hot = false
+    @Environment(\.interfaceFactor) private var factor
 
     static let reach: CGFloat = 10
 
@@ -117,12 +118,12 @@ struct DividerGrip: View {
                         .allowsHitTesting(false)
                 }
             }
-            // In the window's space: the grip moves with the line it drags.
+            // In the window's space, the travel in the page's points: the grip moves with the line it drags.
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                 .onChanged { v in
                     let start = base ?? value
                     if base == nil { base = start }
-                    let travel = sideways ? v.translation.width : v.translation.height
+                    let travel = (sideways ? v.translation.width : v.translation.height) / max(factor, 0.01)
                     set((start + grows * travel).rounded().clamped(to: range))
                     MacCursor.resize(sideways: sideways)
                 }
@@ -151,105 +152,61 @@ struct DividerGrip: View {
     }
 }
 
-/// The Mac's modifier keys as they are now, held or not, outside any event: AppKit's class property
-/// `NSEvent.modifierFlags`, through the runtime as `MacCursor` reaches `NSCursor`. For a SwiftUI drag,
-/// whose value carries no modifiers (the crop's ⌘-drag line, 2026-10-25). Nothing held on a window.
+/// The Mac's modifier keys as they are now, held or not, outside any event. For a SwiftUI drag, whose value carries no
+/// modifiers (the crop's ⌘-drag line, 2026-10-25).
+@MainActor
 enum MacKeys {
-    static var command: Bool { flags & (1 << 20) != 0 }        // NSEventModifierFlagCommand
+    static var command: Bool { NSEvent.modifierFlags.contains(.command) }
 
-    /// Whether the event being handled is Esc (keyCode 53) going down or up: a field Catalyst closes on Esc
+    /// Whether the event being handled is Esc (keyCode 53) going down or up: a field closed on Esc
     /// tells nobody why, and Esc must put its text back rather than take it (`SliderField`, 2026-11-11).
-    @MainActor static var handlingEscape: Bool {
-        guard let app = NSClassFromString("NSApplication") as? NSObject.Type,
-              let shared = app.value(forKey: "sharedApplication") as? NSObject,
-              let event = shared.value(forKey: "currentEvent") as? NSObject,
-              let type = (event.value(forKey: "type") as? NSNumber)?.uintValue,
-              type == 10 || type == 11 else { return false }                  // NSEventTypeKeyDown, KeyUp
-        return (event.value(forKey: "keyCode") as? NSNumber)?.intValue == 53
-    }
-
-    private static var flags: UInt {
-        guard let cls: AnyClass = NSClassFromString("NSEvent"),
-              let method = class_getClassMethod(cls, NSSelectorFromString("modifierFlags")) else { return 0 }
-        typealias Get = @convention(c) (AnyClass, Selector) -> UInt
-        return unsafeBitCast(method_getImplementation(method), to: Get.self)(cls, NSSelectorFromString("modifierFlags"))
+    static var handlingEscape: Bool {
+        guard let event = NSApp.currentEvent, event.type == .keyDown || event.type == .keyUp else { return false }
+        return event.keyCode == 53
     }
 }
 
-/// The Mac's resize cursors over a grip. UIKit has none (its pointer shapes are the window's), so AppKit's
-/// own `NSCursor`, through the Objective-C runtime as `MacScrollMonitor` reaches `NSEvent`; set again at
-/// every move of the pointer over the grip, since UIKit sets its own as the pointer moves. Nothing on a window.
+/// AppKit's cursors over the app's own grips and pictures, set again at every move of the pointer (`onContinuousHover`):
+/// SwiftUI has no cursor of its own before macOS 15.
+@MainActor
 enum MacCursor {
-    static func resize(sideways: Bool) { set(sideways ? "resizeLeftRightCursor" : "resizeUpDownCursor") }
-    static func arrow() { set("arrowCursor") }
+    static func resize(sideways: Bool) { (sideways ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).set() }
+    static func arrow() { NSCursor.arrow.set() }
     /// Over the Mac's colour wheel's disc (`MacColourWheel.swift`, 2026-10-24).
-    static func crosshair() { set("crosshairCursor") }
+    static func crosshair() { NSCursor.crosshair.set() }
     /// Over the picture while a neutral-grey eyedropper is out (`NeutralPick`, 2026-11-11). AppKit has no
     /// eyedropper cursor of its own, so one is made once from the "eyedropper" symbol, black on a white rim
     /// so it reads on any picture, its hot spot at the tip (bottom left).
-    static func eyedropper() {
-        guard let cursor = eyedropperCursor else { crosshair(); return }
-        _ = cursor.perform(NSSelectorFromString("set"))
-    }
+    static func eyedropper() { (eyedropperCursor ?? .crosshair).set() }
 
     /// Over the picture while a brush is lit (MASKS-SPEC §6.2: the brush's circle is the cursor, "no arrow"): a
-    /// transparent cursor of AppKit's, set as the others are — never `NSCursor.hide`, whose count outlives a view.
-    static func hidden() {
-        guard let cursor = blankCursor else { return }
-        _ = cursor.perform(NSSelectorFromString("set"))
-    }
+    /// transparent cursor, set as the others are — never `NSCursor.hide`, whose count outlives a view.
+    static func hidden() { blankCursor.set() }
 
-    private static let blankCursor: NSObject? = {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 2
-        format.opaque = false
-        let png = UIGraphicsImageRenderer(size: CGSize(width: 16, height: 16), format: format).pngData { _ in }
-        return cursor(png: png, side: 16, hotSpot: CGPoint(x: 8, y: 8))
-    }()
+    private static let blankCursor = NSCursor(image: NSImage(size: NSSize(width: 16, height: 16), flipped: true) { _ in true },
+                                              hotSpot: NSPoint(x: 8, y: 8))
 
-    private static let eyedropperCursor: NSObject? = {
+    private static let eyedropperCursor: NSCursor? = {
         let side: CGFloat = 22
-        let config = UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
-        guard let symbol = UIImage(systemName: "eyedropper", withConfiguration: config) else { return nil }
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 2
-        let png = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).pngData { _ in
-            let s = symbol.size, origin = CGPoint(x: 2, y: side - s.height - 2)
+        let config = NSImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+        func symbol(_ colour: NSColor) -> NSImage? {
+            NSImage(systemSymbolName: "eyedropper", accessibilityDescription: nil)?
+                .withSymbolConfiguration(config.applying(NSImage.SymbolConfiguration(paletteColors: [colour])))
+        }
+        guard let white = symbol(.white), let black = symbol(.black) else { return nil }
+        // Drawn at the resolution of the screen the pointer is on; y runs down.
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
+            let s = black.size, origin = CGPoint(x: 2, y: side - s.height - 2)
+            func draw(_ symbol: NSImage, _ dx: CGFloat, _ dy: CGFloat) {
+                symbol.draw(in: CGRect(x: origin.x + dx, y: origin.y + dy, width: s.width, height: s.height), from: .zero,
+                            operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            }
             // The rim: the symbol in white, a pixel out in every direction; then the symbol in black.
-            let white = symbol.withTintColor(.white, renderingMode: .alwaysOriginal)
-            for dx in [-1.5, 0, 1.5] { for dy in [-1.5, 0, 1.5] where dx != 0 || dy != 0 {
-                white.draw(at: CGPoint(x: origin.x + dx, y: origin.y + dy))
-            } }
-            symbol.withTintColor(.black, renderingMode: .alwaysOriginal).draw(at: origin)
+            for dx: CGFloat in [-1.5, 0, 1.5] { for dy: CGFloat in [-1.5, 0, 1.5] where dx != 0 || dy != 0 { draw(white, dx, dy) } }
+            draw(black, 0, 0)
+            return true
         }
         // The hot spot counts from the image's top left: the symbol's tip, its bottom-left corner.
-        return cursor(png: png, side: side, hotSpot: CGPoint(x: 3, y: side - 3))
+        return NSCursor(image: image, hotSpot: NSPoint(x: 3, y: side - 3))
     }()
-
-    /// An `NSCursor` of a 2× PNG `side` points square.
-    private static func cursor(png: Data, side: CGFloat, hotSpot: CGPoint) -> NSObject? {
-        guard let nsImage = NSClassFromString("NSImage") as? NSObject.Type,
-              let nsCursor = NSClassFromString("NSCursor") as? NSObject.Type else { return nil }
-        // NSImage(data:) reads the 2× PNG at 72 dpi, twice the size: set it back to points.
-        guard let image = nsImage.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue()
-                .perform(NSSelectorFromString("initWithData:"), with: png)?.takeUnretainedValue() as? NSObject else { return nil }
-        let setSize = NSSelectorFromString("setSize:")
-        guard let sizeIMP = class_getMethodImplementation(type(of: image), setSize) else { return nil }
-        typealias SetSize = @convention(c) (AnyObject, Selector, CGSize) -> Void
-        unsafeBitCast(sizeIMP, to: SetSize.self)(image, setSize, CGSize(width: side, height: side))
-        let initSel = NSSelectorFromString("initWithImage:hotSpot:")
-        guard let blank = nsCursor.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue() as? NSObject,
-              let initIMP = class_getMethodImplementation(type(of: blank), initSel) else { return nil }
-        typealias Init = @convention(c) (AnyObject, Selector, AnyObject, CGPoint) -> Unmanaged<AnyObject>?
-        return unsafeBitCast(initIMP, to: Init.self)(blank, initSel, image, hotSpot)?
-            .takeRetainedValue() as? NSObject
-    }
-
-    private static func set(_ name: String) {
-        guard let cls = NSClassFromString("NSCursor") else { return }
-        let sel = NSSelectorFromString(name)
-        guard (cls as AnyObject).responds(to: sel),
-              let cursor = (cls as AnyObject).perform(sel)?.takeUnretainedValue() else { return }
-        _ = cursor.perform(NSSelectorFromString("set"))
-    }
 }

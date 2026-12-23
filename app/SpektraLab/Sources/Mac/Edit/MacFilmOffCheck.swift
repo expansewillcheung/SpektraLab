@@ -20,7 +20,7 @@
 
 #if DEBUG
 import Foundation
-import UIKit
+import AppKit
 
 @MainActor
 enum MacFilmOffCheck {
@@ -59,12 +59,7 @@ enum MacFilmOffCheck {
 
     /// The window drawn, as a capture draws it (the app is never active at the login window: its passes come late).
     static func drawn() -> Int {
-        for w in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows) where !w.isHidden {
-            w.setNeedsLayout(); w.layoutIfNeeded()
-            _ = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in
-                w.drawHierarchy(in: w.bounds, afterScreenUpdates: true)
-            }
-        }
+        CheckWindow.layout()
         return FilmOffNotice.drawn
     }
 
@@ -130,9 +125,7 @@ enum MacFilmOffCheck {
                 "O1: the strip is handed the line and shows No Film Simulation (\(strip?.shown ?? "none") of \(strip?.asked ?? "none"))")
         // The library's own question (the catalog move) comes up on a fresh library: put away for the capture.
         m.router.dismissCover()
-        for w in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows) {
-            w.rootViewController?.presentedViewController?.dismiss(animated: false)
-        }
+        CheckWindow.takeDown()
         await pause(1)
         MacWindowCapture.capture(named: "O1-film-off-film-tab")
         again.pageNavigation.step = .format

@@ -342,8 +342,8 @@ final class LibraryPersistence {
         let url = self.url, doublesURL = self.doublesURL, variantsURL = self.variantsURL, layersURL = self.layersURL,
             watermarksURL = self.watermarksURL, repairsURL = self.repairsURL
         pending?.cancel()
-        // Unsaved for that second: a quit then writes it first (`AppServices.settleForQuit`, on entering the
-        // background, which a Catalyst quit passes through: `flush`, `saveNow`).
+        // Unsaved for that second: a quit then writes it first (`AppServices.settleForQuit`, as the app
+        // terminates: `flush`, `saveNow`).
         pending = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled, let self else { return }

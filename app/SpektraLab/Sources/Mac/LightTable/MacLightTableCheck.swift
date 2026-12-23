@@ -22,7 +22,7 @@
 //  5. **The rail**: its films in the order laid, each tile turned as its film lies (after a Rotate Right), put
 //     away and brought back (the table taking the room), and, with the queue idle, built afresh with no job.
 //  6. **The menu**: a right click's menu on a film (exactly Rotate Right, Rotate Left, Take Off), each item sent
-//     up the responder chain as AppKit sends it, and R / ⇧R / ⌫ / the arrows through the page's keys; none off a
+//     to its target as AppKit sends it, and R / ⇧R / ⌫ / the arrows through the page's keys; none off a
 //     film.
 //  7. **The pictures**, in English and Simplified Chinese, at 847 × 539 and 1,440 × 900 Mac points.
 //
@@ -34,7 +34,7 @@
 import Foundation
 import ImageIO
 import SwiftUI
-import UIKit
+import AppKit
 
 @MainActor
 enum MacLightTableCheck {
@@ -122,7 +122,7 @@ enum MacLightTableCheck {
         init(_ c: CheckedContinuation<Void, Never>) { self.c = c }
         func start() {
             me = self
-            let l = CADisplayLink(target: self, selector: #selector(fired))
+            guard let l = (MacLightTableCheck.window?.screen ?? NSScreen.main)?.displayLink(target: self, selector: #selector(fired)) else { fired(); return }
             l.add(to: .main, forMode: .common)
             link = l
         }
@@ -182,93 +182,94 @@ enum MacLightTableCheck {
 
     // MARK: - the window and the pictures
 
-    private static var window: UIWindow? {
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        return scene?.windows.first(where: \.isKeyWindow) ?? scene?.windows.first
+    fileprivate static var window: NSWindow? {
+        MacPointer.mainWindow ?? NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible && $0.canBecomeMain }
     }
+    private static var root: NSView? { window?.contentView }
 
-    private static func tableView(in v: UIView?) -> LightTableMetalView? {
+    private static func tableView(in v: NSView?) -> LightTableMetalView? {
         guard let v else { return nil }
         if let t = v as? LightTableMetalView, t.window != nil { return t }
         for s in v.subviews { if let t = tableView(in: s) { return t } }
         return nil
     }
 
-    /// The window to `size` Mac points, held there; what it came to, Mac points.
+    /// The window's limits before the check held it at a size.
+    private static var limits: (least: NSSize, most: NSSize)?
+
+    /// The window to `size` points, held there; what it came to.
     private static func resize(to size: CGSize) async -> CGSize {
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return .zero }
-        let points = CGSize(width: size.width / MacMetric.scale, height: size.height / MacMetric.scale)
-        scene.sizeRestrictions?.minimumSize = points
-        scene.sizeRestrictions?.maximumSize = points
-        _ = await until(5) {
-            let b = scene.windows.first?.bounds.size ?? .zero
-            return abs(b.width - points.width) < 2 && abs(b.height - points.height) < 2
-        }
+        guard let window else { return .zero }
+        if limits == nil { limits = (window.minSize, window.maxSize) }
+        window.minSize = size
+        window.maxSize = size
+        window.setFrame(NSRect(origin: window.frame.origin, size: size), display: true)
+        _ = await until(5) { abs(window.frame.width - size.width) < 2 && abs(window.frame.height - size.height) < 2 }
         try? await Task.sleep(for: .milliseconds(700))
-        let b = scene.windows.first?.bounds.size ?? .zero
-        return CGSize(width: (b.width * MacMetric.scale).rounded(), height: (b.height * MacMetric.scale).rounded())
+        return CGSize(width: window.frame.width.rounded(), height: window.frame.height.rounded())
     }
 
     private static func restoreWindow() {
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
-        scene.sizeRestrictions?.minimumSize = MacWindow.minimumSize
-        scene.sizeRestrictions?.maximumSize = CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        guard let window, let limits else { return }
+        window.minSize = limits.least
+        window.maxSize = limits.most
+        self.limits = nil
     }
 
-    /// The window as it holds its page (and a sheet in front of it), to `<dir>/<name>.png`. Where
-    /// `drawHierarchy` leaves the table's Metal layer out, the same picture made offscreen is laid in under
-    /// the window's own (`metal`: "drawn" or "laid in").
+    /// The window (or the sheet in front of it) to `<dir>/<name>.png`. Where the view's own capture leaves the
+    /// table's Metal layer out, the same picture made offscreen is laid in under the window's own (`metal`:
+    /// "drawn" or "laid in").
     @discardableResult
     private static func snapshot(_ name: String, out: URL) -> [String: Any] {
-        guard let window, let root = window.rootViewController?.view, root.bounds.width > 0 else { return ["file": name, "drawn": false] }
+        guard let window, let root = window.contentView, root.bounds.width > 0 else { return ["file": name, "drawn": false] }
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         // The window as the display shows it, by the window server (title bar and all): the truth of what a person
-        // sees. `drawHierarchy` only where that cannot be had.
-        if let facts = MacDisplay.windowFacts(for: window) {
-            try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        // sees. The view's own drawing only where that cannot be had.
+        if let facts = MacDisplay.windowFacts(for: window.attachedSheet ?? window) {
             let file = out.appending(path: "\(name).png")
             if spawn("/usr/sbin/screencapture", ["-x", "-o", "-l\(facts.number)", file.path]) == 0,
                FileManager.default.fileExists(atPath: file.path) {
                 return ["file": name + ".png", "picture": "the window server's"]
             }
         }
-        var top = window.rootViewController
-        while let next = top?.presentedViewController { top = next }
-        let views = [root] + (top !== window.rootViewController ? [top!.view!] : [])
-        let picture = UIGraphicsImageRenderer(bounds: root.bounds).image { _ in
-            for v in views { _ = v.drawHierarchy(in: v.convert(v.bounds, to: root), afterScreenUpdates: true) }
-        }
+        let shown = window.attachedSheet?.contentView ?? root
+        guard let rep = shown.bitmapImageRepForCachingDisplay(in: shown.bounds) else { return ["file": name, "drawn": false] }
+        shown.cacheDisplay(in: shown.bounds, to: rep)
+        guard let drawn = rep.cgImage else { return ["file": name, "drawn": false] }
+        let scale = window.backingScaleFactor
+        let picture = FrameImage(cgImage: drawn, scale: CGFloat(drawn.width) / shown.bounds.width)
         var metal = "none on the page"
         var image = picture
-        if let t = tableView(in: root), t.bounds.width > 0 {
-            let frame = t.convert(t.bounds, to: root)
+        if shown === root, let t = tableView(in: root), t.bounds.width > 0 {
+            // y down from the content's top, whichever way the content view counts
+            let r = t.convert(t.bounds, to: root)
+            let frame = root.isFlipped ? r : CGRect(x: r.minX, y: root.bounds.height - r.maxY, width: r.width, height: r.height)
             if isBlack(picture, in: frame) {
-                // drawHierarchy draws a Metal layer black: the table's own picture offscreen, under the window's.
+                // The Metal layer came out black: the table's own picture offscreen, under the window's.
                 let c = t.controller
-                let still = c.still(size: c.viewport.size, scale: Double(window.screen.scale), inset: c.viewport.inset)
+                let still = c.still(size: c.viewport.size, scale: Double(scale), inset: c.viewport.inset)
                 c.still = false
-                t.setNeedsLayout()
-                if let still {
-                    image = UIGraphicsImageRenderer(bounds: root.bounds).image { ctx in
-                        picture.draw(at: .zero)
-                        ctx.cgContext.saveGState()
-                        ctx.cgContext.clip(to: frame)
-                        // only the table's own pixels: what is drawn over it stays (`lighter` keeps the brighter)
-                        UIImage(cgImage: still, scale: window.screen.scale, orientation: .up).draw(in: frame, blendMode: .lighten, alpha: 1)
-                        ctx.cgContext.restoreGState()
-                    }
+                t.needsLayout = true
+                if let still, let both = BitmapCanvas.image(size: root.bounds.size, scale: scale, { ctx in
+                    ctx.drawUpright(drawn, in: CGRect(origin: .zero, size: root.bounds.size))
+                    // only the table's own pixels: what is drawn over it stays (`lighten` keeps the brighter)
+                    ctx.clip(to: frame)
+                    ctx.setBlendMode(.lighten)
+                    ctx.drawUpright(still, in: frame)
+                }) {
+                    image = FrameImage(cgImage: both, scale: scale)
                     metal = "laid in"
                 }
             } else {
                 metal = "drawn"
             }
         }
-        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         try? image.pngData()?.write(to: out.appending(path: "\(name).png"))
         return ["file": name + ".png", "metal": metal]
     }
 
-    /// The middle of `frame` is black in `image` (a Metal layer `drawHierarchy` could not see).
-    private static func isBlack(_ image: UIImage, in frame: CGRect) -> Bool {
+    /// The middle of `frame` is black in `image` (a Metal layer the capture could not see).
+    private static func isBlack(_ image: FrameImage, in frame: CGRect) -> Bool {
         guard let cg = image.cgImage else { return false }
         let s = image.scale
         let probe = CGRect(x: (frame.midX - 20) * s, y: (frame.midY - 20) * s, width: 40 * s, height: 40 * s).integral
@@ -342,20 +343,21 @@ enum MacLightTableCheck {
         // ---- Open the table, empty. ----
         model.router.toLibrary()
         model.router.open(.lightTable)
-        let opened = await until(20) { LightTableCheckHook.table != nil && MacLightTableCheckHook.page != nil && tableView(in: window?.rootViewController?.view) != nil }
+        let opened = await until(20) { LightTableCheckHook.table != nil && MacLightTableCheckHook.page != nil && tableView(in: root) != nil }
         r.check(opened, "the Light Table page opens")
         guard opened, let table = LightTableCheckHook.table, let page = MacLightTableCheckHook.page else { return r.json }
         try? await Task.sleep(for: .milliseconds(800))
         r.check(table.model.order.isEmpty, "the table is empty at first (\(table.model.order.count))")
         snapshot("en-default-empty", out: out)
-        if let v = tableView(in: window?.rootViewController?.view), let window {
+        if let v = tableView(in: root), let window {
             let layer = v.layer as? CAMetalLayer
             r.step("the table's view", 0, [
-                "bounds": [Double(v.bounds.width), Double(v.bounds.height)], "content_scale": Double(v.contentScaleFactor),
-                "layer_contents_scale": Double(v.layer.contentsScale), "drawable": [Double(v.drawableSize.width), Double(v.drawableSize.height)],
+                "bounds": [Double(v.bounds.width), Double(v.bounds.height)],
+                "layer_contents_scale": Double(v.layer?.contentsScale ?? 0), "drawable": [Double(v.drawableSize.width), Double(v.drawableSize.height)],
                 "metal_layer_drawable": [Double(layer?.drawableSize.width ?? 0), Double(layer?.drawableSize.height ?? 0)],
-                "window_screen_scale": Double(window.screen.scale), "main_screen_scale": Double(UIScreen.main.scale),
-                "trait_display_scale": Double(v.traitCollection.displayScale), "window_bounds": [Double(window.bounds.width), Double(window.bounds.height)],
+                "layer_flipped": v.layer?.isGeometryFlipped ?? false,
+                "window_backing_scale": Double(window.backingScaleFactor), "main_screen_scale": Double(NSScreen.main?.backingScaleFactor ?? 0),
+                "window_frame": [Double(window.frame.width), Double(window.frame.height)],
                 "display_problem": { _ = MacDisplay.reading(for: window); return MacDisplay.problem ?? "none" }(),
                 "appkit_windows": MacDisplay.nsWindows(),
             ])
@@ -375,16 +377,14 @@ enum MacLightTableCheck {
             let openStall = stalls.stop()
             let open = MacLightTableCheckHook.legacyShownAt.map { ms(a, $0) } ?? -1
             try? await Task.sleep(for: .milliseconds(1200))
-            // Closed as its × closes it (SwiftUI's `dismiss`, UIKit's animated dismissal), the state put back after.
+            // Closed by its state, as its × closes it, with AppKit's animated dismissal.
             a = ContinuousClock.now
-            var dismissed: ContinuousClock.Instant?
             stalls.start()
-            window?.rootViewController?.presentedViewController?.dismiss(animated: true) { dismissed = .now }
-            _ = await until(10, every: 1) { MacLightTableCheckHook.legacyGoneAt != nil && dismissed != nil }
-            let close = MacLightTableCheckHook.legacyGoneAt.map { ms(a, $0) } ?? -1
-            let gone = dismissed.map { ms(a, $0) } ?? -1
-            let closeStall = stalls.stop()
             page.setLegacySheet(false)
+            _ = await until(10, every: 1) { MacLightTableCheckHook.legacyGoneAt != nil && window?.attachedSheet == nil }
+            let close = MacLightTableCheckHook.legacyGoneAt.map { ms(a, $0) } ?? -1
+            let gone = ms(since: a)
+            let closeStall = stalls.stop()
             legacy.append(["open_ms": round1(open), "close_ms": round1(close), "dismissal_done_ms": round1(gone),
                            "open_stall_ms": openStall, "close_stall_ms": closeStall])
             try? await Task.sleep(for: .milliseconds(800))
@@ -540,21 +540,18 @@ enum MacLightTableCheck {
         acts?.undo()
         try? await Task.sleep(for: .milliseconds(700))
         acts?.share()
-        let sheetUp = await until(5) { window?.rootViewController?.presentedViewController != nil }
+        let sheetUp = await until(5) { window?.attachedSheet != nil && MacLightTableCheckHook.exportShown }
         try? await Task.sleep(for: .milliseconds(900))
-        let presented = window?.rootViewController?.presentedViewController.map { String(describing: type(of: $0)) } ?? "none"
         snapshot("en-default-share", out: out)
-        r.check(sheetUp && presented.contains("LightTableExportSheet"), "3: Share opens the Poster / Contact Sheet sheet (\(presented))")
-        // The same UIKit page sheet with no grid in it, closed the same way: what the old Add sheet's close owes
+        r.check(sheetUp, "3: Share opens the Poster / Contact Sheet sheet")
+        // The same kind of sheet with no grid in it, closed the same way: what the old Add sheet's close owes
         // to the sheet itself, and what to its grid.
-        var shareGone: ContinuousClock.Instant?
         let shareStalls = Stalls()
         let shareT0 = ContinuousClock.now
         shareStalls.start()
-        window?.rootViewController?.presentedViewController?.dismiss(animated: true) { shareGone = .now }
-        _ = await until(5, every: 1) { shareGone != nil }
-        bar["share_sheet_close"] = ["dismissal_done_ms": round1(shareGone.map { ms(shareT0, $0) } ?? -1), "stall_ms": shareStalls.stop()]
-        _ = await until(5) { window?.rootViewController?.presentedViewController == nil }
+        page.setExporting(false)
+        let shareGone = await until(5, every: 1) { window?.attachedSheet == nil }
+        bar["share_sheet_close"] = ["dismissal_done_ms": shareGone ? round1(ms(since: shareT0)) : -1, "stall_ms": shareStalls.stop()]
         try? await Task.sleep(for: .milliseconds(500))
         r.step("3: the bar", ms(since: t0), bar)
 
@@ -582,11 +579,11 @@ enum MacLightTableCheck {
         page.key(.actualSize)
         try? await Task.sleep(for: .milliseconds(600))
         if let reading, let ppmm = table.pointsPerMM, let window {
-            let scale = Double(window.screen.scale)
+            let scale = Double(window.backingScaleFactor)
             let image = table.still(size: table.viewport.size, scale: scale, inset: table.viewport.inset)
             table.still = false
             if let image {
-                try? UIImage(cgImage: image).pngData()?.write(to: out.appending(path: "measure-1to1-a6.png"))
+                try? FrameImage(cgImage: image).pngData()?.write(to: out.appending(path: "measure-1to1-a6.png"))
                 let half = table.model.half
                 let corner = table.viewport.toScreen(CGPoint(x: -half.width, y: half.height))
                 // a row 1 mm in from the top edge, from 2.5 mm in from each end (the left scale's own ticks are there)
@@ -611,17 +608,21 @@ enum MacLightTableCheck {
             } else { r.check(false, "4: the table at 1:1 is drawn") }
             // The same scale as the display shows it: the window captured by the window server (`screencapture -l`),
             // in the display's own pixels, and the ticks measured there.
-            if let facts = MacDisplay.windowFacts(for: window), let view = tableView(in: window.rootViewController?.view) {
+            if let facts = MacDisplay.windowFacts(for: window), let view = tableView(in: root) {
                 try? await Task.sleep(for: .milliseconds(500))
                 let file = out.appending(path: "screen-1to1-a6.png")
                 let status = spawn("/usr/sbin/screencapture", ["-x", "-o", "-l\(facts.number)", file.path])
                 if status == 0, let src = CGImageSourceCreateWithURL(file as CFURL, nil), let shot = CGImageSourceCreateImageAtIndex(src, 0, nil) {
-                    let k = Double(facts.frame.width / window.bounds.width)          // Mac points a scene point
-                    let px = k * facts.backing                                      // the capture's pixels a scene point
+                    let px = facts.backing                                          // the capture's pixels a point
                     let half = table.model.half, s = table.viewport.s
                     let corner = table.viewport.toScreen(CGPoint(x: -half.width, y: half.height))
-                    let a = view.convert(CGPoint(x: Double(corner.x) + 2.5 * s, y: Double(corner.y) + 1.0 * s), to: window)
-                    let b = view.convert(CGPoint(x: Double(corner.x) + (2 * Double(half.width) - 2.5) * s, y: Double(corner.y) + 1.0 * s), to: window)
+                    // The capture is the window's frame, its rows counted from the top.
+                    func inCapture(_ p: CGPoint) -> CGPoint {
+                        let q = view.convert(p, to: nil)
+                        return CGPoint(x: q.x, y: facts.frame.height - q.y)
+                    }
+                    let a = inCapture(CGPoint(x: Double(corner.x) + 2.5 * s, y: Double(corner.y) + 1.0 * s))
+                    let b = inCapture(CGPoint(x: Double(corner.x) + (2 * Double(half.width) - 2.5) * s, y: Double(corner.y) + 1.0 * s))
                     let m = ticks(shot, y: Double(a.y) * px, x0: Double(a.x) * px, x1: Double(b.x) * px)
                     let displayPx = MacActualSize.pixelsPerMM(reading) ?? -1
                     oneToOne["screen"] = ["capture": "screen-1to1-a6.png", "capture_px": [shot.width, shot.height],
@@ -714,24 +715,24 @@ enum MacLightTableCheck {
         // ---- 6. The menu, and the keys. ----
         t0 = ContinuousClock.now
         var menuFacts: [String: Any] = [:]
-        if let view = tableView(in: window?.rootViewController?.view), let menu = view.contextMenu as? MacLightTableMenu,
+        if let view = tableView(in: root), let menu = view.contextMenu,
            let target = table.model.order.last, let box = table.screenBox(target) {
             let flat = flatten(menu.menu(at: CGPoint(x: box.midX, y: box.midY)))
             menuFacts["items"] = flat.map { $0.title.isEmpty ? "—" : $0.title }
-            menuFacts["keys"] = flat.compactMap { ($0.command as? UIKeyCommand).map(keyName) }
+            menuFacts["keys"] = flat.compactMap { $0.item.map(keyName) }
             r.check(flat.map(\.title) == [L("Rotate Right"), L("Rotate Left"), "", L("Take Off")],
                     "6: the menu is exactly Rotate Right, Rotate Left, a separator, Take Off (\(flat.map(\.title)))")
             r.check(table.selected == target, "6: the film right-clicked is chosen")
             let rot0 = table.model.item(target)?.rot ?? 0
             func send(_ i: Int) -> Bool {
-                guard i < flat.count, let k = flat[i].command as? UIKeyCommand, let action = k.action else { return false }
-                return UIApplication.shared.sendAction(action, to: nil, from: k, for: nil)
+                guard i < flat.count, let k = flat[i].item, let action = k.action else { return false }
+                return NSApp.sendAction(action, to: k.target, from: k)
             }
             let sentRight = send(0)
             let rightOK = abs((table.model.item(target)?.rot ?? 0) - (rot0 - LightTable.quarter)) < 1e-9
             let sentLeft = send(1)
             let leftOK = abs((table.model.item(target)?.rot ?? 0) - rot0) < 1e-9
-            r.check(sentRight && sentLeft && rightOK && leftOK, "6: Rotate Right turns it a quarter clockwise, Rotate Left back (sent up the responder chain: \(sentRight), \(sentLeft))")
+            r.check(sentRight && sentLeft && rightOK && leftOK, "6: Rotate Right turns it a quarter clockwise, Rotate Left back (sent: \(sentRight), \(sentLeft))")
             let sentOff = send(3)
             try? await Task.sleep(for: .milliseconds(300))
             r.check(sentOff && !table.model.order.contains(target) && page.undoShown(), "6: Take Off takes it off, with Undo")
@@ -760,10 +761,20 @@ enum MacLightTableCheck {
             r.check(!table.model.order.contains(target), "6: ⌫ takes the chosen film off")
             page.actions()?.undo()
             try? await Task.sleep(for: .milliseconds(600))
-            let registered = keyCommands()
-            menuFacts["key_commands_found"] = registered
-            r.check(registered.contains("r") && registered.contains("⇧r") && registered.contains("⌫"),
-                    "6: R, ⇧R and ⌫ are the window's key commands while the table is in front")
+            // The same keys as a keyboard's, through the app's own event queue.
+            table.select(target)
+            let q0 = table.model.item(target)?.rot ?? 0
+            await press("r", code: 15)
+            let q1 = table.model.item(target)?.rot ?? 0
+            await press("R", code: 15, .shift)
+            let q2 = table.model.item(target)?.rot ?? 0
+            await press("\u{7f}", code: 51)
+            let keyedOff = !table.model.order.contains(target)
+            menuFacts["keys_posted"] = ["r_degrees": round3((q1 - q0) / LightTable.deg), "shift_r_degrees": round3((q2 - q1) / LightTable.deg)]
+            r.check(abs(q1 - (q0 - LightTable.quarter)) < 1e-9 && abs(q2 - q0) < 1e-9 && keyedOff,
+                    "6: R, ⇧R and ⌫ are the window's keys while the table is in front")
+            if keyedOff { page.actions()?.undo() }
+            try? await Task.sleep(for: .milliseconds(600))
             drawMenu(flat, out: out, name: "en-menu")
         } else {
             r.check(false, "6: the table view carries its menu")
@@ -810,7 +821,7 @@ enum MacLightTableCheck {
                 drawn.append(snapshot("\(stem)-add-page", out: out))
                 page.setAdding(false)
                 try? await Task.sleep(for: .milliseconds(400))
-                if let view = tableView(in: window?.rootViewController?.view), let menu = view.contextMenu as? MacLightTableMenu,
+                if let view = tableView(in: root), let menu = view.contextMenu,
                    let id = table.model.order.first, let box = table.screenBox(id) {
                     drawMenu(flatten(menu.menu(at: CGPoint(x: box.midX, y: box.midY))), out: out, name: "\(stem)-menu")
                     drawn.append(["file": "\(stem)-menu.png", "note": "the menu's items as built, drawn here (AppKit's menu is not in the window)"])
@@ -827,7 +838,7 @@ enum MacLightTableCheck {
 
     // MARK: - parts
 
-    /// A tool run to its end (Catalyst has no `Process`): its exit status.
+    /// A tool run to its end, with no turn of the run loop meanwhile: its exit status.
     private static func spawn(_ path: String, _ args: [String]) -> Int32 {
         var pid: pid_t = 0
         let argv = ([path] + args).map { strdup($0) } + [nil]
@@ -840,14 +851,14 @@ enum MacLightTableCheck {
 
     /// A page with room for one film, put in the window for a moment: ⌘A keeps one.
     private static func roomCheck(_ model: AppServices, takes: [UUID]) async -> (kept: Int, trimmed: Bool) {
-        guard let window else { return (0, false) }
+        guard let root else { return (0, false) }
         MacLightTableAddPage.shown = nil
-        let host = UIHostingController(rootView: MacLightTableAddPage(onTable: [], room: 1, tableLine: "", layDown: { _ in }, cancel: {})
+        let host = NSHostingView(rootView: MacLightTableAddPage(onTable: [], room: 1, tableLine: "", layDown: { _ in }, cancel: {})
             .appEnvironment(model))
-        host.view.frame = window.bounds
-        host.view.alpha = 0.02
-        window.addSubview(host.view)
-        defer { host.view.removeFromSuperview() }
+        host.frame = root.bounds
+        host.alphaValue = 0.02
+        root.addSubview(host)
+        defer { host.removeFromSuperview() }
         _ = await until(5) { MacLightTableAddPage.shown != nil }
         try? await Task.sleep(for: .milliseconds(300))
         MacLightTableAddPage.shown?.selectAll(takes.compactMap { model.library.frame($0) }.map { CatalogSourcesStore.row($0, source: CatalogSourcesStore.appLibraryID) })
@@ -855,44 +866,33 @@ enum MacLightTableCheck {
         return (MacLightTableAddPage.shown?.selection.count ?? -1, MacLightTableAddPage.wasTrimmed)
     }
 
-    /// The menu's items in order, a separator ("") before an inline section.
-    private static func flatten(_ menu: UIMenu?) -> [(title: String, command: UIMenuElement?)] {
-        guard let menu else { return [] }
-        var out: [(title: String, command: UIMenuElement?)] = []
-        func title(_ e: UIMenuElement) -> String { (e as? UICommand)?.title ?? (e as? UIAction)?.title ?? "?" }
-        for e in menu.children {
-            if let sub = e as? UIMenu, sub.options.contains(.displayInline) {
-                if !out.isEmpty { out.append((title: "", command: nil)) }
-                out += sub.children.map { (title: title($0), command: $0) }
-            } else {
-                out.append((title: title(e), command: e))
-            }
-        }
-        return out
+    /// The menu's items in order, "" for a separator.
+    private static func flatten(_ menu: NSMenu?) -> [(title: String, item: NSMenuItem?)] {
+        (menu?.items ?? []).map { $0.isSeparatorItem ? (title: "", item: nil) : (title: $0.title, item: $0) }
     }
 
-    private static func keyName(_ k: UIKeyCommand) -> String {
-        (k.modifierFlags.contains(.shift) ? "⇧" : "") + (k.input == UIKeyCommand.inputDelete ? "⌫" : (k.input ?? "").uppercased())
+    private static func keyName(_ i: NSMenuItem) -> String {
+        (i.keyEquivalentModifierMask.contains(.shift) ? "⇧" : "") + (i.keyEquivalent == "\u{8}" ? "⌫" : i.keyEquivalent.uppercased())
     }
 
     /// The menu's items drawn as the Mac draws a menu (the real one is AppKit's, outside the window).
-    private static func drawMenu(_ items: [(title: String, command: UIMenuElement?)], out: URL, name: String) {
+    private static func drawMenu(_ items: [(title: String, item: NSMenuItem?)], out: URL, name: String) {
         let width: CGFloat = 220, row: CGFloat = 24
         let height = CGFloat(items.count) * row + 10
-        let picture = UIGraphicsImageRenderer(size: CGSize(width: width, height: height)).image { ctx in
-            UIColor(white: 0.17, alpha: 1).setFill()
-            UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: width, height: height), cornerRadius: 7).fill()
+        let picture = BitmapCanvas.image(size: CGSize(width: width, height: height), scale: 2) { ctx in
+            NSColor(white: 0.17, alpha: 1).setFill()
+            NSBezierPath(roundedRect: CGRect(x: 0, y: 0, width: width, height: height), xRadius: 7, yRadius: 7).fill()
             var y: CGFloat = 5
             for item in items {
                 if item.title.isEmpty {
-                    UIColor(white: 1, alpha: 0.15).setFill()
+                    NSColor(white: 1, alpha: 0.15).setFill()
                     ctx.fill(CGRect(x: 10, y: y + row / 2, width: width - 20, height: 1))
                 } else {
-                    let a: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: UIColor.white]
+                    let a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.white]
                     (item.title as NSString).draw(at: CGPoint(x: 14, y: y + 4), withAttributes: a)
-                    if let k = item.command as? UIKeyCommand {
+                    if let k = item.item {
                         let key = keyName(k)
-                        let ka: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: UIColor(white: 1, alpha: 0.5)]
+                        let ka: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor(white: 1, alpha: 0.5)]
                         let s = (key as NSString).size(withAttributes: ka)
                         (key as NSString).draw(at: CGPoint(x: width - 14 - s.width, y: y + 4), withAttributes: ka)
                     }
@@ -900,28 +900,21 @@ enum MacLightTableCheck {
                 y += row
             }
         }
-        try? picture.pngData()?.write(to: out.appending(path: "\(name).png"))
+        try? picture.flatMap { FrameImage(cgImage: $0).pngData() }?.write(to: out.appending(path: "\(name).png"))
     }
 
-    /// Every key command the window's responders hold (SwiftUI's `keyboardShortcut`s among them): "r", "⇧r", "⌫".
-    private static func keyCommands() -> [String] {
-        var out: Set<String> = []
-        func add(_ ks: [UIKeyCommand]?) {
-            for k in ks ?? [] {
-                let input = k.input == UIKeyCommand.inputDelete ? "⌫" : (k.input ?? "")
-                out.insert((k.modifierFlags.contains(.shift) ? "⇧" : "") + input)
+    /// A key pressed and let go, put in the app's own event queue.
+    private static func press(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) async {
+        guard let window else { return }
+        window.makeKeyAndOrderFront(nil)
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+                                        windowNumber: window.windowNumber, context: nil, characters: characters,
+                                        charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code) {
+                NSApp.postEvent(e, atStart: false)
             }
         }
-        func walk(_ vc: UIViewController?) {
-            guard let vc else { return }
-            add(vc.keyCommands)
-            for c in vc.children { walk(c) }
-            walk(vc.presentedViewController)
-        }
-        walk(window?.rootViewController)
-        func views(_ v: UIView) { add(v.keyCommands); for s in v.subviews { views(s) } }
-        if let root = window?.rootViewController?.view { views(root) }
-        return out.sorted()
+        try? await Task.sleep(for: .milliseconds(200))
     }
 
     /// The table's printed millimetre scale along a row of the picture: the ink's dark lines between `x0` and

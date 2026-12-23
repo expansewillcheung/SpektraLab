@@ -297,7 +297,7 @@ enum AutoAnalyzer {
     }
 
     static func taste(_ picture: CGImage) -> Double? {
-        guard #available(iOS 18.0, macOS 15.0, *) else { return nil }
+        guard #available(macOS 15.0, *) else { return nil }
         let r = VNCalculateImageAestheticsScoresRequest()
         guard (try? VNImageRequestHandler(cgImage: picture, options: [:]).perform([r])) != nil else { return nil }
         return r.results?.first.map { Double($0.overallScore) }

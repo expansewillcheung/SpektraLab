@@ -66,17 +66,17 @@ jobs:
           sudo xcode-select -s "$x"
           sw_vers; xcodebuild -version
           xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
-      - name: Engine for Mac Catalyst
+      - name: Engine
         run: app/SpektraLab/tools/build_engine_mac.sh
       - name: App (Debug)
         working-directory: app/SpektraLab
         run: |
           python3 gen_project.py
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-            -destination 'platform=macOS,variant=Mac Catalyst' -quiet ${{ inputs.asan && '-enableAddressSanitizer YES' || '' }} \
+            -destination 'platform=macOS' -quiet ${{ inputs.asan && '-enableAddressSanitizer YES' || '' }} \
             -IDEBuildingContinueBuildingAfterErrors=YES -derivedDataPath build/DerivedData build
           tar -czf "$RUNNER_TEMP/debug-build.tgz" --exclude 'build/engine-macosx/obj' --exclude 'build/engine-macosx/air' \
-            build/engine-macosx build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app
+            build/engine-macosx build/DerivedData/Build/Products/Debug/SpektraLab.app
       - uses: actions/upload-artifact@v4
         with:
           name: debug-build

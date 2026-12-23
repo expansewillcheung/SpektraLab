@@ -48,7 +48,7 @@ struct MaskPage: View {
             .frame(maxWidth: .infinity, alignment: .top)
             .padding(.bottom, 12)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .accessibilityIdentifier("layers.page")
     }
 
@@ -340,6 +340,7 @@ struct MaskPage: View {
                             Picker(L("Tone"), selection: Binding(get: { state.tone }, set: { state.tone = $0 })) {
                                 ForEach(TonePage.allCases) { Text($0.title).tag($0) }
                             }
+                            .pickerStyle(.inline)
                         } label: {
                             HStack(spacing: 4) {
                                 Text(t.title + " · " + state.tone.title).font(Theme.Font.ui(12.5, .semibold)).lineLimit(1)

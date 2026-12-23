@@ -850,7 +850,7 @@ Capture One itself removed one entry between the runs, while nothing of ours ran
 To run it again:
 
 ```bash
-CFFIXED_USER_HOME=<scratch>/home build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app/Contents/MacOS/SpektraLab \
+CFFIXED_USER_HOME=<scratch>/home build/DerivedData/Build/Products/Debug/SpektraLab.app/Contents/MacOS/SpektraLab \
   --library-check <scratch>/check --library-check-c1 "$HOME/Pictures/Capture One Catalog.cocatalog" --library-check-exit
 ```
 

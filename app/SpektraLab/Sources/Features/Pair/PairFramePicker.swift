@@ -62,7 +62,7 @@ struct PairFramePicker: View {
                 }
                 .padding(.bottom, 40)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .padding(.top, PairLayout.pickerGrid - SheetHeader.height(subtitle: true))
         }
     }

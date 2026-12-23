@@ -24,7 +24,7 @@
 //    window where the new rows took it out.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// One strip as the desktop's grid: Develop's film cards, or its paper cards.
 struct StockGrid: View {
@@ -55,6 +55,8 @@ struct StockGrid: View {
     @State private var shown: StockGridLayout.Shown?
     /// Where the strip is asked to scroll to (`StripScrolling`): the strip's open and a newly chosen card's reveal.
     @State private var ask: StripScrollAsk?
+    /// The strip's window on the page, for the scroll events over it (`MacNestedScrolls`).
+    @State private var place = WindowPlace()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// A line of the grid, where `StockGridLayout` puts it: a maker's name, or a row of its cards (the row's place among
@@ -145,16 +147,17 @@ struct StockGrid: View {
                 .modifier(StripOffsetReader())
                 // A scroll over the strip is decided and moved by the app, the strip's or the column's, and left at a
                 // row's rest (`MacWheelRow.swift`, round 4); its indicator is drawn at the panel's left edge there.
-                .macScrollPassesToColumn(rests: { tall in
+                .macScrollPassesToColumn(place, rests: { tall in
                     layout.rows.indices.map { min(layout.rest($0), layout.foot(window: tall)) } + [layout.foot(window: tall)]
                 })
             }
-            // The strip's indicator is at the panel's left (the owner, round 4): UIKit's on the right is not shown. On the
-            // Mac this hides only UIKit's own indicator, not AppKit's scroller Catalyst draws: `StripIndicator` hides that.
-            .scrollIndicators(.hidden)
+            // The strip's indicator is at the panel's left (the owner, round 4): the system's on the right is not shown, with
+            // a mouse and "Always show scroll bars" neither (`.hidden` would show it there).
+            .scrollIndicators(.never)
+            .windowPlace(place)
             // Where the strip is, at every step of a scroll (kept, not drawn), and what it shows there as that changes:
             // a name held or pushed, a row gone under it, a row come in. Moved where it is asked to (`ask`).
-            .modifier(StripScrolling(ask: ask, reduceMotion: reduceMotion, window: window,
+            .modifier(StripScrolling(ask: ask, reduceMotion: reduceMotion, window: window, place: place,
                                      at: { offset, tall in scrolled.window = tall; scrolled.offset = offset },
                                      shownAt: { offset, tall in layout.shown(at: offset, window: tall) },
                                      shown: { next in show(next, layout: layout) }))
@@ -298,8 +301,8 @@ struct StockGridCard: View {
     private var picture: some View {
         Rectangle().fill(catalog.stock(card.stock)?.color ?? Theme.card)
             .frame(maxWidth: .infinity).frame(height: imageHeight)
-            .overlay { if let image = state?.image { Image(uiImage: image).resizable().scaledToFill() } }
-            .overlay { if state?.isRendering == true { ProgressView().tint(.white).scaleEffect(0.6) } }
+            .overlay { if let image = state?.image { Image(frame: image).resizable().scaledToFill() } }
+            .overlay { if state?.isRendering == true { ProgressView().controlSize(.small).scaleEffect(0.75).environment(\.colorScheme, .dark) } }
             .overlay(alignment: .topLeading) {
                 if StockPreviewRules.wearsCinePill(card) {
                     CinePill().background(Capsule().fill(Color.black.opacity(0.5))).padding(4)
@@ -341,12 +344,9 @@ struct StockGridCard: View {
 /// pointer (with the Mac's resize cursor) and while it is dragged. VoiceOver adjusts it in steps of 24 pt.
 ///
 /// **Round 4 (the owner's third hand test, 2026-11-16: "the split line … is not really draggable")**: round 3's grip was
-/// SwiftUI's `dragBesideScroll` recogniser in the column's scroll view, read in the grip's own points while the grip
-/// moved with the height it dragged. Under a mouse's press and drag posted into the app (`MacStockGridHandCheck`) it
-/// never moved the strip, at 100 %, 150 % and 80 % alike, while its hover and cursor worked. So the pointer is UIKit's
-/// own here (`GripPointerView`, `MaskPress`: recognised at the press, never prevented by the column's recognisers):
-/// **the drag is read in the window's points from where it was pressed**, and the travel turned into the grip's own
-/// points by how large the window draws it (the interface scale), so the strip's foot follows the pointer 1:1 whatever
+/// SwiftUI's `dragBesideScroll` in the column's scroll view, read in the grip's own points while the grip
+/// moved with the height it dragged, and never moved the strip. So **the drag is read in the window's points from
+/// where it was pressed**, and the travel turned into the grip's own points by how large the window draws it (the interface scale), so the strip's foot follows the pointer 1:1 whatever
 /// the scale and however the grip has moved since. `moved(start, travel)`: the height when the press began and the
 /// travel since, in the page's points. Its reach is 6 pt past the line on each side, over the strip's foot and the
 /// next header (`reach`), so a press near the line takes it.
@@ -361,8 +361,14 @@ struct StripSplitGrip: View {
     /// How far past the line, up and down, a press still takes the grip.
     static let reach: CGFloat = 6
 
-    @State private var dragging = false
     @State private var hot = false
+    /// The press under way: the height then, and whether it has moved. A press that does not move is not a drag:
+    /// nothing is sized, nothing kept at its lift.
+    @State private var press: (height: Double, moved: Bool)?
+    @GestureState private var held = false
+    @Environment(\.interfaceFactor) private var factor
+
+    private var dragging: Bool { press?.moved == true }
 
     var body: some View {
         Color.clear
@@ -373,13 +379,12 @@ struct StripSplitGrip: View {
                     .allowsHitTesting(false)
             }
             .overlay {
-                GripPointer(value: value,
-                            hovered: { hot = $0 },
-                            began: { dragging = true; began() },
-                            moved: moved,
-                            ended: { dragging = false; ended() })
+                Color.clear.contentShape(Rectangle())
+                    .onContinuousHover { hover($0) }
+                    .gesture(drag)
                     .padding(.vertical, -Self.reach)
             }
+            .onChange(of: held) { _, held in if !held { lift() } }
             .help(L("Drag to resize"))
             .accessibilityElement()
             .accessibilityLabel(label)
@@ -393,103 +398,54 @@ struct StripSplitGrip: View {
                 }
                 ended()
             }
+            // Its reach lies over the cards above it and the header below.
+            .zIndex(1)
+    }
+
+    /// The resize cursor, set again at every move of the pointer over the grip.
+    private func hover(_ phase: HoverPhase) {
+        switch phase {
+        case .active: hot = true; MacCursor.resize(sideways: false)
+        case .ended: hot = false; if press == nil { MacCursor.arrow() }
+        }
+        #if DEBUG
+        GripPointerView.lastHover = hot
+        #endif
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .updating($held) { _, held, _ in held = true }
+            .onChanged { v in
+                let now = press ?? (height: value, moved: false)
+                let travel = v.translation.height / max(factor, 0.01)
+                MacCursor.resize(sideways: false)
+                guard now.moved || abs(travel) >= 1 else { press = now; return }
+                press = (height: now.height, moved: true)
+                if !now.moved { began() }
+                moved(now.height, Double(travel))
+            }
+            .onEnded { v in
+                if let press, press.moved { moved(press.height, Double(v.translation.height / max(factor, 0.01))) }
+                lift()
+            }
+    }
+
+    /// The press lifted, or taken away by the system.
+    private func lift() {
+        guard let was = press else { return }
+        press = nil
+        if !hot { MacCursor.arrow() }
+        if was.moved { ended() }
     }
 }
 
-/// The grip's pointer in UIKit: the hover (the resize cursor, set again at every move since UIKit sets its own), and
-/// the press and its drag in the window's points (`StripSplitGrip`).
-private struct GripPointer: UIViewRepresentable {
-    var value: Double
-    var hovered: (Bool) -> Void
-    var began: () -> Void
-    var moved: (Double, Double) -> Void
-    var ended: () -> Void
-
-    func makeUIView(context: Context) -> GripPointerView { GripPointerView() }
-    func updateUIView(_ v: GripPointerView, context: Context) {
-        v.value = value; v.hovered = hovered; v.began = began; v.moved = moved; v.ended = ended
-    }
-}
-
-final class GripPointerView: UIView {
-    var value = 0.0
-    var hovered: (Bool) -> Void = { _ in }
-    var began: () -> Void = {}
-    var moved: (Double, Double) -> Void = { _, _ in }
-    var ended: () -> Void = {}
-    /// The press: the height then, and the pointer's place in the window then.
-    private var press: (height: Double, y: CGFloat)?
-    private var draggedYet = false
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .clear
-        accessibilityIdentifier = "v5.develop.grip.pointer"
-        isAccessibilityElement = false
-        addGestureRecognizer(MaskPress(target: self, action: #selector(pressed(_:))))
-        let hover = UIHoverGestureRecognizer(target: self, action: #selector(hovering(_:)))
-        addGestureRecognizer(hover)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    /// The press decided at its own point (`PressPoint`): the pointer's area hit-test would otherwise give a press on
-    /// this thin line to the cards and the header round it.
-    private var pressPoint = PressPoint()
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        guard bounds.insetBy(dx: -pressPoint.reach, dy: -pressPoint.reach).contains(point) else { return false }
-        return pressPoint.inside(point, with: event) { [unowned self] p in bounds.contains(p) }
-    }
-
-    /// How many of the window's points one of this view's is drawn at: the interface scale's.
-    private var drawn: CGFloat {
-        guard let window else { return 1 }
-        return convert(bounds, to: window).height / max(bounds.height, 1)
-    }
-
-    #if DEBUG
+#if DEBUG
+enum GripPointerView {
     /// The last hover a grip saw (`MacStockGridHandCheck`): true while the pointer is over it.
     nonisolated(unsafe) static var lastHover: Bool?
-    #endif
-
-    @objc private func hovering(_ g: UIHoverGestureRecognizer) {
-        #if DEBUG
-        Self.lastHover = g.state == .began || g.state == .changed
-        #endif
-        switch g.state {
-        case .began, .changed: hovered(true); MacCursor.resize(sideways: false)
-        default: hovered(false); if press == nil { MacCursor.arrow() }
-        }
-    }
-
-    @objc private func pressed(_ g: MaskPress) {
-        guard let window else { return }
-        let y = g.location(in: window).y
-        switch g.state {
-        case .began:
-            press = (value, y)
-            draggedYet = false
-            MacCursor.resize(sideways: false)
-        case .changed:
-            _ = g.take()
-            guard let press else { return }
-            let travel = (y - press.y) / max(drawn, 0.01)
-            // A press that does not move is not a drag: nothing is sized, nothing kept at its lift.
-            guard draggedYet || abs(travel) >= 1 else { return }
-            if !draggedYet { draggedYet = true; began() }
-            moved(press.height, Double(travel))
-            MacCursor.resize(sideways: false)
-        default:
-            _ = g.take()
-            if let press, draggedYet {
-                moved(press.height, Double((y - press.y) / max(drawn, 0.01)))
-                ended()
-            }
-            press = nil
-            draggedYet = false
-        }
-    }
 }
+#endif
 
 // MARK: the strip's scroll, by system (2.4.2: macOS 14)
 
@@ -508,21 +464,22 @@ private struct StripOffsetKey: PreferenceKey {
     static func reduce(value: inout Double, nextValue: () -> Double) { value = nextValue() }
 }
 
-/// The strip's scroll as the panel reads and moves it. On macOS 15 and later (Mac Catalyst 18), the system's own:
-/// `ScrollPosition` and `onScrollGeometryChange`, as the strip has always been. On macOS 14 the scroll is read from where
-/// its content is (`StripOffsetReader`, a preference in a named space), so the held maker's name, the rows under it and the
-/// cards' pictures follow the scroll as they do on 15; the strip is not moved for the app there (no API before 15 moves a
-/// scroll view to a point), so it opens at its top and a chosen card is not brought into view.
+/// The strip's scroll as the panel reads and moves it. On macOS 15 and later, the system's own: `ScrollPosition` and
+/// `onScrollGeometryChange`, as the strip has always been. On macOS 14 the scroll is read from where its content is
+/// (`StripOffsetReader`, a preference in a named space), so the held maker's name, the rows under it and the cards'
+/// pictures follow the scroll as they do on 15, and it is moved through its `NSScrollView` (`MacNestedScrolls.scroll`):
+/// no SwiftUI API before 15 moves a scroll view to a point.
 struct StripScrolling: ViewModifier {
     let ask: StripScrollAsk?
     let reduceMotion: Bool
     let window: Double
+    let place: WindowPlace
     let at: (_ offset: Double, _ window: Double) -> Void
     let shownAt: (_ offset: Double, _ window: Double) -> StockGridLayout.Shown
     let shown: (StockGridLayout.Shown) -> Void
 
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
+        if #available(macOS 15.0, *) {
             content.modifier(StripScrollingSystem(ask: ask, reduceMotion: reduceMotion, at: at, shownAt: shownAt, shown: shown))
         } else {
             content
@@ -531,6 +488,12 @@ struct StripScrolling: ViewModifier {
                     at(offset, window)
                     shown(shownAt(offset, window))
                 }
+                // After the update's layout, when the strip has its scroll view and its cards.
+                .onChange(of: ask, initial: true) { _, next in
+                    guard let next else { return }
+                    let seconds = next.animated && !reduceMotion ? 0.2 : 0
+                    DispatchQueue.main.async { MacNestedScrolls.shared.scroll(place, to: CGFloat(next.y), seconds: seconds) }
+                }
         }
     }
 }
@@ -538,7 +501,7 @@ struct StripScrolling: ViewModifier {
 /// What the strip's content tells of where it is, before macOS 15 (`StripScrolling`); nothing on 15 and later.
 struct StripOffsetReader: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
+        if #available(macOS 15.0, *) {
             content
         } else {
             content.background(GeometryReader { g in
@@ -548,7 +511,7 @@ struct StripOffsetReader: ViewModifier {
     }
 }
 
-@available(iOS 18.0, *)
+@available(macOS 15.0, *)
 private struct StripScrollingSystem: ViewModifier {
     let ask: StripScrollAsk?
     let reduceMotion: Bool

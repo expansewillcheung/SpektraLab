@@ -41,7 +41,7 @@ extension EnvironmentValues {
 enum LiquidGlass {
     /// Whether this system has the material (macOS 26).
     static var isAvailable: Bool {
-        if #available(iOS 26.0, *) { return true }
+        if #available(macOS 26.0, *) { return true }
         return false
     }
 
@@ -50,7 +50,7 @@ enum LiquidGlass {
 
     /// A panel's glass. The panels lie over pictures and over the Light Table's white, with light words on them in
     /// Dark Mode: some of the panel's own colour is kept in the glass (the blur it replaces kept 0.38).
-    @available(iOS 26.0, *)
+    @available(macOS 26.0, *)
     static var panel: Glass { .regular.tint(Theme.panel.opacity(0.38)) }
 }
 
@@ -63,6 +63,12 @@ private struct ControlGroundModifier<S: Shape>: ViewModifier {
     let dim: Double
     @Environment(\.controlGround) private var ground
     @Environment(\.accessibilityShowButtonShapes) private var borders
+    /// AppKit takes the tint off the glass of a window that is not the key one, and the words, chosen to stand on that
+    /// tint, are lost on what is left. There the colour is a plain fill.
+    @Environment(\.controlActiveState) private var window
+
+    /// What is filled under the content: a lit control, and a prominent one in a window behind.
+    private var under: Color? { lit ?? (window == .inactive ? prominent : nil) }
 
     /// The fill where the control is not glass itself.
     private var flat: Color {
@@ -75,20 +81,20 @@ private struct ControlGroundModifier<S: Shape>: ViewModifier {
         }
     }
 
-    @available(iOS 26.0, *)
+    @available(macOS 26.0, *)
     private var glass: Glass {
-        // Lit is an opaque fill, so the glass stands aside for it.
-        if lit != nil { return .identity }
+        // An opaque fill: the glass stands aside for it.
+        if under != nil { return .identity }
         // Glass is not faded: a control that cannot be used keeps its glass and loses its colour.
         if let prominent { return .regular.tint(dim < 1 ? prominent.opacity(dim) : prominent).interactive(dim >= 1) }
         return .regular.interactive(dim >= 1)
     }
 
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), ground == .glass {
+        if #available(macOS 26.0, *), ground == .glass {
             content
                 .opacity(dim)
-                .background { if let lit { shape.fill(lit) } }
+                .background { if let under { shape.fill(under) } }
                 .glassEffect(glass, in: shape)
                 .overlay {
                     if borders { shape.stroke(Color.primary.opacity(0.6), lineWidth: 1).allowsHitTesting(false) }
@@ -132,7 +138,7 @@ private struct ClusterGround: ViewModifier {
     @Environment(\.accessibilityShowButtonShapes) private var borders
 
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), ground == .glass {
+        if #available(macOS 26.0, *), ground == .glass {
             content
                 .glassEffect(.regular, in: Capsule())
                 .overlay {
@@ -147,7 +153,7 @@ private struct ClusterGround: ViewModifier {
 private struct GlassControls: ViewModifier {
     let spacing: CGFloat
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(macOS 26.0, *) {
             // One container: glass cannot sample glass, so neighbours share what they sample.
             GlassEffectContainer(spacing: spacing) { content.environment(\.controlGround, .glass) }
         } else {
@@ -159,7 +165,7 @@ private struct GlassControls: ViewModifier {
 private struct GlassPanel<S: Shape>: ViewModifier {
     let shape: S
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(macOS 26.0, *) {
             content
                 .environment(\.controlGround, .onGlass)
                 .glassEffect(LiquidGlass.panel, in: shape)

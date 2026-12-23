@@ -5,7 +5,7 @@
 //  Settings are all made of these.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// `group_box`: a rounded card that rows sit in.
 struct GroupBox<Content: View>: View {
@@ -84,7 +84,7 @@ enum LinePitch {
         if let known = natural[key] { return known }
         func height(lines: Int) -> CGFloat {
             let text = Array(repeating: "Ag", count: lines).joined(separator: "\n")
-            let host = UIHostingController(rootView: Text(text).font(Theme.Font.ui(size, weight)).fixedSize())
+            let host = NSHostingController(rootView: Text(text).font(Theme.Font.ui(size, weight)).fixedSize())
             return host.sizeThatFits(in: CGSize(width: 2000, height: 20000)).height
         }
         let pitch = (height(lines: 11) - height(lines: 1)) / 10

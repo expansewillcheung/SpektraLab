@@ -459,7 +459,7 @@ extension FrameEdit {
     /// self-tests need no HDR file).
     var holdsLUTForHDR: Bool {
         guard hdr, appliesFilm else { return false }
-        if #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *) { return true }
+        if #available(macOS 15.0, *) { return true }
         return false
     }
 

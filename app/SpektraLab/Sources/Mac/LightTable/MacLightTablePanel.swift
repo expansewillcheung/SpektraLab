@@ -9,7 +9,7 @@
 //  `Theme.panel` with the same boundary and corners (the glass does that itself).
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// A floating panel's ground: the table behind it blurred and tinted, a clear boundary, rounded corners.
 /// The panel swallows its own clicks (the blur is a view that takes them; the opaque fill is hit-tested).
@@ -29,22 +29,27 @@ private struct MacPanelGround: View {
                 shape.fill(Theme.panel.opacity(0.38))
             }
         }
-        // One device pixel: a scene point is 0.77 of a Mac point here (`MacMetric.scale`).
+        // One device pixel.
         .overlay(shape.strokeBorder(scheme == .light ? Color.black.opacity(0.12) : Color.white.opacity(0.14),
-                                    lineWidth: 1 / max(1, displayScale * MacMetric.scale)))
+                                    lineWidth: 1 / max(1, displayScale)))
         .contentShape(shape)
     }
 }
 
-/// UIKit's blur of what is behind it (`UIBlurEffect` in a `UIVisualEffectView`), no vibrancy. The classic
-/// `.dark` / `.light` styles: a blur and a tint, none of the system materials' adaptive look.
-private struct MacTableBlur: UIViewRepresentable {
+/// The blur of what is behind it in the window (`NSVisualEffectView`), dark or light as the page is, whether or not the
+/// window is in front.
+private struct MacTableBlur: NSViewRepresentable {
     let dark: Bool
-    func makeUIView(context: Context) -> UIVisualEffectView {
-        UIVisualEffectView(effect: UIBlurEffect(style: dark ? .dark : .light))
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = .hudWindow
+        v.blendingMode = .withinWindow
+        v.state = .active
+        v.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        return v
     }
-    func updateUIView(_ view: UIVisualEffectView, context: Context) {
-        view.effect = UIBlurEffect(style: dark ? .dark : .light)
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     }
 }
 

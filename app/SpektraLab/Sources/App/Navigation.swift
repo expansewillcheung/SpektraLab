@@ -40,7 +40,6 @@ struct BackWay: Equatable, Sendable {
         }
     }
 
-    /// The path once the page on top has gone back: one page fewer. What the
-    /// edge swipe does, which UIKit's own stack does.
+    /// The path once the page on top has gone back: one page fewer.
     static func back(_ path: [Route]) -> [Route] { Array(path.dropLast()) }
 }

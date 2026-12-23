@@ -4,19 +4,19 @@
 //  the drag leaves without dropping, or ends anywhere else, the app does not notice: the import overlay
 //  stays up". Both were SwiftUI's `onDrop`: it asked only whether some item *conformed* to a picture (a
 //  picture dragged off a web page, as data, does), could not tell a drag that began in this app from one
-//  that came from Finder, and on Catalyst does not always say a drag has left (`dropExited`) — a drag
-//  cancelled with Esc, dropped on another app or ended outside the window left `dropping` true for good.
-//  Now the window and the import page take drops through UIKit's `UIDropInteraction`
-//  (`MacImportDropZone`), whose session says where it began and always ends (`sessionDidEnd`), and what a
-//  drag offers is decided here, before anything is read:
+//  that came from Finder, and did not always say a drag had left (`dropExited`) — a drag cancelled with
+//  Esc, dropped on another app or ended outside the window left `dropping` true for good.
+//  Now the window and the import page take drops through AppKit (`MacImportDropZone`), whose drag says
+//  where it began (`draggingSource`) and always ends (`draggingEnded`), and what a drag offers is decided
+//  here, before anything is read:
 //
 //  | the drag | | why |
 //  |---|---|---|
 //  | began in this app (a thumbnail, the filmstrip) | refused | the picture is in the library already; the import page is for files from outside |
-//  | a file from Finder: a picture, a RAW, a folder, a catalog or session | taken | what the import page takes; Finder's item is the file's type + `com.apple.finder.node`, with no file URL on Catalyst |
-//  | a file URL that names no type of its own | taken | the scan decides at the drop (`MacImportDrop.usable`); Finder names a type for almost every file |
-//  | a file from Finder that says it is something else: a PDF, text, a LUT | refused | nothing to import (the cursor's ⊘) |
-//  | another app's promise of a file (Photos), of a picture | taken | it becomes a file at the drop (`MacImportDrop.read`'s copy) |
+//  | a file from Finder: a picture, a RAW, a folder, a catalog or session | taken | what the import page takes; Finder's item is a file URL, and the file is asked for its type (`MacImportDrop.verdict`) |
+//  | a file URL that names no type of its own | taken | the scan decides at the drop (`MacImportDrop.usable`) |
+//  | a file from Finder that says it is something else: a PDF, text, a LUT | refused | nothing to import (no drop: the drag flies back) |
+//  | another app's promise of a file (Photos), of a picture | taken | it becomes a file at the drop (`MacImportDrop.Promise`) |
 //  | a picture off a web page, text from Safari: data, no file and no promise of one | refused | there is no file to import, only pixels or words |
 //  | several items | taken if any one is | the drop keeps what it can use and says what it could not |
 //
@@ -47,8 +47,8 @@ enum MacDropVerdict: String, Equatable, Sendable {
 }
 
 enum MacDropOffer {
-    /// A drag's verdict from its items' type identifiers (`NSItemProvider.registeredTypeIdentifiers`, one
-    /// array an item) and whether it began in this app (`UIDropSession.localDragSession`).
+    /// A drag's verdict from its items' type identifiers (one array an item, `MacImportDrop.types(of:)`) and
+    /// whether it began in this app (`NSDraggingInfo.draggingSource`).
     static func verdict(local: Bool, items: [[String]]) -> MacDropVerdict {
         if local { return .inApp }
         guard !items.isEmpty else { return .empty }
@@ -61,10 +61,9 @@ enum MacDropOffer {
         return sawFile ? .notImportable : .noFile
     }
 
-    /// Finder's own mark on an item it drags. **On Catalyst a Finder drag carries no `public.file-url`**: its
-    /// items register the file's own type and this (a Nikon RAW: `com.nikon.raw-image`, `com.apple.finder.node`,
-    /// read off the app's log on 2026-11-10). 2.3.0 asked for the file URL alone and took every real Finder
-    /// drag for "no file", so Drop to Import was gone. A web page's picture or Safari's text never carries it.
+    /// Finder's own mark on an item it drags, beside the file URL. An item provider made of one may carry the file's
+    /// own type and this alone, with no `public.file-url` (read off the Catalyst app's log on 2026-11-10; asking for the
+    /// file URL alone took every real Finder drag for "no file"). A web page's picture or Safari's text never has it.
     static let finderNode = "com.apple.finder.node"
 
     /// The item is a file: Finder's (its node, or a file URL), or another app's promise to make one
@@ -73,7 +72,7 @@ enum MacDropOffer {
         ids.contains { $0 == UTType.fileURL.identifier || $0 == finderNode || isPromise($0) }
     }
 
-    /// The pasteboard's names for a file promise as an item provider carries them.
+    /// The pasteboard's names for a file promise.
     static func isPromise(_ id: String) -> Bool {
         let lower = id.lowercased()
         return lower.hasPrefix("com.apple.nsfilepromise") || lower.hasPrefix("com.apple.pasteboard.promised-file")

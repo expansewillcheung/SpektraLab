@@ -2,12 +2,12 @@
 """gen_project.py -- write SpektraLab.xcodeproj (and its shared scheme) from this file.
 
     gen_project.py [--team TEAMID] [--bundle-id ID] [--no-engine] [--version 2.4.2] [--build N]
-                   [--mac-idiom pad|mac] [--unhardened] [--brand NAME]
+                   [--unhardened] [--brand NAME]
 
 The project is generated rather than kept, so what it builds is readable here and
 adding a source file needs no project edit:
 
-  * one Mac Catalyst app target, every `Sources/**/*.swift`, and the bridging header
+  * one native macOS app target, every `Sources/**/*.swift`, and the bridging header
     `Sources/Support/SpektraLab-Bridging-Header.h` (the engine's C ABI);
   * `Resources/Assets.xcassets`, the Icon Composer document `Resources/SpektraLab.icon`
     (the desktop app's own logo: `actool` compiles it, and
@@ -18,9 +18,8 @@ adding a source file needs no project edit:
   * `build/SampleFrames`, the demo library's pictures, copied here from
     `SampleSources/` (the owner's own photographs, already in the repository).
 
-Mac Catalyst is the only destination: the engine is linked for `macosx` alone,
-so a build for any other platform does not compile. The default uses scaled
-Catalyst metrics; --mac-idiom mac selects native Mac metrics instead.
+macOS is the only destination (SwiftUI, with AppKit where SwiftUI has no API of
+its own: NATIVE-MACOS.md).
 
 Without `--team` the app is signed to run locally, which is what `run.sh`,
 `tools/snapshot.sh` and an unsigned Release archive need. With `--team` it is
@@ -61,9 +60,9 @@ from xml.sax.saxutils import escape
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 APP = "SpektraLab"
-# The Mac's floor as Mac Catalyst spells it: 17.0 is macOS 14 (2.4.2; 18.0, macOS 15, before). The engine is built for
-# the same floor (tools/build_engine_mac.sh, CATALYST_FLOOR and METAL_FLOOR there): move the three together.
-MAC_CATALYST_FLOOR = "17.0"
+# The Mac's floor: macOS 14 (since 2.4.2). The engine is built for the same floor (tools/build_engine_mac.sh,
+# MACOS_FLOOR there): move the two together.
+MACOS_FLOOR = "14.0"
 
 # The demo library's pictures: (name in the bundle, source under design/src).
 # t1 and t4 take the larger plain renders of the same photographs.
@@ -193,10 +192,6 @@ def main() -> None:
     ap.add_argument("--build", default="1", help="the build's number (CFBundleVersion): higher for every release")
     ap.add_argument("--update-feed", default="https://spektralab.app/updates/mac.json",
                     help="where Check for Updates reads the latest Mac release's manifest (Info.plist SPKUpdateFeedURL)")
-    ap.add_argument("--mac-idiom", choices=("pad", "mac"), default="pad",
-                    help="pad (default): scaled Catalyst metrics, the interface at the size it was "
-                         "drawn, scaled for the Mac. mac: \"Optimize for Mac\", the Mac idiom, which changes the "
-                         "controls' metrics")
     ap.add_argument("--unhardened", action="store_true",
                     help="the diagnosing Release build: do NOT strip the executable's symbol table, so the engine "
                          "and scheduler can be read and debugged. The shipped build (default) strips it. See "
@@ -315,8 +310,7 @@ def main() -> None:
     ph_src = phase("phase_sources", "PBXSourcesBuildPhase", build_src)
     ph_fw = phase("phase_frameworks", "PBXFrameworksBuildPhase", [])
     ph_res = phase("phase_resources", "PBXResourcesBuildPhase", build_res)
-    # The engine's resources are the build's own (`build/engine-$PLATFORM_NAME`, macosx for a Mac
-    # Catalyst build), so they are copied by a script that reads `PLATFORM_NAME`, not listed as a folder.
+    # The engine's resources are the build's own (`build/engine-$PLATFORM_NAME`, macosx), so they are copied by a script that reads `PLATFORM_NAME`, not listed as a folder.
     ph_engine = None
     if engine:
         script = ('src=\\"$PROJECT_DIR/build/engine-$PLATFORM_NAME/EngineResources\\"\\n'
@@ -348,8 +342,9 @@ def main() -> None:
     # ---- settings ------------------------------------------------------------
     common = {
         "ALWAYS_SEARCH_USER_PATHS": "NO",
-        "IPHONEOS_DEPLOYMENT_TARGET": "17.0",
-        "SDKROOT": "iphoneos",
+        "MACOSX_DEPLOYMENT_TARGET": MACOS_FLOOR,
+        "SDKROOT": "macosx",
+        "SUPPORTED_PLATFORMS": "macosx",
         "SWIFT_VERSION": "5.0",
         "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
         "CLANG_ENABLE_OBJC_ARC": "YES",
@@ -375,17 +370,6 @@ def main() -> None:
     target = {
         "PRODUCT_NAME": '"$(TARGET_NAME)"',
         "PRODUCT_BUNDLE_IDENTIFIER": bundle,
-        # Mac Catalyst is the one destination. The device family is what a Catalyst target is made
-        # from; on the Mac, 2 alone is "scaled Catalyst mode" and 2,6 "Optimize for Mac".
-        "TARGETED_DEVICE_FAMILY": "2",
-        '"TARGETED_DEVICE_FAMILY[sdk=macosx*]"': '"2,6"' if args.mac_idiom == "mac" else "2",
-        # The desktop app's floor: macOS 14 since 2.4.2 (Mac Catalyst 17.0; macOS 15 before), the floor
-        # tools/build_engine_mac.sh builds the engine and stamps its metallib for. What macOS 14 lacks is
-        # asked for by `if #available` where it is used (the stock strip's scroll, `StripScrolling`).
-        '"IPHONEOS_DEPLOYMENT_TARGET[sdk=macosx*]"': MAC_CATALYST_FLOOR,
-        "SUPPORTS_MACCATALYST": "YES",
-        "SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD": "NO",
-        "SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD": "NO",
         "GENERATE_INFOPLIST_FILE": "YES",
         # A build with a log server has the log's two keys besides (`logs_info_plist`).
         "INFOPLIST_FILE": brand_info_plist(logs_info_plist(bool(logs_url)), brand),
@@ -393,10 +377,9 @@ def main() -> None:
         # SpektraLab for all languages as this is the only trademark we hold"); InfoPlist.xcstrings
         # says it again per language, and tools/app_name_check.py holds both.
         "INFOPLIST_KEY_CFBundleDisplayName": q(brand["name"]) if brand else "SpektraLab",
-        "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
-        # The Mac window is resizable; no device-orientation metadata is needed.
-        "INFOPLIST_KEY_UIUserInterfaceStyle": "Dark",
-        "INFOPLIST_KEY_UIStatusBarStyle": "UIStatusBarStyleLightContent",
+        "INFOPLIST_KEY_NSPrincipalClass": "NSApplication",
+        "INFOPLIST_KEY_LSApplicationCategoryType": q("public.app-category.photography"),
+        "COMBINE_HIDPI_IMAGES": "YES",
         "INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace": "YES",
         "ASSETCATALOG_COMPILER_APPICON_NAME": args.brand or APP,
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
@@ -408,7 +391,7 @@ def main() -> None:
         # Read by Info.plist: the commit this build is of.
         "SPK_COMMIT": q(commit()) or '""',
         "SPK_UPDATE_FEED_URL": q(args.update_feed),
-        "LD_RUNPATH_SEARCH_PATHS": '("$(inherited)", "@executable_path/Frameworks")',
+        "LD_RUNPATH_SEARCH_PATHS": '("$(inherited)", "@executable_path/../Frameworks")',
         "ENABLE_PREVIEWS": "NO",
         "SWIFT_OBJC_BRIDGING_HEADER": '"Sources/Support/SpektraLab-Bridging-Header.h"',
         "SWIFT_EMIT_LOC_STRINGS": "NO",

@@ -80,7 +80,6 @@ struct LightTableAddSheet: View {
             .ignoresSafeArea(edges: .bottom)
         }
         .background(Theme.sheet.ignoresSafeArea())
-        .presentationDetents([.fraction((Theme.Metric.designHeight - Self.top) / Theme.Metric.designHeight), .large])
         .presentationDragIndicator(.hidden)          // `SheetHeader` draws the drawing's own
         .presentationCornerRadius(Theme.Metric.sheetRadius)
         .presentationBackground(Theme.sheet)

@@ -110,7 +110,7 @@ struct MaskPeopleMenu: View {
                     row(p.number, title: L("Person \(p.number)"), trailing: nil) {
                         Group {
                             if let t = finding.thumbnails[p.number] {
-                                Image(uiImage: t).resizable().interpolation(.medium).aspectRatio(contentMode: .fill)
+                                Image(frame: t).resizable().interpolation(.medium).aspectRatio(contentMode: .fill)
                             } else {
                                 Theme.card
                             }
@@ -304,7 +304,7 @@ struct MaskRefinePopover: View {
         .frame(width: 320)
         .background(Theme.panel)
         .presentationCompactAdaptation(.popover)
-        .onAppear { MaskTools.shared.beginRefining() }
+        .onAppear { if MaskTools.shared.refineOpen != nil { MaskTools.shared.beginRefining() } }
         .onDisappear { session.endedLayer(); MaskTools.shared.endRefining() }
         .accessibilityIdentifier("layers.refine.popover")
     }

@@ -25,8 +25,9 @@ struct PresetSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
+        VStack(spacing: 0) {
+            SheetHeader(title: L("Edit Combinations")) { dismiss() }
+            Form {
                 if FeatureFlags.luts {
                     SegmentedSwitch(options: [Side.combinations, .luts], selection: $side,
                                     title: { $0 == .combinations ? L("Combinations") : L("LUTs") })
@@ -39,9 +40,8 @@ struct PresetSheet: View {
                     combinations
                 }
             }
-            .navigationTitle(L("Edit Combinations")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } } }
-            .sheet(isPresented: $saving) { PresetSaveSheet(session: session).appEnvironment(model) }
+            .sheetForm()
+            .sheet(isPresented: $saving) { PresetSaveSheet(session: session).sheetSized().presentationBackground(Theme.sheet).appEnvironment(model) }
             .alert(L("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                 TextField(L("Name"), text: $rename)
                 Button(L("Save")) { if let p = renaming { _ = model.presets.rename(p.id, to: rename) }; renaming = nil }
@@ -81,7 +81,7 @@ struct PresetSheet: View {
                     ForEach(model.presets.held) { held in
                         VStack(alignment: .leading, spacing: 3) {
                             Text(held.name ?? L("Unnamed combination")).foregroundStyle(Theme.dim)
-                            Text(held.line).font(.caption).foregroundStyle(Theme.secondaryText)
+                            Text(held.line).font(SheetForm.caption).foregroundStyle(Theme.secondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -113,18 +113,17 @@ struct PresetSaveSheet: View {
     @State private var picked = ClipboardGroup.defaultSelection
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            SheetHeader(title: L("Save Combination"))
             Form {
-                TextField(L("Name"), text: $name).submitLabel(.done)
+                TextField(L("Name"), text: $name, prompt: Text(L("Name"))).labelsHidden()
+                    .textFieldStyle(.roundedBorder)
                     .onSubmit { save() }
                 SettingsGroupPicker(picked: $picked, edit: session.transferableSettings, offersLensCorrection: false, offersLUT: false)
                 if let error = model.presets.error { Text(error).foregroundStyle(.red) }
             }
-            .navigationTitle(L("Save Combination")).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(L("Save")) { save() }.disabled(!canSave) }
-            }
+            .sheetForm()
+            SheetActions(confirm: L("Save"), enabled: canSave, cancel: { dismiss() }, action: { save() })
         }
         .macPageActions(confirmTitle: L("Save"), confirmEnabled: canSave, confirm: save, cancel: { dismiss() })
     }
@@ -138,6 +137,25 @@ struct PresetSaveSheet: View {
         }
     }
 
+}
+
+/// A settings sheet's two buttons along its foot. Return and Escape are the page's (`macPageActions`).
+struct SheetActions: View {
+    let confirm: String
+    let enabled: Bool
+    let cancel: () -> Void
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Spacer(minLength: 0)
+            Button(L("Cancel"), action: cancel).buttonStyle(.bordered)
+            Button(confirm, action: action).buttonStyle(.borderedProminent).tint(Theme.accent).disabled(!enabled)
+        }
+        .controlSize(.large)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+    }
 }
 
 /// Nine V5 rows (HDR the ninth, 2026-11-06); EngineRouter expands to independent
@@ -176,6 +194,8 @@ struct SettingsGroupPicker: View {
         Toggle(sources: ClipboardGroup.decodeParts.map(ticked), isOn: \.self) {
             Text(ClipboardGroup.decode.title)
         }
+        // A box, not the pages' switch: a switch has no mixed state to show.
+        .toggleStyle(.checkbox)
         .tint(Theme.accent).frame(minHeight: 44)
         .accessibilityIdentifier("copy.group.decode")
         ForEach(ClipboardGroup.decodeParts) { part in
@@ -193,8 +213,8 @@ struct SettingsGroupPicker: View {
         Toggle(isOn: ticked(group)) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title ?? group.title)
-                Text(group.summary(of: edit)).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(2)
+                Text(group.summary(of: edit)).font(SheetForm.caption).foregroundStyle(Theme.secondaryText).lineLimit(2)
             }
-        }.tint(Theme.accent).frame(minHeight: 44)
+        }.toggleStyle(.checkbox).tint(Theme.accent).frame(minHeight: 44)
     }
 }

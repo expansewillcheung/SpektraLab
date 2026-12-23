@@ -184,7 +184,7 @@ struct CurveTool: View {
                 }
             }
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
     }
 
     private func editing(_ active: Bool) { active ? beginEditing() : endEditing() }

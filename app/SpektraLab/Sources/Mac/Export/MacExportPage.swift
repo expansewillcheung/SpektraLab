@@ -21,10 +21,11 @@
 //  - **A batch is one picture at a time, in order** (`MacExportRun`): "3 of 12", Stop, a picture that
 //    cannot be read said on its line while the rest go on, each developed again from its original.
 //  - **Save to Files is a folder, chosen once** (Finder's open panel, kept for the next batch); each file
-//    goes in as its picture finishes. Share hands the batch's files to the system's sheet at the end.
+//    goes in as its picture finishes. Share hands the batch's files to the system's share menu at the end.
 //
 //  The window's and the reference device's Export sheet are as they were: this file is the Mac's alone.
 
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -60,8 +61,8 @@ struct MacExportPage: View {
         self.done = done
     }
 
-    /// The app's objects, for a way in that does not hand them on: a full-screen cover is a hosting
-    /// controller of its own, and the library's cover gives the page none ("No Observable object of type
+    /// The app's objects, for a way in that does not hand them on: a cover is drawn by the
+    /// window's root, and the library's cover gives the page none ("No Observable object of type
     /// FrameCatalog", the first run of `--export-check`, 2026-10-24). The root's `SheetHost` sets it.
     @MainActor static weak var app: AppServices?
 
@@ -202,9 +203,6 @@ private struct MacExportScreen: View {
             folder = url
             MacExportFolder.remember(url)
             if begins { start(binding.wrappedValue, folder: url) }
-        }
-        .sheet(isPresented: Binding(get: { !sharing.isEmpty }, set: { if !$0 { sharing = [] } })) {
-            SystemShareSheet(items: sharing).ignoresSafeArea()
         }
         .onAppear {
             covers(true)
@@ -426,6 +424,8 @@ private struct MacExportScreen: View {
                     .accessibilityIdentifier("export.go")
             }
         }
+        // On the whole foot: the button is Stop's until the batch has ended.
+        .shareMenu($sharing)
         .glassControls()
         .padding(.horizontal, Theme.Metric.margin)
         .padding(.top, 12)
@@ -473,7 +473,7 @@ private struct MacExportScreen: View {
                 Text(L("\(run.problems.count - 5) more")).font(Theme.Font.ui(11.5, .medium)).foregroundStyle(Theme.danger)
             }
             if run.isFinished, let folder = run.folder, run.saved > 0 {
-                Button(L("Show in Finder")) { UIApplication.shared.open(folder) }
+                Button(L("Show in Finder")) { NSWorkspace.shared.open(folder) }
                     .font(Theme.Font.ui(12.5, .semibold)).foregroundStyle(Theme.accent)
                     .buttonStyle(.plain)
                     .help(MacExportFolder.place(folder))
@@ -727,7 +727,7 @@ private struct MacExportScreen: View {
     /// a picture in front; a click on the empty space puts none (as the library's grid, 2026-10-25).
     private var grid: some View {
         GeometryReader { geo in
-            let layout = MacGridLayout(width: geo.size.width, cell: cell, count: pictures.count)
+            let layout = MacGridLayout(width: MacScroller.shared.room(in: geo.size.width), cell: cell, count: pictures.count)
             ScrollViewReader { reader in
                 ScrollView {
                     LazyVGrid(columns: layout.items, alignment: .leading, spacing: layout.gap) {

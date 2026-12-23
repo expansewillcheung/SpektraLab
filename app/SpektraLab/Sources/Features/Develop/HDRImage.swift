@@ -16,11 +16,10 @@
 //    a rendition is on screen. Low Power Mode, serious heat and the system's HDR limit show SDR.
 //
 //  2026-11-06, D6. On the Mac:
-//  - **The screen is the window's own** (D5): the AppKit screen the front window is on (`HDRDisplays.reading(for:)`,
-//    through `MacDisplay.nsWindow`), its *potential* headroom (never the moment's: it ramps while EDR comes on
+//  - **The screen is the window's own** (D5): the screen the main window is on (`HDRDisplays.reading(for:)`),
+//    its *potential* headroom (never the moment's: it ramps while EDR comes on
 //    and falls with brightness), read again when the window moves to another display. A
-//    window on an SDR monitor beside an XDR panel draws SDR; moved onto the panel, HDR. Where AppKit cannot be
-//    reached, UIKit's `UIScreen` of the scene. No Light Table HDR this round, so the system reading (Low Power,
+//    window on an SDR monitor beside an XDR panel draws SDR; moved onto the panel, HDR. No Light Table HDR this round, so the system reading (Low Power,
 //    heat) is inlined here.
 //    **Since PRD-B (2026-11-09)** the potential until the screen grants EDR, then no more than it grants
 //    (`HDRScreen.read`), and a screen or headroom change re-runs only the display pass (`HDRShowing`), eased.
@@ -34,7 +33,7 @@
 
 import ImageIO
 import SwiftUI
-import UIKit
+import AppKit
 
 private struct HDRLookKey: EnvironmentKey { static let defaultValue: HDRLook? = nil }
 
@@ -109,15 +108,9 @@ final class HDRScreen {
             }
         } else if viewers == 0, let t = timer {
             t.invalidate(); timer = nil
-            observers.forEach(NotificationCenter.default.removeObserver); observers = []
+            for o in observers { NotificationCenter.default.removeObserver(o) }
+            observers = []
         }
-    }
-
-    /// The front scene's key window: whose screen the canvas is drawn on.
-    private var window: UIWindow? {
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }
-        return scene?.windows.first { $0.isKeyWindow } ?? scene?.windows.first
     }
 
     /// Which screen the last reading was of, for the log.
@@ -125,32 +118,17 @@ final class HDRScreen {
     @ObservationIgnored private var lastSaid = ""
 
     func read() {
-        // No scene in front (the app going inactive, another app in front): nothing to read, so nothing
-        // changes. 2026-11-03, the log: each return to the front read no screen, then 3.2, 1.9, 1.4 and
-        // only then 16 — the canvas was remade weaker each time ("falls back to the old setting").
-        guard let window else { return }
-        var potential: Double, current: Double
-        #if targetEnvironment(macCatalyst)
-        // A window across two screens is AppKit's `window.screen`: the one with the larger part of it (v1; no
-        // per-display presentation).
-        if let r = HDRDisplays.reading(for: window) {
-            potential = r.potential; current = r.current
-            sourceName = r.name + " (" + r.by + ")"
-        } else {
-            potential = max(1, Double(window.screen.potentialEDRHeadroom)); current = max(1, Double(window.screen.currentEDRHeadroom))
-            sourceName = "UIScreen (UIKit)"
-        }
-        #else
-        potential = max(1, Double(window.screen.potentialEDRHeadroom)); current = max(1, Double(window.screen.currentEDRHeadroom))
-        sourceName = "UIScreen (UIKit)"
-        if let f = HDRDisplays.forced { potential = f; current = f }
-        #endif
+        // The main window's screen: whose panel the canvas is drawn on. No window, or one on no screen (minimised, a
+        // display going away): nothing to read, so nothing changes.
+        guard let window = MacPointer.mainWindow, let r = HDRDisplays.reading(for: window) else { return }
+        let potential = r.potential, current = r.current
+        sourceName = r.name + " (" + r.by + ")"
         if potential != self.potential { self.potential = potential }
         if current != self.current { self.current = current }
         let p = ProcessInfo.processInfo
         let hot = p.thermalState == .serious || p.thermalState == .critical
         var limited = false
-        if #available(iOS 26.0, macCatalyst 26.0, *) { limited = window.traitCollection.hdrHeadroomUsageLimit == .active }
+        if #available(macOS 26.0, *) { limited = NSApp.applicationShouldSuppressHighDynamicRangeContent }
         // **Which headroom** (PRD-B, measured 2026-11-09 on this Mac's built-in XDR panel, an LG HDR 5K beside it
         // reporting no EDR): the XDR's potential reads 16 at every moment. Its current is **not** what the panel could
         // give: it follows what is on it. 1.0 until a layer asks for EDR, it ramped to 1.2 under the canvas, and when
@@ -198,15 +176,11 @@ final class HDRScreen {
 
     /// After these, the headroom is read again: the window on another display, a display changed or its colour
     /// profile, the power state.
-    static let changes: [Notification.Name] = {
-        var n: [Notification.Name] = [UIScreen.brightnessDidChangeNotification, UIApplication.didBecomeActiveNotification,
-                                      Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification]
-        #if targetEnvironment(macCatalyst)
-        n += ["NSWindowDidChangeScreenNotification", "NSApplicationDidChangeScreenParametersNotification",
-              "NSWindowDidChangeScreenProfileNotification", "NSScreenColorSpaceDidChangeNotification"].map { Notification.Name($0) }
-        #endif
-        return n
-    }()
+    static let changes: [Notification.Name] = [
+        NSApplication.didBecomeActiveNotification, .NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification,
+        NSWindow.didChangeScreenNotification, NSApplication.didChangeScreenParametersNotification,
+        NSWindow.didChangeScreenProfileNotification, NSScreen.colorSpaceDidChangeNotification,
+    ]
 }
 
 /// A page picture's gain, made ready once a picture and a look, and its display passes (PRD-B): what `HDRImage` and
@@ -364,7 +338,7 @@ extension HDRImage {
         if let contentMode { i.aspectRatio(contentMode: contentMode) } else { i }
     }
 
-    init(_ image: UIImage, contentMode: ContentMode = .fit) {
+    init(_ image: FrameImage, contentMode: ContentMode = .fit) {
         self.init(image: image.cgImage ?? HDRImage.blank, contentMode: contentMode)
     }
     private static let blank: CGImage = {

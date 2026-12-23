@@ -30,7 +30,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import QuartzCore
-import UIKit
+import AppKit
 
 @MainActor
 enum MacMaskToolsCheck {
@@ -467,7 +467,7 @@ enum MacMaskToolsCheck {
         let s0 = now()
         // What gates the page's plain keys and the layer acts, as the case starts (`macPhotoKeysFree`, trap 34's hold).
         // **Where this case runs, and why** (the M1c review's item 2, 2026-11-13). Run after M1a's drawings — a row's
-        // menu opened through `_presentMenuAtLocation:`, the language switched to 简体中文 and back, the window laid out
+        // menu opened, the language switched to 简体中文 and back, the window laid out
         // again — none of the plain keys posted to this process landed (B, E, M, [ ]) while a key command (⌫) did, in
         // 8513434c, M1b's own tip, as in this tree; run alone, or after M1b's own cases, all twelve landed. What this
         // case can read of the app was the same in both (this app active, its window key and frontmost; B registered once
@@ -475,14 +475,15 @@ enum MacMaskToolsCheck {
         // zh-Hans in both). So it runs first in the walk, and keys after a menu and a language switch are a person's to
         // try (the hand-check list). It starts as a person's keys do, after a click on the page
         // (`MacKeyFocus.takeKeys`).
-        let first = UIResponder.spkFirstResponder.map { String(describing: type(of: $0)) } ?? "none"
+        let first = NSResponder.spkFirstResponder.map { String(describing: type(of: $0)) } ?? "none"
         MacKeyFocus.shared.takeKeys()
         await MacMasksCheck.pause(0.5)
-        let after = UIResponder.spkFirstResponder.map { String(describing: type(of: $0)) } ?? "none"
+        let after = NSResponder.spkFirstResponder.map { String(describing: type(of: $0)) } ?? "none"
         let reg = MacShortcutRegistry.shared
         let bRegs = reg.registrations(of: "b").joined(separator: " | ")
-        let mode = MacKeyAnchor.shared?.textInputMode?.primaryLanguage ?? "nil"
-        let modes = UITextInputMode.activeInputModes.compactMap(\.primaryLanguage).joined(separator: ",")
+        let input = NSTextInputContext.current
+        let mode = input?.selectedKeyboardInputSource ?? "nil"
+        let modes = (input?.keyboardInputSources ?? []).joined(separator: ",")
         let gates = "input mode \(mode) (active \(modes)); B registered as [\(bRegs)], offered \(reg.offered("b")), typing-for-registry \(reg.typing); typing \(MacLibraryBrowser.shared.typing), modal \(MacLibraryBrowser.shared.modal), cover \(m.router.cover.map { "\($0)" } ?? "none"), exporting \(m.exporter.isExporting), layers made \(s0.layers), first responder \(first), after a click on the page \(after)"
         r.unreached("keys: as the case starts — \(gates)")
         // The shell brings this process to the front and presses B until it lands ("KEYS GO": a key posted before the
@@ -534,16 +535,14 @@ enum MacMaskToolsCheck {
         s.change { $0.layers = nil }
     }
 
-    /// Whether this app can be handed keys now, read from AppKit (through the Objective-C runtime): active, with a key
+    /// Whether this app can be handed keys now: active, with a key
     /// window; and if not, why, with the frontmost application's name (M1c review item 2: 8513434c, M1b's own tip,
     /// failed all twelve in the same session, so it is the machine's state).
     static func deliveryState() -> (receives: Bool, why: String) {
-        let app = MacVariantActsCheck.app
-        let active = (app?.value(forKey: "isActive") as? Bool) ?? false
-        let key = app?.value(forKey: "keyWindow") != nil
-        let workspace = (NSClassFromString("NSWorkspace") as? NSObject.Type)?.value(forKey: "sharedWorkspace") as? NSObject
-        let front = (workspace?.value(forKey: "frontmostApplication") as? NSObject)?.value(forKey: "localizedName") as? String ?? "?"
-        let pid = ((workspace?.value(forKey: "frontmostApplication") as? NSObject)?.value(forKey: "processIdentifier") as? Int) ?? -1
+        let active = NSApp.isActive, key = NSApp.keyWindow != nil
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        let front = frontmost?.localizedName ?? "?"
+        let pid = frontmost.map { Int($0.processIdentifier) } ?? -1
         let ours = pid == Int(ProcessInfo.processInfo.processIdentifier)
         if active && key && ours { return (true, "") }
         return (false, "this app active \(active), a key window \(key); the frontmost application is \"\(front)\" (pid \(pid), this app's \(ProcessInfo.processInfo.processIdentifier))")
@@ -559,10 +558,10 @@ enum MacMaskToolsCheck {
         tools.light(.brush)
         MacHistoryPageCheck.layoutWindows()
         await MacMasksCheck.pause(1.0)
-        guard let placed = MaskStageProbe.placed, let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first,
-              let stage = stageView(in: window) else { return r.unreached("pointer: no stage to post to") }
-        let from = stage.convert(CGPoint(x: placed.shown.midX - 60, y: placed.shown.midY), to: window)
-        let to = stage.convert(CGPoint(x: placed.shown.midX + 60, y: placed.shown.midY + 20), to: window)
+        guard let placed = MaskStageProbe.placed, let window = CheckWindow.content,
+              let stage = stagePlace() else { return r.unreached("pointer: no stage to post to") }
+        let from = stage.global(CGPoint(x: placed.shown.midX - 60, y: placed.shown.midY))
+        let to = stage.global(CGPoint(x: placed.shown.midX + 60, y: placed.shown.midY + 20))
         let before = await steps(m, a.id)
         print(String(format: "masks-check: POINTER READY %d %.1f %.1f %.1f %.1f %.1f %.1f", ProcessInfo.processInfo.processIdentifier,
                      from.x, from.y, to.x, to.y, window.bounds.width, window.bounds.height))
@@ -573,7 +572,7 @@ enum MacMaskToolsCheck {
         let strokes = s.edit.layers?.items.first?.parts.first?.brush?.strokes
         if let strokes, strokes.count == 1 {
             let pts = strokes[0].unpacked
-            let p0 = placedSource(placed, from: stage.convert(from, from: window)), p1 = placedSource(placed, from: stage.convert(to, from: window))
+            let p0 = placedSource(placed, from: stage.local(from)), p1 = placedSource(placed, from: stage.local(to))
             let near = pts.first.map { hypot($0.x - p0.x, $0.y - p0.y) < 0.02 } == true && pts.last.map { hypot($0.x - p1.x, $0.y - p1.y) < 0.02 } == true
             r.check(near && after == before + 1, "pointer: a real drag on the canvas paints one stroke from where it pressed to where it let go, one step",
                     "\(pts.count) points, \(String(format: "(%.3f, %.3f) → (%.3f, %.3f)", pts.first?.x ?? 0, pts.first?.y ?? 0, pts.last?.x ?? 0, pts.last?.y ?? 0)), expected (\(String(format: "%.3f, %.3f", p0.x, p0.y))) → (\(String(format: "%.3f, %.3f", p1.x, p1.y)))")
@@ -590,12 +589,13 @@ enum MacMaskToolsCheck {
         return MaskPoint(Double(s.x), Double(s.y))
     }
 
-    /// The hosting view the stage's coordinates are in: the largest view under the canvas whose bounds are the area.
-    static func stageView(in window: UIWindow) -> UIView? {
+    /// Where the stage is in the window: the canvas it lies over, as the canvas keeps its own place for the scroll
+    /// (`MacScrollZoom`), found by its size.
+    static func stagePlace() -> WindowPlace? {
         guard let area = MaskStageProbe.placed?.area else { return nil }
-        func all(_ v: UIView) -> [UIView] { [v] + v.subviews.flatMap(all) }
-        return all(window).first { abs($0.bounds.width - area.width) < 1 && abs($0.bounds.height - area.height) < 1 && $0.accessibilityIdentifier == "mask.stage" }
-            ?? all(window).first { abs($0.bounds.width - area.width) < 1 && abs($0.bounds.height - area.height) < 1 }
+        return CheckWindow.all(MacScrollZoom.Probe.self).compactMap(\.place).first {
+            abs($0.frame.width / max($0.factor, 0.01) - area.width) < 1 && abs($0.frame.height / max($0.factor, 0.01) - area.height) < 1
+        }
     }
 
     // MARK: cost
@@ -617,7 +617,7 @@ enum MacMaskToolsCheck {
     static func cost(_ m: AppServices, _ r: R, a: LibraryFrame, b: LibraryFrame) async {
         // In front, as a person paints: the shell brings this process forward (`masks_check.sh`, FRONT).
         print("masks-check: FRONT \(ProcessInfo.processInfo.processIdentifier)"); fflush(stdout)
-        let front = await MacMasksCheck.until(15, every: 100) { UIApplication.shared.applicationState == .active }
+        let front = await MacMasksCheck.until(15, every: 100) { NSApp.isActive }
         r.unreached("cost: the app \(front ? "in front" : "NOT in front (the strokes ran behind another app)")")
         // A move → the change handed to the screen: with the live stroke (`MaskLive`) the composite committed with its
         // drawable; without it (`MASKS_LIVE_OFF=1`, the path before A1) the overlay made of the move handed to the view.
@@ -662,7 +662,7 @@ enum MacMaskToolsCheck {
                     }
                 }
                 tools.endDrag(s, frame: f.id)
-                // 2. A pointer's stream: 24 moves a display frame apart (UIKit hands a drag's events once a frame, the
+                // 2. A pointer's stream: 24 moves a display frame apart (a drag's events are handled once a frame, the
                 // samples between coalesced: 6.25 ms at 160 Hz), none waited for — the bakes behind them.
                 if live {
                     await MacMasksCheck.pause(0.3)
@@ -699,7 +699,7 @@ enum MacMaskToolsCheck {
                             caughtUp = MaskLive.shared.presents
                         }
                         // The oldest sample this move carries: its own frame, or just after the move before was
-                        // handled where the main actor fell behind (UIKit hands the samples since in one event).
+                        // handled where the main actor fell behind (the samples since come in one event).
                         let due = i == 1 ? t0 : max(streamStart + Double(i - 1) * MaskLive.shared.frameSeconds, last)
                         gaps[tag, default: []].append((t0 - last) * 1000)
                         if (t0 - last) * 1000 > 15 { late.append(String(format: "%d: %.0f", i, (t0 - last) * 1000)) }
@@ -801,11 +801,7 @@ enum MacMaskToolsCheck {
         tools.setSettings(.brush, BrushSettings(radius: 0.03, hardness: 0.5, flow: 1))
         tools.light(.brush)
         await MacMasksCheck.pause(0.3)
-        if let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first,
-           let view = { () -> MaskPointerView? in
-               func all(_ v: UIView) -> [UIView] { [v] + v.subviews.flatMap(all) }
-               return all(window).compactMap { $0 as? MaskPointerView }.first
-           }(), let placed = MaskStageProbe.placed {
+        if let view = CheckWindow.all(MaskPointerView.self).first, let placed = MaskStageProbe.placed {
             let p = CGPoint(x: placed.shown.midX + 13, y: placed.shown.midY - 7)
             view.place(p)
             let now = view.ringNow

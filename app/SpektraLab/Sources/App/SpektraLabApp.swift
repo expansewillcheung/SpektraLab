@@ -3,10 +3,10 @@
 //  `SPK_ENGINE` is set by gen_project.py after tools/build_engine_mac.sh.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// The executable's entry: an agent's client (`SpektraLab cli …`, `SpektraLab mcp`; ARCHITECTURE.md
-/// §7.16), else the app. Decided from the first argument before anything of UIKit's is touched: a client
+/// §7.16), else the app. Decided from the first argument before anything of AppKit's is touched: a client
 /// is a short conversation with the running app over its socket (`AgentClient`), never a second app — a
 /// catalog's database is the running app's helper's alone.
 @main
@@ -16,23 +16,34 @@ enum SpektraLabMain {
         if arguments.count > 1, arguments[1] == "cli" || arguments[1] == "mcp" {
             exit(AgentClient.run(Array(arguments.dropFirst())))
         }
+        // `--snapshot <dir>`: draw every page to a PNG and leave, with no window of the app's made (tools/snapshot.sh).
+        if let request = SnapshotRequest(arguments: arguments) {
+            NSApplication.shared.setActivationPolicy(.accessory)
+            SnapshotHarness.run(request)
+            exit(0)
+        }
+        // A path among the arguments is an option's, not a document: AppKit would ask the app to open it, and SwiftUI
+        // then makes no window (the checks that take files, 2026-12-23).
+        UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
         SpektraLabApp.main()
     }
 }
 
 struct SpektraLabApp: App {
-    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppServices.launch()
 
     var body: some Scene {
-        WindowGroup {
+        // One window, and the app ends with it.
+        Window("SpektraLab", id: "main") {
             RootView().appEnvironment(model)
         }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1440, height: 900)
         // the operating system's menu bar: the app's places and their keys (AppMenuCommands.swift).
         .commands {
             AppMenuCommands(model: model)
-            // The develop page's Undo and Redo in the Edit menu (DevelopMenuCommands.swift): the operating system 26's
-            // menu bar takes ⌘Z before any button on a page.
+            // The develop page's Undo and Redo in the Edit menu (DevelopMenuCommands.swift).
             DevelopMenuCommands(model: model)
             // The Mac's Edit menu: ⌘C and ⌘V are Copy and Paste Settings where no field has the keys
             // (MacEditCommands.swift).
@@ -43,26 +54,18 @@ struct SpektraLabApp: App {
     }
 }
 
-final class AppDelegate: UIResponder, UIApplicationDelegate {
-    override func buildMenu(with builder: UIMenuBuilder) {
-        super.buildMenu(with: builder)
-        if builder.system == .main { MacShortcutRegistry.shared.buildMenu(builder) }
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSWindow.allowsAutomaticWindowTabbing = false
     }
-    override var keyCommands: [UIKeyCommand]? { MacShortcutRegistry.shared.keyCommands }
-    @objc func spkShortcut(_ command: UIKeyCommand) { MacShortcutRegistry.shared.perform(command) }
-    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(spkShortcut(_:)), let c = sender as? UIKeyCommand { return MacShortcutRegistry.shared.canPerform(c) }
-        return super.canPerformAction(action, withSender: sender)
-    }
-    func application(_ application: UIApplication,
-                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        // `--snapshot <dir>`: draw every page to a PNG and leave, before any
-        // window is shown (tools/snapshot.sh).
-        if let request = SnapshotRequest(arguments: CommandLine.arguments) {
-            SnapshotHarness.run(request)
-            exit(0)
-        }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // The pages' keys, and the menu that lists them (Mac/MacShortcuts.swift).
+        MacKeyMonitor.start()
+        MacShortcutMenu.shared.start()
         MacWindowCapture.startIfAsked()      // `--capture-window <dir>` (Sources/Mac)
-        return true
     }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 }

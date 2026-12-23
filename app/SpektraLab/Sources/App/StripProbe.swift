@@ -74,8 +74,8 @@ struct StripProbeCard: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func picture(_ image: UIImage) -> some View {
-        Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
+    private func picture(_ image: FrameImage) -> some View {
+        Image(frame: image).resizable().aspectRatio(contentMode: .fill)
             .frame(width: Self.size.width, height: Self.size.height).clipped()
     }
 

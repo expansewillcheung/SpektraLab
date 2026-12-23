@@ -36,7 +36,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 @MainActor
 enum MacExportPreviewCheck {
@@ -97,15 +97,7 @@ enum MacExportPreviewCheck {
 
     /// The page in front, as the window holds it (`MacExportCheck.snapshot`'s way), and its scale.
     static func drawnPage() -> CGImage? {
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
-              let window = scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first else { return nil }
-        var top = window.rootViewController
-        while let next = top?.presentedViewController { top = next }
-        guard let view = top?.view, view.bounds.width > 0 else { return nil }
-        let picture = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
-            _ = view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
-        }
-        return picture.cgImage
+        CheckWindow.page()
     }
 
     /// The viewer's picture cut from the page: `MacShownFrame.viewerRect` in the page's pixels, 2 % in from each side
@@ -164,7 +156,7 @@ enum MacExportPreviewCheck {
     }
 
     static func write(_ image: CGImage, _ url: URL) {
-        try? UIImage(cgImage: image).pngData()?.write(to: url)
+        try? FrameImage(cgImage: image).pngData()?.write(to: url)
     }
 
     // MARK: - the run
@@ -219,7 +211,7 @@ enum MacExportPreviewCheck {
         // The proof's numbers are asked by the first picture drawn (`GamutProof`), and the viewer's picture laid out.
         _ = await MacHistoryCheck.until(20, every: 100) { GamutProof.shared.ready.contains(.sRGB) && MacShownFrame.viewerRect.width > 8 }
         await MacMasksCheck.pause(1.5)
-        let pageWidth = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first?.bounds.width }.first ?? 0
+        let pageWidth = CheckWindow.front?.bounds.width ?? 0
         let before = drawnPage().flatMap { viewer(of: $0, pageWidth: pageWidth) }
         if let before { write(before, out.appending(path: "preview-before.png")) }
 

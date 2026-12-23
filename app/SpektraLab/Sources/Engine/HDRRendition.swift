@@ -165,7 +165,7 @@ enum HDRRendition {
         let library: MTLLibrary
         do {
             let options = MTLCompileOptions()
-            if #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *) {
+            if #available(macOS 15.0, *) {
                 options.mathMode = .safe
                 options.mathFloatingPointFunctions = .precise
             } else {
@@ -341,7 +341,7 @@ enum HDRRendition {
     /// one stage that owns the highlights' roll-off (the engine's family-A shoulder and the kernels' clamped base);
     /// the peak never exceeds the headroom it was weighted for, so the compositor has nothing to clip or tone-map.
     static func show(_ prepared: Prepared, weight: Double, device: MTLDevice? = MTLCreateSystemDefaultDevice()) throws -> CGImage {
-        guard #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, *), let space = hdrSpace else { throw Failure.gpu("no HDR colour space") }
+        guard #available(macOS 15.0, *), let space = hdrSpace else { throw Failure.gpu("no HDR colour space") }
         guard let device else { throw Failure.gpu("no Metal device") }
         let w = prepared.width, h = prepared.height
         guard let out = device.makeBuffer(length: w * h * 8, options: .storageModeShared) else { throw Failure.gpu("no room for the picture") }

@@ -1,11 +1,10 @@
 //  RootView.swift — the Library as home, and everything presented from it.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct RootView: View {
     @Environment(AppServices.self) private var model
-    @Environment(\.scenePhase) private var phase
     @AppStorage(InterfaceScale.key) private var interfaceScale = InterfaceScale.standard.rawValue
 
     var body: some View {
@@ -15,26 +14,30 @@ struct RootView: View {
         // The window's windows (2026-10-20): every push and pop, for `log show … "[navtrace]"`.
         .onChange(of: router.path) { old, new in NSLog("[navtrace] path %@ -> %@", String(describing: old), String(describing: new)) }
         #endif
+        // The window's pages run to its top edge, under the close, minimise and zoom buttons, which their bars clear
+        // (`clearsWindowControls`). A cover is laid out below them (`windowCoverHost`).
+        .ignoresSafeArea(.container, edges: .top)
         .modifier(SheetHost(level: 0, active: router.cover == nil))
-        .fullScreenCover(item: $router.cover) { cover in
+        .windowCover(item: $router.cover) { cover in
             CoverContent(route: cover)
                 .modifier(SheetHost(level: 0))
                 .appEnvironment(model)
                 .appColorScheme()
         }
+        .windowCoverHost()
         .background(Theme.background.ignoresSafeArea())
-        // window: the room the window's controls take, for the top bars to clear (WindowLayout.swift).
-        .background(WindowControlsProbe(shape: model.window).ignoresSafeArea())
-        // the appearance Settings chose, Dark
-        // or Light, where every page, cover and sheet asked for dark (an reference device's is always dark).
+        // the window itself: its title hidden, its least size, and the room its controls take, for the top bars to
+        // clear (Sources/Mac/MacWindow.swift).
+        .onWindow { MacWindow.adopt($0, shape: model.window) }
+        // the appearance Settings chose, Dark or Light.
         .appColorScheme()
         .tint(Theme.accent)
+        // Where SwiftUI takes the window's least size from.
+        .frame(minWidth: MacWindow.leastContent.width, maxWidth: .infinity, minHeight: MacWindow.leastContent.height, maxHeight: .infinity)
         .followsWindow(model.window)                                      // window: the window's shape picks the layout (WindowLayout.swift)
         // `--tour <dir>`: walk every presentation in this real window (Tour.swift).
         .onAppear { Tour.startIfAsked(model: model) }
-        .onAppear { MacWindow.applyMinimumSize() }                       // the Mac: no narrow window (Sources/Mac/MacWindow.swift)
-        .onAppear { MacWindow.hideTitle() }                              // …and no "SpektraLab" over it
-        .onChange(of: interfaceScale) { _, _ in MacWindow.applyMinimumSize() }   // …for the page's scale (InterfaceScale.swift)
+        .onChange(of: interfaceScale) { _, _ in MacWindow.applyMinimumSize() }   // no narrow window, at any scale (InterfaceScale.swift)
         #if DEBUG
         .onAppear { MacDriver.startIfAsked(model: model) }               // the Mac: `--mac-drive` (Sources/Mac)
         .onAppear { MacLibraryCheck.startIfAsked(model: model) }         // the Mac: `--library-check <dir>` (Sources/Mac/Library)
@@ -61,40 +64,51 @@ struct RootView: View {
         .onAppear { MacBatchDevelopCheck.startIfAsked(model: model) }    // the Mac: `--batch-develop-check <dir>` (Develop with Defaults)
         .onAppear { MacRelinkCheck.startIfAsked(model: model) }          // the Mac: `--relink-check <dir>` (Locate Missing Originals)
         #endif
-        #if targetEnvironment(macCatalyst)
         // The film and paper browser's cost (`--stock-perf-check <dir>`), in Release as in Debug: a scratch home only.
         .onAppear { MacStockPerfCheck.startIfAsked(model: model) }
-        #endif
         #if SPK_LOG_UPLOAD
         .modifier(ShareLogAsk())                                          // the log: may it be shared? (a testers' build's)
         #endif
         .modifier(UpdateAnnounce())                                       // Check for Updates at launch (Settings › General)
-        // GPU work is refused in the background: the scheduler holds every job
-        // until the app is in front again (RFC-036 §6.7).
-        .onChange(of: phase, initial: true) { _, new in
-            switch new {
-            case .active: model.scheduler.frontend.scene = .active
-            case .inactive: model.scheduler.frontend.scene = .inactive
-            case .background: model.scheduler.frontend.scene = .background
-            @unknown default: model.scheduler.frontend.scene = .inactive
-            }
-        }
+        // The scheduler's scene stays `.active`: a Mac app renders on while another is in front or it is hidden.
     }
 }
 
 extension RootView {
-    /// The window's pages. On the Mac (the owner, 2026-10-27) the root is the persistent window shell —
-    /// the bar, the browser and the mode's content, 图库 or 冲洗/编辑 — and the stack carries only the
-    /// full-window pages above the last develop (`MacShellPath`), so a mode change is no push. The window and
-    /// the reference device push every page, as they did.
+    /// The window's pages. The root is the persistent window shell (the owner, 2026-10-27) —
+    /// the bar, the browser and the mode's content, 图库 or 冲洗/编辑 — and only the
+    /// full-window pages above the last develop (`MacShellPath`) are drawn over it, so a mode change is no push.
+    ///
+    /// Drawn here and not by a `NavigationStack`, whose Mac form brings a title bar, a toolbar and a back button of its
+    /// own: the pages draw theirs. What is under a page stays mounted, and hears no pointer, key or wheel.
     @ViewBuilder func stack(_ router: AppRouter) -> some View {
-        NavigationStack(path: MacShellPath.binding(router)) {
-            MainWindowLayout()
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Route.self) { route in
-                    RouteContent(route: route).toolbar(.hidden, for: .navigationBar)
-                }
+        let stacked = MacShellPath.split(router.path).stacked
+        ZStack {
+            MainWindowLayout().modifier(UnderPage(covered: !stacked.isEmpty))
+            ForEach(Array(stacked.enumerated()), id: \.element) { i, route in
+                RouteContent(route: route)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.background.ignoresSafeArea())
+                    .contentShape(Rectangle())
+                    .modifier(UnderPage(covered: i < stacked.count - 1))
+                    .zIndex(Double(i + 1))
+                    .transition(.opacity)
+            }
         }
+        .animation(.easeOut(duration: 0.18), value: stacked)
+    }
+}
+
+/// A page with another over it in the window.
+private struct UnderPage: ViewModifier {
+    let covered: Bool
+    @Environment(\.coverLevel) private var level
+
+    func body(content: Content) -> some View {
+        content
+            .allowsHitTesting(!covered)
+            .accessibilityHidden(covered)
+            .environment(\.coverLevel, covered ? -1 : level)
     }
 }
 
@@ -122,17 +136,3 @@ private struct ShareLogAsk: ViewModifier {
     }
 }
 #endif
-
-/// The pages draw their own top bars, so the system's is hidden — and a hidden
-/// bar switches the edge swipe off with it. This keeps the swipe: from
-/// Develop, a swipe from the leading edge goes back to the Library.
-extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
-    override open func viewDidLoad() {
-        super.viewDidLoad()
-        interactivePopGestureRecognizer?.delegate = self
-    }
-
-    public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        viewControllers.count > 1
-    }
-}

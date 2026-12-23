@@ -29,7 +29,7 @@
 
 #if DEBUG
 import Foundation
-import UIKit
+import AppKit
 
 @MainActor
 enum MacLensCheck {
@@ -389,7 +389,7 @@ enum MacLensCheck {
                 String(format: "menu %.2f–%.2f ms; Canon's %d lenses %.1f ms", made.min() ?? -1, made.max() ?? -1, canonList.count, canonList.ms))
         let makers = LensLibrary.shared.makers
         let top = coordinator.menu()
-        let titles = top.compactMap { ($0 as? UIMenu)?.children }.map { $0.map(\.title) }
+        let titles = top.items.split(whereSeparator: \.isSeparatorItem).map { $0.map(\.title) }
         r.check(titles.count == 4 && titles[0] == ["Manufacturer Profile"] && titles[2] == makers && titles[3] == ["Add .lcp File…", "None"],
                 "M: Manufacturer Profile, the recommended, a row per maker, Add .lcp File… and None, between rules", "\(titles)")
         // Opened as a click opens it, both languages: the shell walks to Canon's row with the keyboard and captures it.
@@ -401,25 +401,18 @@ enum MacLensCheck {
             await pause(0.5)
             scrollToPopup()
             await pause(0.8)
-            guard let button = LensProfilePopUp.shownButton, let interaction = button.contextMenuInteraction else {
-                r.check(false, "M: the popup's button and its menu interaction"); break
+            guard let popup = CheckWindow.element("adjust.lens.profile") else {
+                r.unreached("M: the popup is not in the window's accessibility tree: the open popup is not captured"); break
             }
-            let sel = NSSelectorFromString("_presentMenuAtLocation:")
-            guard interaction.responds(to: sel) else { r.unreached("M: no _presentMenuAtLocation: on this system: the open popup is not captured"); break }
-            typealias Present = @convention(c) (AnyObject, Selector, CGPoint) -> Void
-            let present = unsafeBitCast(interaction.method(for: sel), to: Present.self)
             let tag = "popup." + (lang == .english ? "en" : "zh-Hans")
-            Task { @MainActor in
+            let opened = await CheckWindow.whileMenu({ _ = popup.accessibilityPerformPress() }) { _ in
                 await pause(1.0)
                 print("lens-check: MENU OPEN \(ProcessInfo.processInfo.processIdentifier) \(tag) downs=\(downs)")
                 fflush(stdout)
                 await pause(7)
-                interaction.dismissMenu()
             }
-            let t = DispatchTime.now().uptimeNanoseconds
-            present(interaction, sel, CGPoint(x: button.bounds.midX, y: button.bounds.midY))
-            r.note(String(format: "M: presenting the menu (%@) returned in %.1f ms", tag, Double(DispatchTime.now().uptimeNanoseconds - t) / 1e6))
-            await pause(9)
+            r.check(opened, "M: a press on the popup opens its menu (\(tag))")
+            await pause(1)
         }
         Language.shared.choose(.english)
         if let shown = LensMenuTimes.last["maker Canon"] {
@@ -433,7 +426,7 @@ enum MacLensCheck {
     static func makerList(_ maker: String) async -> (count: Int, ms: Double) {
         let t = DispatchTime.now().uptimeNanoseconds
         let lenses = await LensLibrary.shared.lenses(maker: maker)
-        let items = lenses.map { UIAction(title: $0.name) { _ in } }
+        let items = lenses.map { LensProfilePopUp.Row($0.name) }
         return (items.count, Double(DispatchTime.now().uptimeNanoseconds - t) / 1e6)
     }
 
@@ -458,22 +451,20 @@ enum MacLensCheck {
 
     /// The column scrolled so the part's heading stands near its top (the popup at about 160 points down).
     static func scrollToPopup() {
-        guard let button = LensProfilePopUp.shownButton else { return }
-        var v: UIView? = button.superview
-        while let x = v, !(x is UIScrollView) { v = x.superview }
-        guard let sv = v as? UIScrollView else { return }
-        let y = button.convert(button.bounds, to: sv).minY
-        let top = -sv.adjustedContentInset.top, bottom = max(top, sv.contentSize.height - sv.bounds.height + sv.adjustedContentInset.bottom)
-        sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: min(max(y - 160, top), bottom)), animated: false)
+        for _ in 0..<2 {         // the second for what the first was off by at another interface scale
+            guard let popup = CheckWindow.element("adjust.lens.profile"), let window = CheckWindow.main, let content = window.contentView else { return }
+            let at = CheckWindow.frame(of: popup)
+            guard let column = MacScrollMonitor.scrollView(at: CGPoint(x: at.midX, y: content.bounds.midY), in: window) else { return }
+            let top = CheckWindow.frame(column).minY
+            column.checkScroll(to: CGPoint(x: column.checkOffset.x, y: column.checkOffset.y + at.minY - top - 160))
+            CheckWindow.layout()
+        }
     }
 
     /// The Settings page scrolled to its foot, where Lens Profiles is.
     static func scrollToBottom() {
-        func scrolls(_ v: UIView) -> [UIScrollView] { (v as? UIScrollView).map { [$0] } ?? [] + v.subviews.flatMap(scrolls) }
-        for w in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows) {
-            for sv in scrolls(w) where sv.contentSize.height > sv.bounds.height + 20 && sv.bounds.width > 300 {
-                sv.setContentOffset(CGPoint(x: 0, y: sv.contentSize.height - sv.bounds.height + sv.adjustedContentInset.bottom), animated: false)
-            }
+        for sv in CheckWindow.all(NSScrollView.self) where sv.checkInside.height > sv.checkWindow.height + 20 && sv.checkWindow.width > 300 {
+            sv.checkScroll(to: CGPoint(x: 0, y: sv.checkInside.height))
         }
     }
 

@@ -7,13 +7,14 @@
 //
 //  - **Check Again**: asks every folder again now (`FrameCatalog.recheckFolders`), as the app does
 //    by itself at launch, back in front, and every 30 s while a Sources list is on the screen;
-//  - **Reconnect…**: the folder picked again in Files, to grant access again or to follow a copy
+//  - **Reconnect…**: the folder picked again in Finder's panel, to grant access again or to follow a copy
 //    that moved (`ImportService.reconnect`);
 //  - **Unlink…**: the folder and its frames leave the library, after a confirmation that says the
 //    files in it are not touched (`AppServices.remove`).
 //
-//  And *Show in Files* while it is connected: the Files app opened on it.
+//  And *Show in Finder* while it is connected.
 
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -62,9 +63,8 @@ struct LinkedFolderMenu: View {
                 Task { await library.recheckFolders() }
             } label: { Label(L("Check Again"), systemImage: "arrow.clockwise") }
             Button(action: reconnect) { Label(L("Reconnect…"), systemImage: "link") }
-            if folder.isConnected, let url = library.url(of: folder.id),
-               let files = URL(string: "shareddocuments://" + (url.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? url.path)) {
-                Button { UIApplication.shared.open(files) } label: { Label(L("Show in Files"), systemImage: "folder") }
+            if folder.isConnected, let url = library.url(of: folder.id) {
+                Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: { Label(L("Show in Finder"), systemImage: "folder") }
             }
         }
         Button(role: .destructive, action: unlink) { Label(L("Unlink…"), systemImage: "minus.circle") }

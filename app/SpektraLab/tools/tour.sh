@@ -7,7 +7,7 @@
 # router through the flow map's sheets, covers and pushed pages (App/Tour.swift), writes
 # build/tour/NN-name.png and quits. The lines it prints say what was on top at each step.
 #
-# The build is Mac Catalyst, where a sheet is a window of its own: that checks the plumbing,
+# The build is the Mac app, where a sheet is a window of its own: that checks the plumbing,
 # not the look.
 
 set -euo pipefail
@@ -24,7 +24,7 @@ done
 out="${out:-$here/build/tour}"
 python3 "$here/gen_project.py" > /dev/null
 derived="${derived:-$here/build/DerivedData}"
-destination='platform=macOS,variant=Mac Catalyst'
+destination='platform=macOS'
 mkdir -p "$derived" "$out"
 out=$(cd "$out" && pwd)
 log="$derived/tour-build.log"
@@ -36,7 +36,7 @@ if ! xcodebuild -project "$here/SpektraLab.xcodeproj" -scheme SpektraLab -config
 fi
 rm -f "$out"/*.png
 # A copy with a bundle identifier of this run's own: the build's preferences are never reachable (tools/check_app.sh).
-source "$here/tools/check_app.sh"; check_app_isolate "$derived/Build/Products/Debug-maccatalyst/SpektraLab.app"
+source "$here/tools/check_app.sh"; check_app_isolate "$derived/Build/Products/Debug/SpektraLab.app"
 app="$bin"
 "$app" --tour "$out" 2>&1 | grep -E "^tour" &
 pid=$!

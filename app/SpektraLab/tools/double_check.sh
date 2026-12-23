@@ -18,7 +18,7 @@ set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 [[ $# -ge 2 ]] || { echo "usage: tools/double_check.sh BOTTOM TOP [--out DIR] [--app PATH]"; exit 2; }
 bottom=$1; top=$2; shift 2
-out="$here/build/double-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"
+out="$here/build/double-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) out=$2; shift 2 ;;

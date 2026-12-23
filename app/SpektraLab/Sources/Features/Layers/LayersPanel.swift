@@ -278,7 +278,7 @@ struct LayersPanel: View {
                     Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondaryText)
                         .frame(width: 28, height: 28).contentShape(Rectangle())
                 }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                 .padding(.leading, 6)
                 .accessibilityLabel(L("Layer actions"))
                 .accessibilityIdentifier("layers.menu")

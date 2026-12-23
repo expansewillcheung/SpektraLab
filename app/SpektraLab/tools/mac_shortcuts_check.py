@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Compile the production Catalyst shortcut registry; exercise ownership, aliases and typing guards.
---negative-controls also requires the same checks to reject three deliberate regressions.
+"""Compile the production shortcut registry; exercise ownership, aliases and typing guards.
+--negative-controls also requires the same checks to reject deliberate regressions.
 """
 from pathlib import Path
 import platform
@@ -21,14 +21,20 @@ if '--negative-controls' in sys.argv:
         entries[owner] = nil
         order.removeAll { $0 == owner }'''
     variants.append(('broken-unregister-by-key', source.replace(remove, broken), 1))
-    modifiers = 'flags = command.modifierFlags.intersection([.command, .alternate, .control, .shift])'
+    modifiers = 'a.input == b.input && a.flags.rawValue == b.flags.rawValue'
     assert modifiers in source
-    variants.append(('broken-modifier-identity', source.replace(modifiers, 'flags = command.modifierFlags.intersection([.shift])'), 1))
-    identity = 'propertyList: standard != nil ? nil : spec.input + ":" + String(spec.flags.rawValue)'
-    assert identity in source
-    variants.append(('broken-menu-identity', source.replace(identity, 'propertyList: nil'), 1))
+    variants.append(('broken-modifier-identity', source.replace(modifiers, 'a.input == b.input && a.flags.contains(.shift) == b.flags.contains(.shift)')
+                     .replace('h.combine(input); h.combine(flags.rawValue)', 'h.combine(input)'), 1))
+    # A page's keys with a cover over it.
+    cover = 'entry.coverLevel == WindowCovers.shared.stack.count'
+    assert cover in source
+    variants.append(('broken-cover', source.replace(cover, 'true'), 1))
+    # A US layout's ⇧8 is *: read by the bare key alone it reaches nothing.
+    shifted = '            add(shifted, flags.subtracting(.shift))\n'
+    assert shifted in source
+    variants.append(('broken-shifted-reading', source.replace(shifted, ''), 1))
     # ⌘C as a menu item of its own beside Edit's Copy: a field's ⌘C would be the settings' (2026-11-05).
-    standard = '        MacKeySpec(input: "c", flags: .command): #selector(UIResponder.copy(_:)),\n'
+    standard = '        MacKeySpec(input: "c", flags: .command): #selector(NSText.copy(_:)),\n'
     assert standard in source
     variants.append(('broken-copy-not-standard', source.replace(standard, ''), 1))
     # ⇧[ registered only as `[` with ⇧: a US layout's `{` would reach nothing (MASKS-SPEC §8's caution).
@@ -36,7 +42,7 @@ if '--negative-controls' in sys.argv:
     assert softer in source
     variants.append(('broken-shifted-bracket', source.replace(softer, '        case .softer: return [k("[", .shift)]'), 1))
     # ⌥M left as M's alias: the two would be one key.
-    alone = '        case .maskAlone: return [k("m", .alternate), k("µ", .alternate)]'
+    alone = '        case .maskAlone: return [k("m", .option), k("µ", .option)]'
     assert alone in source
     variants.append(('broken-option-m', source.replace(alone, '        case .maskAlone: return [k("m")]'), 1))
 with tempfile.TemporaryDirectory(prefix='spk-shortcut-check-') as temporary:
@@ -45,8 +51,7 @@ with tempfile.TemporaryDirectory(prefix='spk-shortcut-check-') as temporary:
         implementation = folder / 'MacShortcuts.swift'
         implementation.write_text(swift)
         binary = folder / name
-        subprocess.run(['xcrun', 'swiftc', '-target', platform.machine() + '-apple-ios18.0-macabi', '-sdk', sdk,
-                        '-F', sdk + '/System/iOSSupport/System/Library/Frameworks', str(implementation),
+        subprocess.run(['xcrun', 'swiftc', '-target', platform.machine() + '-apple-macos14.0', '-swift-version', '5', '-sdk', sdk, str(implementation),
                         str(root / 'tools/mac_shortcuts_selftest.swift'), '-o', str(binary)], check=True)
         result = subprocess.run([str(binary)], text=True, capture_output=True)
         print(name + ':\n' + result.stdout, flush=True)

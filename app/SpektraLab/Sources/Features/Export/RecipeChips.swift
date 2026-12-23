@@ -63,7 +63,6 @@ struct RecipeChips: View {
         }
         .alert(naming == .new ? L("New Recipe") : L("Rename Recipe"), isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
             TextField(recipe.builtName, text: $name)
-                .textInputAutocapitalization(.words)
             Button(L("Cancel"), role: .cancel) { naming = nil }
             Button(L("Save")) { commit() }
         } message: {

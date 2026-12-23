@@ -13,7 +13,7 @@
 # Exit 0 when both runs pass; every check is counted in each report.json.
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-out="$here/build/hdr-choice-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"; keep=0
+out="$here/build/hdr-choice-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"; keep=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) out=$2; shift 2 ;;

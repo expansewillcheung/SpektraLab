@@ -23,7 +23,7 @@
 #if DEBUG
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 @MainActor
 enum MacPairEntryCheck {
@@ -82,15 +82,8 @@ enum MacPairEntryCheck {
 
     static func names(_ rows: [MacImage]) -> [String] { rows.map(\.fileName) }
 
-    /// How many controllers are presented over the window's root (a sheet up is one).
-    static func presented() -> Int {
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
-              let window = scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first else { return -1 }
-        var n = 0
-        var top = window.rootViewController
-        while let next = top?.presentedViewController, !next.isBeingDismissed { n += 1; top = next }
-        return n
-    }
+    /// How many covers and sheets stand over the window's pages (a sheet up is one).
+    static func presented() -> Int { CheckWindow.main == nil ? -1 : CheckWindow.covers().count }
 
     static func run(_ model: AppServices, _ r: Report, out: URL, files: [URL]) async {
         let store = model.macLibrary
@@ -352,7 +345,7 @@ enum MacPairEntryCheck {
         for _ in 0..<300 where session.developedCGImage == nil { try? await Task.sleep(for: .milliseconds(100)) }
         if let canvas = session.developedCGImage {
             let edge = max(canvas.width, canvas.height)
-            try? UIImage(cgImage: canvas).pngData()?.write(to: out.appending(path: "canvas.png"))
+            try? FrameImage(cgImage: canvas).pngData()?.write(to: out.appending(path: "canvas.png"))
             if let file = await exported(model, pairID, longEdge: edge, as: out.appending(path: "export.png")) {
                 let d = difference(canvas, file)
                 r.check(d.mean <= 3 && d.worst <= 10, String(format: "A: the canvas is the export of the pair (16x16 block means: mean %.2f, worst %.2f codes; %dx%d against %dx%d)",

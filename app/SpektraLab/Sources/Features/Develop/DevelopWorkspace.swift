@@ -2,6 +2,7 @@
 // Edit's band is Adjust · EngineRouter · Crop (2026-10-19): Adjust is Layer 2 as
 // Litti's flow (`AdjustInspector`): a strip of tiles, and an open tile's bar in
 // place of the page's own.
+import AppKit
 import SwiftUI
 
 struct DevelopWorkspace: View {
@@ -99,7 +100,7 @@ struct DevelopWorkspace: View {
         }
         // A sheet is a hosting controller of its own on the Mac: it has none of the page's objects unless
         // handed them (2026-11-05: Presets ended the app, "No Observable object of type AppServices found").
-        .sheet(isPresented: $presets) { PresetSheet(session: session).appEnvironment(model) }
+        .sheet(isPresented: $presets) { PresetSheet(session: session).sheetSized().presentationBackground(Theme.sheet).appEnvironment(model) }
         #if DEBUG
         // `--mac-drive`'s `presets`: the bar's Presets, as its menu item sets it.
         .onReceive(NotificationCenter.default.publisher(for: .spkDebugPresets)) { _ in presets = true }
@@ -116,7 +117,7 @@ struct DevelopWorkspace: View {
         .onChange(of: navigation.step) { _, _ in original = false; asksReset = false }
         .onChange(of: navigation.darkroom) { _, _ in original = false }
         .onChange(of: session.layer) { _, _ in original = false; asksReset = false }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in original = false; comparing = false }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in original = false; comparing = false }
         // Another frame on the same page (2.4.0 A2b, `DevelopPane.switchSession`): the page's own state as a page made
         // for it would start, the state the last frame's page carries (`switchFrame`'s opening) applied again.
         .onChange(of: frame.id) { _, _ in nextFrame() }
@@ -502,11 +503,9 @@ struct DevelopWorkspace: View {
     func moreMenu(diameter: CGFloat = Theme.Metric.roundButton) -> some View {
         Menu {
             Button(L("Undo")) { session.undo() }
-                .disabled(!session.canUndo)
-                .keyboardShortcut("z", modifiers: .command)
+                .disabled(!session.canUndo)      // ⌘Z is the Edit menu's (DevelopMenuCommands.swift)
             Button(L("Redo")) { session.redo() }
                 .disabled(!session.canRedo)
-                .keyboardShortcut("z", modifiers: [.command, .shift])
             // Reset is here, not a
             // button of its own on the Mac's picture bar.
             Button(L("Reset") + (resetTitle.map { " " + $0 } ?? "")) { asksReset = true }

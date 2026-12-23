@@ -15,14 +15,14 @@
 //  - **The bottom bar**: *Select All*, *Select None*, the count, *Cancel* (Esc) and *Lay Down n* (Return).
 //
 //  **Opening and closing at once.** The sheet it replaces took its time to go: a SwiftUI sheet is a hosting
-//  controller of its own that UIKit presents and dismisses with its animation, and its grid of every day's
+//  window of its own, presented and dismissed with its animation, and its grid of every day's
 //  tiles was built in it each time (`--lighttable-check` times both, report.json `add_page`). This page is an
 //  overlay of the Light Table's own page — drawn in the same pass as the state that shows it, gone in the
 //  same pass as the one that hides it, no presentation, no animation, the table's textures untouched under it.
 //  While it is up the table's own keys stand down (the page's `adding`).
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct MacLightTableAddPage: View {
     /// The frames already on the table.
@@ -237,7 +237,7 @@ struct MacLightTableAddPage: View {
 
     private func grid(_ rows: [MacImage]) -> some View {
         GeometryReader { geo in
-            let layout = MacGridLayout(width: geo.size.width, cell: browser.cell, count: rows.count)
+            let layout = MacGridLayout(width: MacScroller.shared.room(in: geo.size.width), cell: browser.cell, count: rows.count)
             let full = browser.selection.count >= room
             ScrollViewReader { proxy in
                 ScrollView {
@@ -292,11 +292,11 @@ struct MacLightTableAddPage: View {
     }
 
     /// The library grid's click; a double click lays that frame down.
-    private func click(_ image: MacImage, _ flags: UIKeyModifierFlags, _ rows: [MacImage]) {
+    private func click(_ image: MacImage, _ flags: NSEvent.ModifierFlags, _ rows: [MacImage]) {
         guard pickable(image) else { return }
         let command = flags.contains(.command), shift = flags.contains(.shift)
         let now = Date()
-        if !command, !shift, let last = lastClick, last.id == image.id, now.timeIntervalSince(last.at) < 0.5,
+        if !command, !shift, let last = lastClick, last.id == image.id, MacDoubleClick.follows(last.at, now),
            let id = UUID(uuidString: image.id.image) {
             lastClick = nil
             layDown([id])

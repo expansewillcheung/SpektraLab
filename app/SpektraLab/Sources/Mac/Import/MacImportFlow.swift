@@ -2,7 +2,7 @@
 //
 //  The owner: "A separate import page comes after the Finder panel, and it is connected straight to the
 //  multi-select we just built: the user can press 'Import All' when nothing is selected, or import the
-//  selected pictures." Presented by `MacLibraryPage` (a full-screen cover while
+//  selected pictures." Presented by `MacLibraryPage` (a cover over the window while
 //  `MacLibraryBrowser.importAsked`), from the Import icon of the sidebar's tab bar or its "+" menu, or by
 //  pictures and folders dropped on the window (`MacImportDrop`: the page opens with them as picked).
 //
@@ -27,8 +27,7 @@
 //  The page's state and the import itself are `MacImportSession`'s; the scan is `MacImportScan`'s.
 
 import SwiftUI
-import UIKit
-import UniformTypeIdentifiers
+import AppKit
 
 /// One ask for the import page (`MacLibraryBrowser.importRequest`): the cover is presented by it and the
 /// flow takes its id as its identity, so every Import or drop that finds no page up gets a page of its own.
@@ -38,7 +37,7 @@ struct MacImportRequest: Identifiable, Equatable {
 
 /// The import's way in and out, timed (2026-11-16, the owner: "why entering the import page, without import
 /// and cancel still takes this long?"): each step a log line with the ms since Import was asked — asked, the
-/// Finder panel asked, begun and answered, the cover presented, the request closed, the cover gone.
+/// Finder panel asked and answered, the cover presented, the request closed, the cover gone.
 @MainActor
 enum MacImportClock {
     private static var asked: ContinuousClock.Instant?
@@ -83,28 +82,32 @@ enum MacImportClock {
     #endif
 }
 
-/// What UIKit has presented for the import page: the cover's last word, when SwiftUI's has not come.
-/// Only the import page's own controller (`MacImportCoverProbe` notes it as the page appears), never
-/// whatever else is presented over the window — an alert, a confirmation, another window's sheet.
+/// The import page's own cover in the window's stack (`WindowCovers`): the last word on whether the page stands, when the
+/// request it was asked by has gone. Only the import page's (it notes itself as it appears), never whatever else is
+/// over the window: an alert, a confirmation, another page's cover.
 @MainActor
 enum MacImportCover {
-    private static weak var page: UIViewController?
-    private static var pageRequest: MacImportRequest.ID?
+    private static var noted: (request: MacImportRequest.ID, cover: UUID)?
 
-    static func note(_ controller: UIViewController, request: MacImportRequest.ID) {
-        page = controller
-        pageRequest = request
-        // Closed while the cover was still coming in. SwiftUI has kept its dismissal for the end of the
-        // presentation in every case measured (`MacImportCheck` 8c: 42 of 42, closed 0–450 ms into it); if it
-        // has not started it by the next turn, UIKit takes the page down now that it has arrived.
+    /// The page of `request` appeared, `level` covers up.
+    static func note(_ request: MacImportRequest.ID, level: Int) {
+        let stack = WindowCovers.shared.stack
+        guard stack.indices.contains(level - 1) else { return }
+        noted = (request, stack[level - 1].id)
+        MacImportClock.mark("cover presented")
+        // Closed while the cover was still coming in: down by the next turn, whoever takes it.
         if MacLibraryBrowser.shared.importRequest?.id != request {
             DispatchQueue.main.async { leave(request, after: "presented") }
         }
     }
 
-    /// The request of a page on screen was closed (`MacLibraryBrowser.importRequest` → nil). SwiftUI is given
-    /// one frame to start the cover's dismissal; if it has not (the cover standing, or still coming in, when
-    /// the request went), UIKit takes the page down at once, never after the watchdog's wait.
+    /// It is off the screen.
+    static func left(_ request: MacImportRequest.ID) {
+        if noted?.request == request { noted = nil }
+    }
+
+    /// The request of a page on screen was closed (`MacLibraryBrowser.importRequest` → nil). Its presenter is given
+    /// one frame to take the cover away; if it has not, the cover is taken down at once, never after the watchdog's wait.
     static func closed(_ request: MacImportRequest.ID) {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(17))
@@ -113,66 +116,29 @@ enum MacImportCover {
     }
 
     private static func leave(_ request: MacImportRequest.ID, after: String) {
-        guard MacLibraryBrowser.shared.importRequest?.id != request else { return }   // asked again: not closed
-        let pending = MacLibraryBrowser.shared.importShown == request
-        switch pending ? state(request) : "gone" {
-        case "standing":
-            MacImportClock.mark("taken down by UIKit", ["after": after])
-            takeDown(request)
-        case "presenting", "not noted":
-            break   // not arrived yet: taken down as it arrives (`note`)
-        default:
-            break   // dismissing (SwiftUI's own) or gone
-        }
+        guard MacLibraryBrowser.shared.importRequest?.id != request, stands(request) else { return }
+        MacImportClock.mark("taken down", ["after": after])
+        takeDown(request)
     }
-    /// The page of `request` is presented and nothing is taking it away.
+    /// The page of `request` is up and nothing is taking it away.
     static func stands(_ request: MacImportRequest.ID) -> Bool {
-        guard pageRequest == request, let p = page else { return false }
-        return p.presentingViewController != nil && !p.isBeingDismissed
+        guard let noted, noted.request == request else { return false }
+        return WindowCovers.shared.stack.contains { $0.id == noted.cover }
     }
-    /// The page of `request` is going away (its dismissal under way).
+    /// The page of `request` is going away (out of the stack, still fading).
     static func going(_ request: MacImportRequest.ID) -> Bool {
-        guard pageRequest == request, let p = page else { return false }
-        return p.presentingViewController != nil && p.isBeingDismissed
+        noted?.request == request && !stands(request)
     }
-    /// UIKit's word on the page of `request`, for the log: "standing", "presenting", "dismissing", "gone".
+    /// The page of `request`, for the log: "standing", "dismissing", "gone".
     static func state(_ request: MacImportRequest.ID) -> String {
-        guard pageRequest == request, let p = page else { return "not noted" }
-        if p.presentingViewController == nil { return "gone" }
-        if p.isBeingPresented { return "presenting" }
-        if p.isBeingDismissed { return "dismissing" }
-        return "standing"
+        guard noted?.request == request else { return "gone" }
+        return stands(request) ? "standing" : "dismissing"
     }
-    /// Takes the page of `request` down, and nothing else.
+    /// Takes the page of `request` down, and nothing else; the request goes with it.
     static func takeDown(_ request: MacImportRequest.ID) {
-        guard stands(request), let p = page else { return }
-        p.dismiss(animated: true)
-    }
-}
-
-/// Drawn nowhere in the import page: finds the controller UIKit presented the page in (the one whose
-/// presenter presents it) and notes it for `MacImportCover`.
-private struct MacImportCoverProbe: UIViewControllerRepresentable {
-    let request: MacImportRequest.ID
-    func makeUIViewController(context: Context) -> Probe { Probe(request: request) }
-    func updateUIViewController(_ controller: Probe, context: Context) {}
-
-    final class Probe: UIViewController {
-        let request: MacImportRequest.ID
-        init(request: MacImportRequest.ID) { self.request = request; super.init(nibName: nil, bundle: nil) }
-        required init?(coder: NSCoder) { nil }
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            var v: UIViewController? = self
-            while let here = v {
-                if let presenter = here.presentingViewController, presenter.presentedViewController === here {
-                    MacImportCover.note(here, request: request)
-                    MacImportClock.mark("cover presented")
-                    return
-                }
-                v = here.parent
-            }
-        }
+        guard stands(request), let noted else { return }
+        WindowCovers.shared.hide(noted.cover)
+        MacLibraryBrowser.shared.closeImport(request)
     }
 }
 
@@ -184,6 +150,7 @@ struct MacImportFlow: View {
     let done: () -> Void
 
     @State private var session: MacImportSession?
+    @Environment(\.coverLevel) private var level
 
     #if DEBUG
     /// A check's way past the Finder panel: taken as picked when the page appears.
@@ -206,11 +173,11 @@ struct MacImportFlow: View {
                 MacImportPage(session: session) { [done] in Self.finish(session, done: done) }
             }
         }
-        .background(MacImportCoverProbe(request: request).frame(width: 0, height: 0).accessibilityHidden(true))
         .onAppear {
             // On screen: a request asked for meanwhile waits until this page has gone (`importPresented`).
             MacLibraryBrowser.shared.importShown = request
             MacImportClock.mark("page appeared")
+            MacImportCover.note(request, level: level)
             guard session == nil else { return }
             let s = MacImportSession(store: store)
             session = s
@@ -225,6 +192,7 @@ struct MacImportFlow: View {
         .onDisappear {
             session?.close()
             if MacImportDrop.open === session { MacImportDrop.open = nil }
+            MacImportCover.left(request)
             // Off the screen: the next request's page may be presented now.
             let browser = MacLibraryBrowser.shared
             if browser.importShown == request { browser.importShown = nil }
@@ -252,13 +220,6 @@ private enum MacImportPicker: Hashable {
     case copyFolder
     /// The folder a new catalog is made in.
     case catalogFolder
-
-    var types: [UTType] {
-        switch self {
-        case .sources: [.folder, .rawImage, .image]
-        case .copyFolder, .catalogFolder: [.folder]
-        }
-    }
 }
 
 /// "~/Pictures/Imports", "/Volumes/PhotoCard": where a folder is, whole (never cut short).
@@ -270,11 +231,8 @@ private struct MacImportPage: View {
     @Bindable var session: MacImportSession
     let done: () -> Void
 
-    /// The Finder panel is up, and what it was asked for (kept apart: the panel's binding clears as it
-    /// closes, before its result arrives).
-    @State private var panelShown = false
-    @State private var choosingSources = false
-    @State private var asking: MacImportPicker = .sources
+    /// A Finder panel the page asked for is up (`MacOpenPanel`).
+    @State private var choosing = false
     /// The first Finder panel has been shown: cancelling it closes the flow.
     @State private var askedFirst = false
     @State private var showingFailures = false
@@ -303,11 +261,10 @@ private struct MacImportPage: View {
         }
         .background(Theme.background.ignoresSafeArea())
         .background { keys }
-        .macPageActions(confirmTitle: session.importTitle, confirmEnabled: session.canImport && !choosingSources && !panelShown,
-                        cancelEnabled: session.progress == nil && !choosingSources && !panelShown,
+        .macPageActions(confirmTitle: session.importTitle, confirmEnabled: session.canImport && !choosing,
+                        cancelEnabled: session.progress == nil && !choosing,
                         confirm: startImport, cancel: cancel)
         .onChange(of: naming) { _, on in browser.typing = on }
-        .onChange(of: panelShown) { _, up in session.finderUp = up || choosingSources }
         // A drop on the page, or on the window while the page is up: what was dropped joins the picks.
         .macImportDropZone(router: router, watch: dropWatch)
         .overlay { if dropWatch.shown || library.dropReading != nil { MacImportDropNote(reading: library.dropReading) } }
@@ -340,23 +297,6 @@ private struct MacImportPage: View {
             #endif
             // Asked with nothing picked (no way in does so now; kept so such a page is never empty): Finder.
             ask(.sources)
-        }
-        .fileImporter(isPresented: $panelShown, allowedContentTypes: asking.types,
-                      allowsMultipleSelection: asking == .sources) { result in
-            switch result {
-            case .success(let urls):
-                guard let first = urls.first else { cancelled(); return }
-                switch asking {
-                case .sources: Task { if await session.receivePicks(urls) { done() } }
-                case .copyFolder: session.copyFolder = first; session.placement = .copyToFolder
-                case .catalogFolder: session.newCatalogFolder = first
-                }
-            case .failure(let error):
-                Log.warn(.library, "mac import: the Finder panel failed", ["error": error.localizedDescription])
-                cancelled()
-            }
-        } onCancellation: {
-            cancelled()
         }
         .sheet(isPresented: $showingFailures, onDismiss: done) {
             if let result = session.result {
@@ -410,40 +350,39 @@ private struct MacImportPage: View {
     }
 
     private func ask(_ what: MacImportPicker) {
-        asking = what
-        if what == .sources {
-            guard !choosingSources else { return }
-            choosingSources = true
-            // A drop while Finder is asked is refused (`MacImportDrop.accepts`): the panel's answer
-            // replaces the picks, and would wipe it.
-            session.finderUp = true
-            Task {
-                defer { choosingSources = false; session.finderUp = panelShown }
+        guard !choosing else { return }
+        choosing = true
+        // A drop while Finder is asked is refused (`MacImportDrop.accepts`): the panel's answer
+        // replaces the picks, and would wipe it.
+        session.finderUp = true
+        Task {
+            defer { choosing = false; session.finderUp = false }
+            if what == .sources {
                 MacImportClock.mark("panel asked", ["from": "page"])
                 let answer = await MacOpenPanel.choose(multiple: true)
                 MacImportClock.mark("panel answered", ["picked": answer?.count ?? 0])
                 guard let urls = answer, !urls.isEmpty else { cancelled(); return }
                 if await session.receivePicks(urls) { done() }
+                return
             }
-            return
+            guard let folder = await MacOpenPanel.chooseFolder() else { return }
+            if what == .copyFolder { session.copyFolder = folder; session.placement = .copyToFolder }
+            else { session.newCatalogFolder = folder }
         }
-        panelShown = true
     }
 
-    /// Cancel and Escape. **The Finder panel goes first.** A panel the page asked for (Choose…, a folder) is, on the
-    /// Mac, a window of its own that can sit behind the app's; while it is presented the cover cannot go, so
-    /// Cancel on the page waited on a panel the owner could not see (2026-10-24: "cancel in this page won't
-    /// work fast"; a sample of the app showed its main thread idle and the panel's ViewBridge up). Taken
-    /// down here, its own cancellation (`cancelled`) closes nothing twice: `done` is idempotent.
+    /// Cancel and Escape. **The Finder panel goes first**: one the page asked for (Choose…, a folder) is a sheet on the
+    /// window, and must not be left on it by a page that has gone. Its own answer (`cancelled`) closes nothing twice:
+    /// `done` is idempotent.
     private func cancel() {
-        if panelShown { panelShown = false }
+        if choosing, let panel = MacPointer.mainWindow?.attachedSheet as? NSOpenPanel { panel.cancel(nil) }
         done()
     }
 
     /// The flow's first panel, cancelled with nothing picked, closes the flow (Capture One's Import is one
     /// window: no folder, no window). A later panel cancelled changes nothing.
     private func cancelled() {
-        if asking == .sources, session.picked.isEmpty { done() }
+        if session.picked.isEmpty { done() }
     }
 
     // MARK: the bars
@@ -730,6 +669,8 @@ private struct MacImportColumn: View {
             .frame(minHeight: MacMetric.pt(24))
             .background(Theme.card, in: RoundedRectangle(cornerRadius: MacMetric.pt(5), style: .continuous))
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .accessibilityLabel(L("Import To"))
     }
@@ -916,7 +857,7 @@ private struct MacImportBrowser: View {
     private var grid: some View {
         GeometryReader { geo in
             let rows = session.rows
-            let layout = MacGridLayout(width: geo.size.width, cell: browser.cell, count: rows.count)
+            let layout = MacGridLayout(width: MacScroller.shared.room(in: geo.size.width), cell: browser.cell, count: rows.count)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVGrid(columns: layout.items, alignment: .leading, spacing: layout.gap) {
@@ -945,9 +886,9 @@ private struct MacImportBrowser: View {
                 .onAppear { browser.columns = layout.columns }
                 .onChange(of: layout.columns) { _, n in browser.columns = n }
                 #if DEBUG
-                .onAppear { MacImportFlow.debugLayout = (layout.columns, layout.side, geo.size.width) }
-                .onChange(of: geo.size.width) { _, w in MacImportFlow.debugLayout = (layout.columns, layout.side, w) }
-                .onChange(of: layout.columns) { _, n in MacImportFlow.debugLayout = (n, layout.side, geo.size.width) }
+                .onAppear { MacImportFlow.debugLayout = (layout.columns, layout.side, MacScroller.shared.room(in: geo.size.width)) }
+                .onChange(of: geo.size.width) { _, w in MacImportFlow.debugLayout = (layout.columns, layout.side, MacScroller.shared.room(in: w)) }
+                .onChange(of: layout.columns) { _, n in MacImportFlow.debugLayout = (n, layout.side, MacScroller.shared.room(in: geo.size.width)) }
                 #endif
             }
         }
@@ -984,10 +925,10 @@ private struct MacImportBrowser: View {
     }
 
     /// The library grid's click: alone, ⌘ toggles, ⇧ the run; a double click shows the picture in the viewer.
-    private func click(_ image: MacImage, _ flags: UIKeyModifierFlags, _ rows: [MacImage]) {
+    private func click(_ image: MacImage, _ flags: NSEvent.ModifierFlags, _ rows: [MacImage]) {
         let command = flags.contains(.command), shift = flags.contains(.shift)
         let now = Date()
-        if !command, !shift, let last = lastClick, last.id == image.id, now.timeIntervalSince(last.at) < 0.5 {
+        if !command, !shift, let last = lastClick, last.id == image.id, MacDoubleClick.follows(last.at, now) {
             lastClick = nil
             browser.selection = [image.id]
             browser.focus = image.id
@@ -1003,7 +944,7 @@ private struct MacImportBrowser: View {
 
 /// A cell's check box (Lightroom's import check box, 2.4.1 E1): a square at the cell's top right, ticked in the
 /// accent. Drawn on every cell, so a picture not checked says so too; the click on it is the cell's own
-/// recogniser's (`MacImportCellClick`, by where it landed: `hit`), so it never also changes the selection.
+/// (`macClickAt`, by where it landed: `hit`), so it never also changes the selection.
 private struct MacImportCheckBox: View {
     let on: Bool
 

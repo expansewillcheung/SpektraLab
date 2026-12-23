@@ -149,7 +149,7 @@ struct MacPhotoPicker: View {
                 }
                 .padding(.horizontal, 16).padding(.bottom, 12)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             FoldRule()
             HStack(spacing: 10) {
                 Spacer(minLength: 0)

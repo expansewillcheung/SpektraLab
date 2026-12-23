@@ -195,7 +195,7 @@ struct MacSettingsPopUp<Value: Hashable>: View {
             MacSettingsPopUpFace(text: options.first { $0.0 == selection }?.1 ?? other ?? "")
                 .opacity(enabled ? 1 : Theme.disabledOpacity)
         }
-        .menuIndicator(.hidden)
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel(label)
         .accessibilityValue(options.first { $0.0 == selection }?.1 ?? other ?? "")

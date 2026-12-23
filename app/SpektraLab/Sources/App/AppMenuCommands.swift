@@ -3,8 +3,6 @@
 //  PAGES.md §6: in the operating system 26's menu bar, the desktop's keys where it has them. These are the
 //  app-wide ones — places, not edits; a page's own keys (Develop's ⌘Z, ⌘B, ← →) are the page's.
 //  ⌘1 and ⌘2 are the Library's own (Icons, List: Finder's keys), so the Go menu's places are ⌥⌘1, ⌥⌘2.
-//  A host has no menu bar, and a hardware keyboard on one lists these under ⌘ held, which is
-//  harmless.
 
 import SwiftUI
 

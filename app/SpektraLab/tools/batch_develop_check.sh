@@ -17,7 +17,7 @@
 set -euo pipefail
 app_args=()
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-out="$here/build/batch-develop-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"; keep=0; selftest=0
+out="$here/build/batch-develop-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"; keep=0; selftest=0
 measure=""; only_own=0; break_rule=""
 while [[ $# -gt 0 ]]; do
   case "$1" in

@@ -13,7 +13,7 @@
 //  The decode is `ThumbnailStore`'s: at the size shown, never larger.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct FrameView: View {
     let frame: LibraryFrame
@@ -84,7 +84,7 @@ struct CroppedPicture: View {
 
     @Environment(\.displayScale) private var scale
     @Environment(\.isSnapshot) private var isSnapshot
-    @State private var image: UIImage?
+    @State private var image: FrameImage?
 
     /// The decode has to cover the crop, not the whole source: a quarter of the
     /// frame shown at 393 pt needs the source at twice that.
@@ -106,7 +106,7 @@ struct CroppedPicture: View {
                 // place by a projection instead (`GeometryPicture`), the same one
                 // the crop page draws with.
                 GeometryPicture(geometry: geometry, imageSize: sourceSize, contentMode: contentMode) { _ in
-                    if let shown { Image(uiImage: shown).resizable() } else { Theme.plot }
+                    if let shown { Image(frame: shown).resizable() } else { Theme.plot }
                 }
             } else {
                 flat(shown)
@@ -121,7 +121,7 @@ struct CroppedPicture: View {
         }
     }
 
-    private func flat(_ shown: UIImage?) -> some View {
+    private func flat(_ shown: FrameImage?) -> some View {
         Canvas { ctx, size in
             guard let shown else { return }
             let out = geometry.outputSize(for: sourceSize)
@@ -133,7 +133,7 @@ struct CroppedPicture: View {
             if contentMode == .fit { ctx.clip(to: Path(CGRect(origin: .zero, size: out))) }
             // source pixels -> output pixels
             ctx.concatenate(geometry.outputToSourceTransform(imageSize: sourceSize).inverted())
-            ctx.draw(Image(uiImage: shown), in: CGRect(origin: .zero, size: sourceSize))
+            ctx.draw(Image(frame: shown), in: CGRect(origin: .zero, size: sourceSize))
         }
     }
 }
@@ -168,7 +168,7 @@ enum PictureLoading {
     /// main thread. Nil when there is none — and when the page asked for
     /// another size, or another picture, while this one was decoded: the task
     /// that asked has been cancelled, and what it decoded is not put up.
-    static func picture(_ picture: PictureRef, maxPixel: Int) async -> UIImage? {
+    static func picture(_ picture: PictureRef, maxPixel: Int) async -> FrameImage? {
         if let hit = ThumbnailStore.shared.cached(picture, maxPixel: maxPixel) { return hit }
         let made = await ThumbnailStore.shared.image(picture, maxPixel: maxPixel)
         guard !Task.isCancelled, let made else { return nil }

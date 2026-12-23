@@ -37,18 +37,13 @@ struct CopySettingsDialog: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
+        VStack(spacing: 0) {
+            SheetHeader(title: L("Copy Settings"))
+            Form {
                 SettingsGroupPicker(picked: $picked, edit: model.openSession(frameID)?.transferableSettings ?? library.frame(frameID)?.edit ?? .default)
             }
-            .navigationTitle(L("Copy Settings"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { router.dismissSheet() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L("Copy")) { copy() }.disabled(picked.isEmpty)
-                }
-            }
+            .sheetForm()
+            SheetActions(confirm: L("Copy"), enabled: !picked.isEmpty, cancel: { router.dismissSheet() }, action: { copy() })
         }
         .macPageActions(confirmTitle: L("Copy"), confirmEnabled: !picked.isEmpty, confirm: { copy() },
                         cancel: { router.dismissSheet() })

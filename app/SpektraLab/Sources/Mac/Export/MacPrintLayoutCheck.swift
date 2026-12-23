@@ -32,7 +32,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 @MainActor
 enum MacPrintLayoutCheck {
@@ -211,7 +211,7 @@ enum MacPrintLayoutCheck {
     struct Drawn { var image: CGImage; var whole: CGSize; var inset: CGPoint }
     static func drawnSheet() -> Drawn? {
         guard let page = MacExportPreviewCheck.drawnPage() else { return nil }
-        let width = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first?.bounds.width }.first ?? 0
+        let width = CheckWindow.front?.bounds.width ?? 0
         let rect = MacPrintSheetPreview.sheetRect
         guard rect.width > 8, width > 0 else { return nil }
         let s = CGFloat(page.width) / width

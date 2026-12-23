@@ -12,11 +12,9 @@
 //  the develop page's history is not theirs to walk. ⌘Z and ⇧⌘Z reach them through the menu bar's
 //  Edit menu while the flow is in front (`MacFlowUndo`, asked first by `DevelopMenuCommands`: the
 //  develop page under the cover keeps its own focused value, so a scene value from the flow loses).
-//
-//  Mac only, `#if targetEnvironment(macCatalyst)`: PAGES.md.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct MacFlowBar: View {
     /// The bar's width: the column's.
@@ -79,8 +77,8 @@ struct MacFlowBar: View {
     }
 
     /// A line's width in the system font, as `Theme.Font.ui` draws it.
-    static func width(of text: String, size: CGFloat, weight: UIFont.Weight) -> CGFloat {
-        let font = UIFont.systemFont(ofSize: size, weight: weight)
+    static func width(of text: String, size: CGFloat, weight: NSFont.Weight) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: size, weight: weight)
         return ceil((text as NSString).size(withAttributes: [.font: font]).width)
     }
 }

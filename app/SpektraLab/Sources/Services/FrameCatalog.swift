@@ -11,7 +11,7 @@
 
 import Foundation
 import Observation
-import UIKit
+import AppKit
 
 @MainActor
 @Observable
@@ -417,7 +417,7 @@ final class FrameCatalog {
     private func watchFolders() {
         guard watchers.isEmpty else { return }
         let center = NotificationCenter.default
-        for name in [UIApplication.didBecomeActiveNotification, .NSUbiquityIdentityDidChange] {
+        for name in [NSApplication.didBecomeActiveNotification, .NSUbiquityIdentityDidChange] {
             watchers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor [weak self] in await self?.recheckFolders() }
             })

@@ -3,7 +3,7 @@
 //  The harness cannot prove the Metal canvas draws. Use MacWindowCapture for that.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 /// One page in one state, and the drawing it is held against.
 struct SnapshotPage: Identifiable {
@@ -30,7 +30,7 @@ struct SnapshotRequest {
     var size = CGSize(width: 1440, height: 900)
     var scale: CGFloat = 2
     /// `--insets top,left,bottom,right`: an explicit safe area for a layout check.
-    var insets: UIEdgeInsets?
+    var insets: EdgeInsets?
     /// `--switch-to zh-Hans`: each page is put up in the language of the launch, the language is
     /// then changed as Settings changes it, and the page is drawn as it stands a moment later —
     /// without being made again. Held against the same pages launched in that language
@@ -54,7 +54,7 @@ struct SnapshotRequest {
         if let s = value("--switch-to") { switchTo = AppLanguage(rawValue: s) }
         if let s = value("--insets") {
             let parts = s.split(separator: ",").compactMap { Double($0) }
-            if parts.count == 4 { insets = UIEdgeInsets(top: parts[0], left: parts[1], bottom: parts[2], right: parts[3]) }
+            if parts.count == 4 { insets = EdgeInsets(top: parts[0], leading: parts[1], bottom: parts[2], trailing: parts[3]) }
         }
     }
 }
@@ -77,16 +77,15 @@ enum SnapshotHarness {
     }
 
     static func run(_ request: SnapshotRequest) {
-        // The run's language (`--language zh-Hans`): the harness leaves from `didFinishLaunching`, and a run that reaches
-        // it before `AppServices.launch` has started the language drew every page in English (seen 2026-11-25).
+        // The run's language (`--language zh-Hans`): the harness runs before the app and its
+        // `AppServices.launch`, which starts the language for it: without this it drew every page in English (seen 2026-11-25).
         Language.shared.start(arguments: CommandLine.arguments)
         try? FileManager.default.createDirectory(at: request.directory, withIntermediateDirectories: true)
-        UIView.setAnimationsEnabled(false)
         var index: [[String: String]] = []
         for page in pages where request.only?.contains(page.id) ?? true {
             var size = request.size
             if let tall = page.tall { size.height = max(size.height, tall) }
-            let insets = request.insets ?? .zero
+            let insets = request.insets ?? EdgeInsets()
             let model = AppServices(scenario: page.scenario, pinnedNow: clock(for: page.scenario), persists: false,
                                  isSnapshot: true, engineSpeed: 50)
             // The window's shape, so the page draws the Mac's column.
@@ -96,21 +95,24 @@ enum SnapshotHarness {
             let root = page.view(model)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.background.ignoresSafeArea())
+                .safeAreaPadding(insets)
                 .appEnvironment(model)
                 .environment(\.displayScale, request.scale)
                 .environment(\.dynamicTypeSize, CommandLine.arguments.contains("--large-text") ? .accessibility3 : .large)
                 .preferredColorScheme(.dark)
                 .transaction { $0.disablesAnimations = true }
-            let host = StageHost(rootView: root)
-            host.wanted = insets
-            let window = UIWindow(frame: CGRect(origin: .zero, size: size))
-            window.overrideUserInterfaceStyle = .dark
-            window.rootViewController = host
-            window.isHidden = false
-            host.view.frame = window.bounds
-            host.view.backgroundColor = .black
-            host.view.setNeedsLayout()
-            host.view.layoutIfNeeded()
+            // A window of no frame far off every display: AppKit lays out and draws a page only in a window that is up.
+            let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -20_000, y: -20_000), size: size),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.backgroundColor = .black
+            let host = NSHostingView(rootView: root)
+            host.sizingOptions = []
+            host.frame = CGRect(origin: .zero, size: size)
+            window.contentView = host
+            window.orderFrontRegardless()
+            host.layoutSubtreeIfNeeded()
             // Let `.task` and `.onAppear` run, and layout settle.
             RunLoop.main.run(until: Date().addingTimeInterval(0.35))
             let launched = Language.shared.current
@@ -119,57 +121,34 @@ enum SnapshotHarness {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.35))
             }
             defer { Language.shared.choose(launched) }
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = request.scale
-            format.opaque = true
-            let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
-                if !host.view.drawHierarchy(in: window.bounds, afterScreenUpdates: true) {
-                    window.layer.render(in: context.cgContext)
-                }
-            }
-            let drawn = host.view.safeAreaInsets
-            if drawn.top != insets.top || drawn.bottom != insets.bottom || drawn.left != insets.left || drawn.right != insets.right {
-                print("snapshot \(page.id): drawn with the safe area \(drawn), not the one asked for (\(insets))")
-            }
             let url = request.directory.appendingPathComponent("\(page.id).png")
             do {
-                try image.pngData()?.write(to: url)
+                guard let png = picture(host, scale: request.scale) else { throw CocoaError(.fileWriteUnknown) }
+                try png.write(to: url)
                 print("snapshot \(page.id)  \(page.title)  ->  \(url.lastPathComponent)")
             } catch {
                 print("snapshot \(page.id) FAILED: \(error)")
             }
             index.append(["id": page.id, "title": page.title])
-            window.isHidden = true
-            window.rootViewController = nil
+            window.contentView = nil
+            window.close()
         }
         if let data = try? JSONSerialization.data(withJSONObject: index, options: [.prettyPrinted]) {
             try? data.write(to: request.directory.appendingPathComponent("index.json"))
         }
         print("snapshots: \(index.count) pages -> \(request.directory.path)")
     }
-}
 
-/// Hosts a page with the requested safe area, compensating for any system insets.
-private final class StageHost<Content: View>: UIHostingController<Content> {
-    var wanted = UIEdgeInsets.zero { didSet { settle() } }
-
-    override func viewSafeAreaInsetsDidChange() {
-        super.viewSafeAreaInsetsDidChange()
-        settle()
-    }
-
-    // A page that ignores the safe area never hears that it changed.
-    override func viewWillLayoutSubviews() {
-        super.viewWillLayoutSubviews()
-        settle()
-    }
-
-    private func settle() {
-        guard isViewLoaded else { return }
-        let now = view.safeAreaInsets, added = additionalSafeAreaInsets
-        let fix = UIEdgeInsets(top: wanted.top - (now.top - added.top), left: wanted.left - (now.left - added.left),
-                               bottom: wanted.bottom - (now.bottom - added.bottom),
-                               right: wanted.right - (now.right - added.right))
-        if fix != added { additionalSafeAreaInsets = fix }
+    /// `view` drawn at `scale` pixels a point, whatever the display's is, as sRGB.
+    private static func picture(_ view: NSView, scale: CGFloat) -> Data? {
+        let size = view.bounds.size
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int((size.width * scale).rounded()),
+                                            pixelsHigh: Int((size.height * scale).rounded()), bitsPerSample: 8, samplesPerPixel: 4,
+                                            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0,
+                                            bitsPerPixel: 0)?.retagging(with: .sRGB) else { return nil }
+        bitmap.size = size
+        view.layoutSubtreeIfNeeded()
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        return bitmap.representation(using: .png, properties: [:])
     }
 }

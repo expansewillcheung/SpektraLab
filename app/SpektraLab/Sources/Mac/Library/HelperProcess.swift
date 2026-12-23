@@ -1,6 +1,7 @@
 //  HelperProcess.swift — the little of Foundation's `Process` that LibraryHost uses, on
-//  posix_spawn, because `Process` is unavailable in Mac Catalyst. The Mac app is not
-//  sandboxed, so it may start the helper in its bundle as the desktop app does.
+//  posix_spawn: the helper is handed three descriptors and nothing else of the app's
+//  (`POSIX_SPAWN_CLOEXEC_DEFAULT`), and its end is waited for on a thread of its own. The app is
+//  not sandboxed, so it may start the helper in its bundle.
 
 import Darwin
 import Foundation

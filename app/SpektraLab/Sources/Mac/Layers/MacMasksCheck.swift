@@ -36,7 +36,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Metal
-import UIKit
+import AppKit
 
 @MainActor
 enum MacMasksCheck {
@@ -662,55 +662,41 @@ enum MacMasksCheck {
     }
 
     /// The stage's note under the switch is one line at the column's real width (MASKS-SPEC §2, §5): measured where it
-    /// is laid out, in the running window, with the room and UIKit's own width of both sentences in the detail.
+    /// is laid out, in the running window, with the room and AppKit's own width of both sentences in the detail.
     static func noteIsOneLine(_ r: Report, _ stage: LayerStage) async {
         for lang in [AppLanguage.english, .simplified] {
             Language.shared.choose(lang)
             await pause(0.6)
             let size = MaskPageState.shared.noteSize
-            let font = UIFont.systemFont(ofSize: 11.5, weight: .regular)
+            let font = NSFont.systemFont(ofSize: 11.5, weight: .regular)
+            let line = NSLayoutManager().defaultLineHeight(for: font)
             let widths = [LayerStage.scene, .finished].map { Int((MaskRules.note($0) as NSString).size(withAttributes: [.font: font]).width.rounded(.up)) }
-            r.check(size.height > 0 && size.height < font.lineHeight * 1.5,
+            r.check(size.height > 0 && size.height < line * 1.5,
                     "the \(stage.rawValue) note is one line in \(lang.rawValue)",
-                    String(format: "room %.1f, height %.1f (a line %.1f); UIKit's widths at 11.5 regular: scene %d, finished %d",
-                           size.width, size.height, font.lineHeight, widths[0], widths[1]))
+                    String(format: "room %.1f, height %.1f (a line %.1f); AppKit's widths at 11.5 regular: scene %d, finished %d",
+                           size.width, size.height, line, widths[0], widths[1]))
         }
         Language.shared.choose(.english)
         await pause(0.3)
     }
 
-    /// A row's menu presented as a secondary click presents it (`_presentMenuAtLocation:`, as `MacVariantActsCheck`),
-    /// captured by the shell while it is open, in both languages.
+    /// A row's menu opened by a secondary click on it, captured by the shell while it is open, in both languages.
     static func menu(on layer: UUID, named name: String) async {
         for lang in [AppLanguage.english, .simplified] {
             Language.shared.choose(lang)
             MacHistoryPageCheck.layoutWindows()
             await pause(1.0)
-            guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first,
-                  let row = MaskRowFrames.frames[layer] else { print("masks-check: no row for the menu"); continue }
-            let point = CGPoint(x: row.midX, y: row.midY)
-            func holders(_ v: UIView) -> [UIView] {
-                (v.interactions.contains { $0 is UIContextMenuInteraction } ? [v] : []) + v.subviews.flatMap(holders)
-            }
-            let host = holders(window).filter { $0.convert($0.bounds, to: window).contains(point) }.min { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
-            guard let host, let interaction = host.interactions.compactMap({ $0 as? UIContextMenuInteraction }).first else {
-                print("masks-check: no menu interaction at the row"); continue
-            }
-            let sel = NSSelectorFromString("_presentMenuAtLocation:")
-            guard interaction.responds(to: sel) else { print("masks-check: no _presentMenuAtLocation:"); continue }
-            typealias Present = @convention(c) (AnyObject, Selector, CGPoint) -> Void
-            let present = unsafeBitCast(interaction.method(for: sel), to: Present.self)
+            guard let row = MaskRowFrames.frames[layer] else { print("masks-check: no row for the menu"); continue }
             let tag = name + (lang == .english ? ".en" : ".zh-Hans")
-            Task { @MainActor in
+            let opened = await CheckWindow.whileContextMenu(at: CGPoint(x: row.midX, y: row.midY)) { _ in
                 await pause(1.5)
                 MacWindowCapture.capture(named: tag)
                 print("masks-check: MENU OPEN \(ProcessInfo.processInfo.processIdentifier) \(tag)")
                 fflush(stdout)
                 await pause(4)
-                interaction.dismissMenu()
             }
-            present(interaction, sel, host.convert(point, from: window))
-            await pause(6.5)
+            if !opened { print("masks-check: no menu at the row") }
+            await pause(1)
         }
         Language.shared.choose(.english)
     }
@@ -786,6 +772,6 @@ enum MacMasksCheck {
         return out
     }
 
-    static func write(_ image: CGImage, _ url: URL) { try? UIImage(cgImage: image).pngData()?.write(to: url) }
+    static func write(_ image: CGImage, _ url: URL) { try? FrameImage(cgImage: image).pngData()?.write(to: url) }
 }
 #endif

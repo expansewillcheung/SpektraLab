@@ -124,7 +124,7 @@ final class CineonView {
     private func state() throws -> MTLComputePipelineState {
         if let pipeline { return pipeline }
         let options = MTLCompileOptions()
-        if #available(iOS 18.0, macCatalyst 18.0, *) {
+        if #available(macOS 15.0, *) {
             options.mathMode = .safe
             options.mathFloatingPointFunctions = .precise
         } else {

@@ -13,7 +13,7 @@
 //    and Check Now, with what it found and the release's links (`UpdateCheck`).
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct MacSettingsGeneral: View {
     @Environment(Diagnostics.self) private var diagnostics
@@ -149,7 +149,8 @@ struct MacSettingsGeneral: View {
                     .padding(.top, MacMetric.pt(4))
                 command(Self.quoted(Self.executable) + " mcp")
                 Button(copied ? L("Copied") : L("Copy MCP Configuration")) {
-                    UIPasteboard.general.string = Self.mcpConfiguration
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(Self.mcpConfiguration, forType: .string)
                     copied = true
                 }
                 .buttonStyle(MacSettingsButtonStyle())

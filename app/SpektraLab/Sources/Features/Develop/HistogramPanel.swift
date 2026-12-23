@@ -108,7 +108,7 @@ struct HistogramPanel: View {
     }
 
     /// The SDR and HDR words under an HDR plot: the size of the curve's HDR words (`CurveTool`), a step under the
-    /// footer's 11. 9 would be about 7 Mac points at the Mac's 0.77 drawing scale.
+    /// footer's 11.
     static let hdrLabel: CGFloat = 10
 
     /// The bins, 0…1, across the plot: the shape closed onto the base, or the line alone (`HistogramPlot.shape`;

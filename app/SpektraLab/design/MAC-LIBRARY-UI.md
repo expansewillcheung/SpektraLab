@@ -9,14 +9,11 @@ Nothing is taken from v1 (`filmify`, `modern_UI`): not its rails, its rows, its 
 density. The density comes from two references that are not SpektraLab: Xcode 27's navigator
 (how an Apple app holds a lot) and Capture One's Library tool (what a photo catalog needs).
 
-## 1. One number first: a scene point is 0.77 of a Mac point
+## 1. One number first: a point is a Mac point
 
-The app is a Mac Catalyst app at the scaled idiom: every point of the Catalyst scene is drawn at 77 % on
-the Mac. The figures below are **Mac points**, the units the HIG gives; the code writes them as
-`MacMetric.pt(x)` = x / 0.77 (1.0 under *Optimize for Mac*, should the idiom ever change). A figure
-written in scene points without that conversion comes out at 0.77 of its size: a 46-pt row is 35 Mac
-points, a 34-pt title 26. Settings › Appearance's interface scale is applied on top of both
-(`InterfaceScale`, `PAGES.md` §1).
+The figures below are **Mac points**, the units the HIG gives; the code writes them as `MacMetric.pt(x)`, which is
+x (`MacMetric.scale` is 1; it was 0.77 while the app ran under Mac Catalyst). Settings › Appearance's interface
+scale is applied on top (`InterfaceScale`, `PAGES.md` §1).
 
 ## 2. Zones
 

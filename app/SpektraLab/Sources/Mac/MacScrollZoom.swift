@@ -1,127 +1,61 @@
 //  MacScrollZoom.swift — a mouse's wheel and a trackpad's two-finger scroll, on a picture.
 //
 //  The owner, 2026-10-23: "the frame view is not made for a mouse/trackpad: scroll to zoom
-//  in/out does not work." SwiftUI on the operating system has no scroll-wheel input, and UIKit under Mac
-//  Catalyst gives a scroll to a `UIPanGestureRecognizer` that allows scroll types — but only
-//  its scroll phase: **the momentum after it never reaches the recogniser** (measured
-//  2026-10-23 with synthetic CGEvents: a phased scroll of 10 events and 12 momentum events gave
-//  10 changes and an end; 15 momentum events alone gave nothing at all). A Logitech mouse under
-//  Mac Mouse Fix scrolls as a trackpad does, phased and with momentum, so most of a wheel turn
-//  was lost, and on the crop page and the film-edge flow there was no scroll zoom at all.
-//
-//  So the scroll is read where AppKit has it whole: one local monitor of the app's scroll
-//  events (`NSEvent`, reached through the Objective-C runtime — Catalyst links AppKit but its
-//  headers are not ours), each event with its scroll phase, its momentum phase and its
+//  in/out does not work." SwiftUI has no scroll-wheel input on macOS 14, so the scroll is read where
+//  AppKit has it whole: one local monitor of the app's scroll events
+//  (`NSEvent.addLocalMonitorForEvents`), each event with its scroll phase, its momentum phase and its
 //  precise or line delta. A **scroll session** runs from the first event to the end of its
 //  momentum (or to 0.1 s after its scroll phase ends with no momentum after it, or 0.2 s after
 //  the last of a plain wheel's clicks, which have no phases; momentum with no scroll phase
 //  before it starts a session of its own; 0.5 s after any other event whose end never comes, and at
 //  a new gesture's start, 2026-11-05), and goes to the one registered
-//  view under the pointer — the pointer as UIKit's own hover has it, in the window's points —
+//  view under the pointer — the event's own place in its window, against the view's (`WindowPlace`) —
 //  where nothing is presented over it and no other scroll view is on top (the side panel keeps
-//  its own scrolling: the monitor consumes only what a row of cards takes, `MacWheelRow.swift`). If the monitor cannot be made, the
-//  old scroll-type pan recogniser is used instead.
+//  its own scrolling: the monitor consumes only what a strip in the column takes, `MacWheelRow.swift`).
 //
 //  The view tells its owner the session's vertical travel since it began, in the window's
 //  points (a line of a plain wheel is 24 of them), and where the pointer is in the view's own
 //  space; the owner turns it into a zoom (`DevelopCanvas`, the crop page, the film-edge flow,
 //  the Light Table). A trackpad's pinch is not a scroll: it stays the window's pinch.
-//  Mac only, `#if targetEnvironment(macCatalyst)`: PAGES.md.
 
-import ObjectiveC
 import SwiftUI
-import UIKit
+import AppKit
 
-struct MacScrollZoom: UIViewRepresentable {
+struct MacScrollZoom: NSViewRepresentable {
     enum Phase { case began, changed, ended }
+    /// Where this view is in its window (`windowPlace`).
+    let place: WindowPlace
     /// (phase, vertical travel since it began in points — positive is a wheel rolled away
     /// from the user, or two fingers pushed up with "natural" scrolling off —, the pointer).
     var onScroll: (Phase, CGFloat, CGPoint) -> Void
 
-    func makeUIView(context: Context) -> Probe {
+    func makeNSView(context: Context) -> Probe {
         let v = Probe()
-        v.isUserInteractionEnabled = false      // it is never hit: the monitor (or the window's recogniser) does the work
+        v.place = place
         v.onScroll = onScroll
         return v
     }
 
-    func updateUIView(_ v: Probe, context: Context) { v.onScroll = onScroll }
+    func updateNSView(_ v: Probe, context: Context) { v.onScroll = onScroll }
 
-    static func dismantleUIView(_ v: Probe, coordinator: ()) { v.detach() }
+    static func dismantleNSView(_ v: Probe, coordinator: ()) { v.detach() }
 
-    final class Probe: UIView, UIGestureRecognizerDelegate {
+    /// Never hit: the monitor does the work.
+    final class Probe: NSView {
+        var place: WindowPlace?
         var onScroll: ((Phase, CGFloat, CGPoint) -> Void)?
-        private var recognizer: UIPanGestureRecognizer?
-        private weak var host: UIView?
 
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
             detach()
-            guard let window else { return }
-            if MacScrollMonitor.shared.start(in: window) {
-                MacScrollMonitor.shared.register(self, accepts: { [weak self] p in self?.takes(p) ?? false }) { [weak self] phase, dy, p in
-                    self?.onScroll?(phase, dy, p)
-                }
-                return
-            }
-            // No monitor: the scroll phase alone, through UIKit.
-            let r = UIPanGestureRecognizer(target: self, action: #selector(scrolled(_:)))
-            r.allowedScrollTypesMask = .all          // the wheel's clicks and the trackpad's glide
-            r.allowedTouchTypes = []                 // no finger and no click: those are the picture's
-            r.cancelsTouchesInView = false
-            r.delaysTouchesBegan = false
-            r.delaysTouchesEnded = false
-            r.delegate = self
-            window.addGestureRecognizer(r)
-            recognizer = r
-            host = window
+            guard window != nil, let place else { return }
+            MacScrollMonitor.shared.install()
+            MacScrollMonitor.shared.register(self, place: place) { [weak self] phase, dy, p in self?.onScroll?(phase, dy, p) }
         }
 
-        func detach() {
-            MacScrollMonitor.shared.unregister(self)
-            if let recognizer { host?.removeGestureRecognizer(recognizer) }
-            recognizer = nil
-        }
-
-        /// Only over this view, only while it is shown, and only with nothing presented over it.
-        func takes(_ p: CGPoint) -> Bool {
-            guard let w = window, !isHiddenOrUnder, bounds.contains(p) else { return false }
-            // Something drawn over this point in the same window (a menu, a cover) takes it.
-            let top = w.hitTest(convert(p, to: w), with: nil)
-            if let top, let scroll = sequence(first: top, next: { $0.superview }).first(where: { $0 is UIScrollView }),
-               !scroll.isDescendant(of: self), !self.isDescendant(of: scroll) {
-                return false
-            }
-            return true
-        }
-
-        override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {   // also the delegate's
-            takes(g.location(in: self))
-        }
-
-        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
-
-        private var isHiddenOrUnder: Bool {
-            var v: UIView? = self
-            while let u = v { if u.isHidden || u.alpha < 0.01 { return true }; v = u.superview }
-            var r: UIResponder? = self
-            while let n = r { if let vc = n as? UIViewController { return vc.presentedViewController != nil }; r = n.next }
-            return false
-        }
-
-        @objc private func scrolled(_ g: UIPanGestureRecognizer) {
-            let p = g.location(in: self)
-            let dy = g.translation(in: self).y
-            #if DEBUG
-            if MacScrollZoom.logs { NSLog("macscroll pan %@ dy %.1f at %.0f,%.0f", MacScrollZoom.name(g.state), dy, p.x, p.y) }
-            #endif
-            switch g.state {
-            case .began: onScroll?(.began, dy, p)
-            case .changed: onScroll?(.changed, dy, p)
-            case .ended, .cancelled, .failed: onScroll?(.ended, dy, p)
-            default: break
-            }
-        }
+        func detach() { MacScrollMonitor.shared.unregister(self) }
     }
 }
 
@@ -132,22 +66,25 @@ final class MacScrollMonitor {
 
     typealias Handler = (MacScrollZoom.Phase, CGFloat, CGPoint) -> Void
     struct Entry {
-        weak var view: UIView?
+        weak var view: NSView?
+        /// Where SwiftUI has the view, for one on a page; nil for one that stands in the window's own points.
+        weak var place: WindowPlace?
+        /// The view's window; a point of it (y down) in the view's own points; whether the view takes that point.
+        let window: () -> NSWindow?
+        let local: (CGPoint) -> CGPoint
         let accepts: (CGPoint) -> Bool
         let handler: Handler
     }
     fileprivate(set) var entries: [Entry] = []
-    private var monitor: AnyObject?
-    private var failed = false
-    /// The pointer, per window, in that window's points (UIKit's hover).
-    fileprivate var pointer: [ObjectIdentifier: CGPoint] = [:]
-    fileprivate weak var pointerWindow: UIWindow?
-    private var hovered: Set<ObjectIdentifier> = []
+    private var monitor: Any?
+    /// The pointer as the last scroll event had it: its window, and the place in it (y down).
+    fileprivate weak var pointerWindow: NSWindow?
+    fileprivate var pointer: CGPoint?
 
     /// The session under way: its view, its travel, and whether it has begun for the view.
     private struct Session {
         let entry: Entry
-        let window: UIWindow
+        let window: NSWindow
         var travel: CGFloat = 0
         var momentum = false
     }
@@ -158,127 +95,89 @@ final class MacScrollMonitor {
     /// A line of a wheel with no precise deltas, in window points: one click is about ×1.15.
     static let pointsPerLine: CGFloat = 24
 
-    /// Makes the monitor once (and the hover on `window`); false when AppKit's monitor cannot be had.
-    func start(in window: UIWindow) -> Bool {
-        watchPointer(in: window)
-        return install()
-    }
-
-    /// UIKit's hover on `window`, once: where the pointer is, in its points.
-    fileprivate func watchPointer(in window: UIWindow) {
-        let id = ObjectIdentifier(window)
-        guard !hovered.contains(id) else { return }
-        hovered.insert(id)
-        let hover = UIHoverGestureRecognizer(target: self, action: #selector(hovering(_:)))
-        hover.cancelsTouchesInView = false
-        window.addGestureRecognizer(hover)
-    }
-
-    /// The monitor, made once; false when AppKit's monitor cannot be had.
-    func install() -> Bool {
+    /// The monitor, made once.
+    @discardableResult func install() -> Bool {
         if monitor != nil { return true }
-        if failed { return false }
-        guard let cls: AnyClass = NSClassFromString("NSEvent"),
-              let method = class_getClassMethod(cls, NSSelectorFromString("addLocalMonitorForEventsMatchingMask:handler:")) else {
-            failed = true
-            return false
-        }
-        typealias Add = @convention(c) (AnyClass, Selector, UInt64, @escaping @convention(block) (AnyObject) -> AnyObject?) -> AnyObject?
-        let add = unsafeBitCast(method_getImplementation(method), to: Add.self)
-        let block: @convention(block) (AnyObject) -> AnyObject? = { event in
-            // Never consumed, so a scroll view under the pointer still scrolls — but for a row of cards
-            // moved by it (`MacWheelRows`, 2026-10-24), whose column must not scroll with it.
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+            // Never consumed, so a scroll view under the pointer still scrolls — but for a strip moved by it
+            // (`MacNestedScrolls`), whose column must not scroll with it.
             let taken = MainActor.assumeIsolated { MacScrollMonitor.shared.scrolled(event) }
             return taken ? nil : event
         }
-        monitor = add(cls, NSSelectorFromString("addLocalMonitorForEventsMatchingMask:handler:"), 1 << 22, block)   // NSEventMaskScrollWheel
-        if monitor == nil { failed = true }
         return monitor != nil
     }
 
-    func register(_ view: UIView, accepts: @escaping (CGPoint) -> Bool, handler: @escaping Handler) {
-        entries.removeAll { $0.view == nil || $0.view === view }
-        entries.append(Entry(view: view, accepts: accepts, handler: handler))
+    /// A view on a page, its place SwiftUI's (`windowPlace`): it takes a scroll wherever it is under the pointer.
+    func register(_ view: NSView, place: WindowPlace, handler: @escaping Handler) {
+        add(Entry(view: view, place: place, window: { [weak place] in place?.window }, local: { [weak place] p in place?.local(p) ?? p },
+                  accepts: { [weak view, weak place] p in
+                      guard let view, let place, place.takes(p), !Self.unseen(view), let window = place.window else { return false }
+                      // Another scroll view drawn over this point in the same window (a card, a list) takes it.
+                      if let scroll = Self.scrollView(at: p, in: window), !scroll.isDescendant(of: view), !view.isDescendant(of: scroll) { return false }
+                      return true
+                  }, handler: handler))
     }
 
-    func unregister(_ view: UIView) {
+    /// A view that stands in the window's own points, under no interface scale (the Light Table's): `accepts` and
+    /// `handler` are told the pointer in the view's own points.
+    func register(_ view: NSView, accepts: @escaping (CGPoint) -> Bool, handler: @escaping Handler) {
+        let local: (CGPoint) -> CGPoint = { [weak view] p in
+            guard let view, let content = view.window?.contentView else { return p }
+            return view.convert(Self.contentPoint(p, in: content), from: content)
+        }
+        add(Entry(view: view, place: nil, window: { [weak view] in view?.window }, local: local, accepts: { accepts(local($0)) }, handler: handler))
+    }
+
+    private func add(_ entry: Entry) {
+        entries.removeAll { $0.view == nil || $0.view === entry.view }
+        entries.append(entry)
+    }
+
+    func unregister(_ view: NSView) {
         entries.removeAll { $0.view == nil || $0.view === view }
         if let s = session, s.entry.view == nil || s.entry.view === view { session = nil; ending?.cancel() }
     }
 
-    @objc private func hovering(_ g: UIHoverGestureRecognizer) {
-        guard let w = g.view as? UIWindow else { return }
-        pointer[ObjectIdentifier(w)] = g.location(in: w)
-        pointerWindow = w
-    }
+    /// Whether a strip or its column took the event, from over a strip that scrolls up and down inside it
+    /// (`MacNestedScrolls`): it is then theirs alone.
+    private func scrolled(_ event: NSEvent) -> Bool {
+        // An event posted to the process carries no window: the pointer stays where it was put (`debugAim`).
+        if let window = event.window, let at = MacPointer.place(of: event) { pointerWindow = window; pointer = at }
+        if let window = pointerWindow, let at = pointer, MacNestedScrolls.shared.take(event, window: window, at: at) { return true }
 
-    // NSEventPhase
-    private static let began: UInt = 1, changed: UInt = 4, ended: UInt = 8, cancelled: UInt = 16, mayBegin: UInt = 32
-
-    /// Whether a row of cards took the event (`MacWheelRows`), which is then the row's alone — or the column did, from
-    /// over a strip that scrolls up and down inside it (`MacNestedScrolls`).
-    private func scrolled(_ event: AnyObject) -> Bool {
-        let e = event as? NSObject
-        for entry in entries { if let w = entry.view?.window { watchPointer(in: w) } }
-        // Where the event is, from AppKit, for a window whose hover has not yet seen the pointer:
-        // the window's content fills its frame (the title bar is drawn over it), y runs upward.
-        if let w = entries.lazy.compactMap({ $0.view?.window }).first(where: { self.pointer[ObjectIdentifier($0)] == nil }),
-           let at = (e?.value(forKey: "locationInWindow") as? NSValue)?.cgPointValue,
-           let frame = ((e?.value(forKey: "window") as? NSObject)?.value(forKey: "frame") as? NSValue)?.cgRectValue, frame.width > 0 {
-            let k = w.bounds.width / frame.width
-            pointer[ObjectIdentifier(w)] = CGPoint(x: at.x * k, y: (frame.height - at.y) * k)
-            if pointerWindow == nil { pointerWindow = w }
-        }
-        if let w = pointerWindow, let at = pointer[ObjectIdentifier(w)], MacWheelRows.shared.take(event, window: w, at: at) {
-            return true
-        }
-        // …or a strip's or the column's, from over a strip that scrolls inside the column (`MacNestedScrolls`), at the
-        // event's own place in the window where it has one (round 4, 2026-11-16: the hover's last place can be stale).
-        if let w = pointerWindow, let at = Self.place(of: e, in: w) ?? pointer[ObjectIdentifier(w)],
-           MacNestedScrolls.shared.take(event, window: w, at: at) {
-            return true
-        }
-        let phase = (e?.value(forKey: "phase") as? NSNumber)?.uintValue ?? 0
-        let momentum = (e?.value(forKey: "momentumPhase") as? NSNumber)?.uintValue ?? 0
-        let delta = CGFloat((e?.value(forKey: "scrollingDeltaY") as? NSNumber)?.doubleValue ?? 0)
-        let precise = (e?.value(forKey: "hasPreciseScrollingDeltas") as? NSNumber)?.boolValue ?? false
-        // AppKit's points are larger than the window's: "scaled Catalyst mode" draws the window at 0.77.
-        var scale: CGFloat = 1 / 0.77
-        if let window = pointerWindow,
-           let frame = ((e?.value(forKey: "window") as? NSObject)?.value(forKey: "frame") as? NSValue)?.cgRectValue, frame.width > 0 {
-            scale = window.bounds.width / frame.width
-        }
-        let step = precise ? delta * scale : delta * Self.pointsPerLine
+        let phase = event.phase, momentum = event.momentumPhase, delta = event.scrollingDeltaY
+        let precise = event.hasPreciseScrollingDeltas
+        let step = precise ? delta : delta * Self.pointsPerLine
         #if DEBUG
         if MacScrollZoom.logs {
-            NSLog("macscroll event phase %lu momentum %lu delta %.2f precise %d -> %.1f", phase, momentum, delta, precise ? 1 : 0, step)
+            NSLog("macscroll event phase %lu momentum %lu delta %.2f precise %d -> %.1f", phase.rawValue, momentum.rawValue, delta, precise ? 1 : 0, step)
         }
         #endif
-        if phase == Self.mayBegin { return false }                  // fingers resting on a trackpad: nothing yet
+        if phase == .mayBegin { return false }                      // fingers resting on a trackpad: nothing yet
 
-        if phase == Self.ended || phase == Self.cancelled { lastPhaseEnd = Date() }
+        if phase == .ended || phase == .cancelled { lastPhaseEnd = Date() }
         // A new gesture while the last is still open (its end never came): the last is ended first.
-        if session != nil, phase == Self.began { finish() }
+        if session != nil, phase == .began { finish() }
         if session == nil {
             // A momentum tail of a scroll that began elsewhere (over the side panel, or given away)
             // starts nothing; momentum with no scroll before it (a mouse's smooth scrolling) does.
-            let tail = momentum != 0 && (momentum != Self.began || Date().timeIntervalSince(lastPhaseEnd) < 0.3)
-            guard !tail, step != 0 || phase == Self.began, let s = begin() else { return false }
+            let tail = !momentum.isEmpty && (momentum != .began || Date().timeIntervalSince(lastPhaseEnd) < 0.3)
+            guard !tail, step != 0 || phase == .began, let s = begin() else { return false }
             session = s
             session?.travel = step
             deliver(.began)
         } else {
             session?.travel += step
-            if momentum != 0 { session?.momentum = true }
+            if !momentum.isEmpty { session?.momentum = true }
             if step != 0 { deliver(.changed) }
         }
 
         ending?.cancel()
-        if momentum == Self.ended || momentum == Self.cancelled || phase == Self.cancelled {
+        if momentum == .ended || momentum == .cancelled || phase == .cancelled {
             finish()
-        } else if phase == Self.ended {
+        } else if phase == .ended {
             schedule(after: 0.1)                                    // momentum may follow
-        } else if phase == 0 && momentum == 0 {
+        } else if phase.isEmpty && momentum.isEmpty {
             schedule(after: 0.2)                                    // a plain wheel: no phases, ends when it rests
         } else {
             // A stream whose end never comes (a smooth-scrolling mouse utility, an event lost): it ends when
@@ -288,30 +187,20 @@ final class MacScrollMonitor {
         return false
     }
 
-    /// Where `event` is in `window`'s points, from AppKit (its window's content fills its frame, y runs up), when it is
-    /// that window's event.
-    static func place(of e: NSObject?, in window: UIWindow) -> CGPoint? {
-        guard let e, let at = (e.value(forKey: "locationInWindow") as? NSValue)?.cgPointValue,
-              let frame = ((e.value(forKey: "window") as? NSObject)?.value(forKey: "frame") as? NSValue)?.cgRectValue, frame.width > 0,
-              abs(frame.width / max(frame.height, 1) - window.bounds.width / max(window.bounds.height, 1)) < 0.03 else { return nil }
-        let k = window.bounds.width / frame.width
-        return CGPoint(x: at.x * k, y: (frame.height - at.y) * k)
-    }
-
     private func begin() -> Session? {
-        guard let window = pointerWindow, let at = pointer[ObjectIdentifier(window)] else { return nil }
+        guard let window = pointerWindow, let at = pointer else { return nil }
         entries.removeAll { $0.view == nil }
-        for entry in entries.reversed() {
-            guard let view = entry.view, view.window === window else { continue }
-            if entry.accepts(window.convert(at, to: view)) { return Session(entry: entry, window: window) }
+        for entry in entries.reversed() where entry.window() === window {
+            if entry.accepts(at) { return Session(entry: entry, window: window) }
         }
         return nil
     }
 
     private func deliver(_ phase: MacScrollZoom.Phase) {
-        guard let s = session, let view = s.entry.view else { session = nil; return }
-        let at = pointer[ObjectIdentifier(s.window)].map { s.window.convert($0, to: view) } ?? CGPoint(x: view.bounds.midX, y: view.bounds.midY)
-        s.entry.handler(phase, s.travel, at)
+        guard let s = session, s.entry.view != nil else { session = nil; return }
+        // A wheel turned on as the pointer leaves for another window keeps the place it began at.
+        guard let at = pointer else { return }
+        s.entry.handler(phase, s.travel, s.entry.local(at))
     }
 
     private func schedule(after seconds: Double) {
@@ -326,66 +215,77 @@ final class MacScrollMonitor {
         deliver(.ended)
         session = nil
     }
+
+    // MARK: the window under a point
+
+    /// Whether `view` is hidden, or stands in something hidden or faded away.
+    static func unseen(_ view: NSView) -> Bool {
+        if view.isHiddenOrHasHiddenAncestor { return true }
+        var v: NSView? = view
+        while let u = v { if u.alphaValue < 0.01 { return true }; v = u.superview }
+        return false
+    }
+
+    /// The innermost scroll view AppKit finds at `p` (y down) of `window`'s content.
+    static func scrollView(at p: CGPoint, in window: NSWindow) -> NSScrollView? {
+        guard let content = window.contentView else { return nil }
+        let at = contentPoint(p, in: content)
+        guard let hit = content.hitTest(content.superview.map { content.convert(at, to: $0) } ?? at) else { return nil }
+        return (hit as? NSScrollView) ?? hit.enclosingScrollView
+    }
+
+    /// A point of the window's content with y down, in the content view's own coordinates.
+    private static func contentPoint(_ p: CGPoint, in content: NSView) -> CGPoint {
+        content.isFlipped ? p : CGPoint(x: p.x, y: content.bounds.height - p.y)
+    }
 }
 
 #if DEBUG
 extension MacScrollMonitor {
     /// `--mac-drive`'s `pointer.picture`: the scroll's pointer put at the middle of the picture that takes a
     /// scroll (the last registered view that is shown), for events posted to the process, which carry no
-    /// window and are never hovered.
+    /// window.
     func debugAimAtPicture() {
         for entry in entries.reversed() {
-            guard let view = entry.view, let window = view.window, !view.isHidden else { continue }
-            let mid = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: window)
-            guard entry.accepts(window.convert(mid, to: view)) else { continue }
+            guard let view = entry.view, let window = entry.window(), let content = window.contentView else { continue }
+            let frame = entry.place?.frame ?? { () -> CGRect in
+                let r = view.convert(view.bounds, to: content)
+                return content.isFlipped ? r : CGRect(x: r.minX, y: content.bounds.height - r.maxY, width: r.width, height: r.height)
+            }()
+            let mid = CGPoint(x: frame.midX, y: frame.midY)
+            guard entry.accepts(mid) else { continue }
             debugAim(at: mid, in: window)
             return
         }
         NSLog("macscroll aim: no picture takes a scroll")
     }
 
-    /// The scroll's pointer at `p` in `window`'s points.
-    func debugAim(at p: CGPoint, in window: UIWindow) {
-        watchPointer(in: window)
-        pointer[ObjectIdentifier(window)] = p
+    /// The scroll's pointer at `p` in `window`'s points (y down).
+    func debugAim(at p: CGPoint, in window: NSWindow) {
+        pointer = p
         pointerWindow = window
         NSLog("macscroll aim %.0f,%.0f", p.x, p.y)
-    }
-}
-
-extension MacWheelRows {
-    /// `--mac-drive`'s `pointer.row`: the scroll's pointer on the first card row shown.
-    func debugAimAtRow() {
-        for w in probes {
-            guard let p = w.probe, let window = p.window, let scroll = p.scrollView, scroll.window != nil else { continue }
-            let mid = scroll.convert(CGPoint(x: scroll.bounds.midX, y: scroll.bounds.midY), to: window)
-            NSLog("macscroll row offset %.0f of %.0f", scroll.contentOffset.x, scroll.contentSize.width)
-            MacScrollMonitor.shared.debugAim(at: mid, in: window)
-            return
-        }
-        NSLog("macscroll aim: no row")
     }
 }
 
 extension MacScrollZoom {
     /// `--log-scroll`: every scroll event a picture takes, and the zoom it made, in the log (checks only).
     static let logs = CommandLine.arguments.contains("--log-scroll")
-    static func name(_ s: UIGestureRecognizer.State) -> String {
-        switch s {
-        case .began: "began"
-        case .changed: "changed"
-        case .ended: "ended"
-        case .cancelled: "cancelled"
-        case .failed: "failed"
-        default: "other"
-        }
-    }
 }
 #endif
 
+private struct ScrollZooms: ViewModifier {
+    let onScroll: (MacScrollZoom.Phase, CGFloat, CGPoint) -> Void
+    @State private var place = WindowPlace()
+
+    func body(content: Content) -> some View {
+        content.background(MacScrollZoom(place: place, onScroll: onScroll)).windowPlace(place)
+    }
+}
+
 extension View {
-    /// Mac only: a wheel or a two-finger scroll over this view, as `MacScrollZoom` tells it.
+    /// A wheel or a two-finger scroll over this view, as `MacScrollZoom` tells it.
     func macScrollZoom(_ onScroll: @escaping (MacScrollZoom.Phase, CGFloat, CGPoint) -> Void) -> some View {
-        background(MacScrollZoom(onScroll: onScroll))
+        modifier(ScrollZooms(onScroll: onScroll))
     }
 }

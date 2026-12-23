@@ -1,8 +1,7 @@
 # AGENTS.md — working notes for AI sessions on SpektraLab
 
-> **SpektraLab 2 is the Mac app in `app/SpektraLab`**: a Mac Catalyst app (SwiftUI and UIKit, with
-> AppKit reached through the Objective-C runtime where Catalyst has no API of its own: the scroll
-> wheel, the open and save panels) on this repository's engine, **the SpektraLab engine**
+> **SpektraLab 2 is the Mac app in `app/SpektraLab`**: a native macOS app (SwiftUI, with AppKit where
+> SwiftUI has no API of its own; `app/SpektraLab/NATIVE-MACOS.md` is the rules) on this repository's engine, **the SpektraLab engine**
 > (`engine/`). The 1.x app (`modern_UI/Spektrafilm`, SwiftUI + AppKit) is history: its sources
 > are no longer in the tree, and `modern_UI/` keeps only the assets other platforms read
 > (`modern_UI/README.md`). Where a document describes `modern_UI/Spektrafilm`,
@@ -52,10 +51,10 @@ lives beside it:
 
 ```bash
 # the Mac app (what CI builds, .github/workflows/build.yml)
-app/SpektraLab/tools/build_engine_mac.sh       # the engine for Mac Catalyst + its resources
+app/SpektraLab/tools/build_engine_mac.sh       # the engine's library + its resources
 cd app/SpektraLab && python3 gen_project.py    # the Xcode project, generated from the tree
 xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-    -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/DerivedData build
+    -destination 'platform=macOS' -derivedDataPath build/DerivedData build
 
 # the engine on its own (dylib for the parity harnesses, test drivers)
 engine/build.sh all          # spektralab.metallib + static lib + libspektralab_engine.dylib + test drivers + bundle
@@ -64,8 +63,7 @@ engine/build.sh bundle       # sync resources into modern_UI/…/Resources/engin
 ```
 
 `build_engine_mac.sh` compiles `engine/` exactly as `engine/build.sh` does (the same sources, `-O2`,
-safe-math kernels for macOS 14, the app's floor since 2.4.2) for the Mac Catalyst target, because a Catalyst app cannot link a
-plain macOS object; it leaves `build/engine-macosx/{libspektralab_engine.a, EngineResources/}`, which
+safe-math kernels for macOS 14, the app's floor since 2.4.2) as a static library of both architectures; it leaves `build/engine-macosx/{libspektralab_engine.a, EngineResources/}`, which
 `gen_project.py` links and copies into the app. Build Release as well as Debug before calling a change
 done: a release path that reaches code under `#if DEBUG` compiles in Debug and fails in Release.
 

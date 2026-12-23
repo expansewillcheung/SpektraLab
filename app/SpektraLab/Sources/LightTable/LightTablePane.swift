@@ -43,10 +43,8 @@
 //  layout is kept beside the library's own file (`LightTableStore.beside`); the demo library and the
 //  snapshot harness keep it in memory only.
 
-import ImageIO
 import SwiftUI
-import UIKit
-import UniformTypeIdentifiers
+import AppKit
 
 struct LightTablePane: View {
     @Environment(AppServices.self) private var model
@@ -59,6 +57,8 @@ struct LightTablePane: View {
     @State private var loupeMode = false
     @State private var adding = false
     @State private var sharing = false
+    /// The Share sheet is up (`LightTableExportSheet`).
+    @State private var exporting = false
     @State private var undo: Undo?
 
     /// What Undo puts back, and the line that says what happened, for 6 s.
@@ -75,6 +75,7 @@ struct LightTablePane: View {
             .onAppear(perform: open)
             .onDisappear { table?.close(); MacRailPictures.shared.empty() }
             .onChange(of: model.library.frames) { _, frames in table?.sync(frames) }
+            .sheet(isPresented: $exporting) { exportSheet }
             #if DEBUG
             // `--lighttable-check` times the sheet this page had until 2026-10-24 against the page it has now.
             .sheet(isPresented: $legacySheet) { addSheet }
@@ -132,8 +133,9 @@ struct LightTablePane: View {
 
     // MARK: the table
 
-    /// `inset`: where the table fits inside the view (the Mac's floating panels keep the paper clear of them).
-    @ViewBuilder private func tableArea(inset: LightTableViewport.Insets = .init(top: 10, left: 10, bottom: 10, right: 10)) -> some View {
+    /// `inset`: where the table fits inside the view (the floating panels keep the paper clear of them); `factor`:
+    /// the develop page's points (`MacDevelopPoints`), for what is drawn over the table outside the panels.
+    @ViewBuilder private func tableArea(inset: LightTableViewport.Insets, factor: CGFloat) -> some View {
         if let table {
             ZStack(alignment: .top) {
                 LightTableView(controller: table, inset: inset) { view in
@@ -151,7 +153,7 @@ struct LightTablePane: View {
                 .clipped()
                 if table.model.order.isEmpty {
                     // L1: an empty table offers the Library.
-                    CapsuleButton(title: L("Add from Library"), width: 181) { openAdding() }
+                    MacDevelopPoints(factor: factor) { CapsuleButton(title: L("Add from Library"), width: 181) { openAdding() } }
                         .frame(maxHeight: .infinity)
                         // In the middle of the room the table fits in (the Mac's panels move its insets; the
                         // window's are 10 all round, so nothing moves there).
@@ -162,10 +164,12 @@ struct LightTablePane: View {
                 }
                 if table.turningAngle != nil, let id = table.selected, let it = table.model.item(id) {
                     // L5: the angle while two fingers turn the film, at the top of the view.
-                    Text(Self.angle(it.rot))
-                        .font(Theme.Font.ui(13, .semibold)).monospacedDigit()
-                        .padding(.horizontal, 11).frame(height: 28)
-                        .background(Theme.panel.opacity(0.86), in: Capsule())
+                    MacDevelopPoints(factor: factor) {
+                        Text(Self.angle(it.rot))
+                            .font(Theme.Font.ui(13, .semibold)).monospacedDigit()
+                            .padding(.horizontal, 11).frame(height: 28)
+                            .background(Theme.panel.opacity(0.86), in: Capsule())
+                    }
                         .padding(.top, max(12, inset.top + 2))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -308,6 +312,7 @@ struct LightTablePane: View {
             // The sheet the Mac had until 2026-10-24, shown only by `--lighttable-check` to time it.
             LightTableAddSheet(onTable: Set(table.model.order), room: max(0, LightTable.films - table.model.order.count),
                                layDown: layDown)
+                .frame(width: 560, height: 640)
                 .appEnvironment(model)
                 .presentationCornerRadius(Theme.Metric.sheetRadius)
                 .presentationBackground(Theme.sheet)
@@ -317,6 +322,7 @@ struct LightTablePane: View {
             #else
             LightTableAddSheet(onTable: Set(table.model.order), room: max(0, LightTable.films - table.model.order.count),
                                layDown: layDown)
+                .frame(width: 560, height: 640)
                 .appEnvironment(model)
                 .presentationCornerRadius(Theme.Metric.sheetRadius)
                 .presentationBackground(Theme.sheet)
@@ -334,12 +340,21 @@ struct LightTablePane: View {
 
     // MARK: Share
 
-    /// The share picture drawn offscreen and handed straight to the system's share sheet; the
-    /// picture is let go of once its file is written, the file once the sheet is done.
     private func share() {
-        guard let table, !sharing, count > 0 else { return }
+        guard table != nil, !sharing, count > 0 else { return }
         // Poster or Contact Sheet, then the system's sheet (LightTableExportSheet.swift).
-        LightTableExportPresenter.present(table)
+        exporting = true
+    }
+
+    @ViewBuilder private var exportSheet: some View {
+        if let table {
+            LightTableExportSheet(table: table, close: { exporting = false })
+                .presentationBackground(Theme.sheet)
+                #if DEBUG
+                .onAppear { MacLightTableCheckHook.exportShown = true }
+                .onDisappear { MacLightTableCheckHook.exportShown = false }
+                #endif
+        }
     }
 
     // MARK: VoiceOver
@@ -352,9 +367,9 @@ struct LightTablePane: View {
         return (label, value)
     }
 
-    private func filmActions(_ id: UUID, in table: LightTableController) -> [UIAccessibilityCustomAction] {
-        func action(_ name: String, _ run: @escaping () -> Void) -> UIAccessibilityCustomAction {
-            UIAccessibilityCustomAction(name: name) { _ in run(); return true }
+    private func filmActions(_ id: UUID, in table: LightTableController) -> [NSAccessibilityCustomAction] {
+        func action(_ name: String, _ run: @escaping () -> Void) -> NSAccessibilityCustomAction {
+            NSAccessibilityCustomAction(name: name) { run(); return true }
         }
         let step = 5.0
         return [
@@ -420,7 +435,7 @@ struct LightTablePane: View {
             let inset = LightTableViewport.Insets(top: Double(top + band) + 10, left: 10, bottom: 10,
                                                   right: railShown ? Double(MacLightTableRail.width + 2 * gap) : 10)
             ZStack(alignment: .topLeading) {
-                tableArea(inset: inset)
+                tableArea(inset: inset, factor: f)
                     .frame(width: whole.width, height: whole.height)
                 if let table {
                     MacLightTableFloatRow(spacing: gap) {
@@ -449,7 +464,7 @@ struct LightTablePane: View {
         .ignoresSafeArea()
         .background(Theme.background.ignoresSafeArea())
         .foregroundStyle(Theme.text)
-        .background { if !adding && router.path.last == .lightTable && router.cover == nil && router.sheets.isEmpty { macKeys } }
+        .background { if !adding && !exporting && router.path.last == .lightTable && router.cover == nil && router.sheets.isEmpty { macKeys } }
         .overlay {
             if adding, let table {
                 // Over the whole window, drawn and gone in the pass that sets `adding`: no presentation.
@@ -579,6 +594,7 @@ struct LightTablePane: View {
             adding: { adding },
             setAdding: { adding = $0 },
             setLegacySheet: { legacySheet = $0 },
+            setExporting: { exporting = $0 },
             undoShown: { undo != nil },
             status: { table.map { statusParts($0) } ?? [] })
     }
@@ -633,32 +649,6 @@ struct LightTablePane: View {
     static func isSquare(_ rot: Double) -> Bool { angle(rot) == "0°" }
 }
 
-/// The share picture as a file the system's share sheet can take, and the sheet itself.
-@MainActor
-enum LightTableSharing {
-    /// The picture written as a JPEG in its own colour space (Display P3), in the temporary folder.
-    static func write(_ image: CGImage) -> URL? {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("SpektraLab-Light-Table.jpg")
-        try? FileManager.default.removeItem(at: url)
-        guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
-        return CGImageDestinationFinalize(dest) ? url : nil
-    }
-
-    /// Apple's share sheet over whatever is in front, with the file; the file goes when it closes.
-    static func present(_ url: URL) {
-        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: url) }
-        let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows).first { $0.isKeyWindow }
-        var top = window?.rootViewController
-        while let next = top?.presentedViewController { top = next }
-        guard let top else { return }
-        sheet.popoverPresentationController?.sourceView = top.view
-        top.present(sheet, animated: true)
-    }
-}
-
 #if DEBUG
 /// The table the page has open, for a debug build's check (`--render-check`, Sources/Mac/Render).
 @MainActor
@@ -679,10 +669,13 @@ enum MacLightTableCheckHook {
         var adding: () -> Bool
         var setAdding: (Bool) -> Void
         var setLegacySheet: (Bool) -> Void
+        var setExporting: (Bool) -> Void
         var undoShown: () -> Bool
         var status: () -> [String]
     }
     static var page: Page?
+    /// The Share sheet is on the screen.
+    static var exportShown = false
     /// When the sheet the Mac had until 2026-10-24 appeared and went.
     static var legacyShownAt: ContinuousClock.Instant?
     static var legacyGoneAt: ContinuousClock.Instant?

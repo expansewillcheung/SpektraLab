@@ -20,7 +20,7 @@ enum CullFaceGroups {
 
     static var isAvailable: Bool {
         #if canImport(MediaIntelligence)
-        if #available(iOS 27.0, macOS 27.0, *) { return true }
+        if #available(macOS 27.0, *) { return true }
         #endif
         return false
     }
@@ -29,7 +29,7 @@ enum CullFaceGroups {
     /// again, whose faces the gallery must look at anew. Throws where the system cannot.
     static func groups(_ faces: [String: [CullFaceRef]], fresh: Set<String>, progress: @escaping @Sendable (Int, Int) -> Void) async throws -> [[UUID]] {
         #if canImport(MediaIntelligence)
-        if #available(iOS 27.0, macOS 27.0, *) {
+        if #available(macOS 27.0, *) {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let analyzer = try FaceGroupAnalyzer(workingDirectory: folder)
             let keys = Dictionary(uniqueKeysWithValues: faces.keys.map { (MediaIntelligenceImageAsset.ID($0), $0) })
@@ -96,7 +96,7 @@ enum CullFaceGroups {
     /// The system's own data about people, gone from the disk.
     static func purge() async {
         #if canImport(MediaIntelligence)
-        if #available(iOS 27.0, macOS 27.0, *), FileManager.default.fileExists(atPath: folder.path) {
+        if #available(macOS 27.0, *), FileManager.default.fileExists(atPath: folder.path) {
             do { try await FaceGroupAnalyzer.purge(workingDirectory: folder) } catch {
                 Log.warn(.library, "culling: the face gallery was not purged", ["error": Log.words(error)])
             }

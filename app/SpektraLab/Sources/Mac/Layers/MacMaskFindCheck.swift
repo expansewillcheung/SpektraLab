@@ -5,7 +5,7 @@
 //
 //  **How far it reaches.** A find goes through what the buttons call (`MaskFinding.find`, `.openPeople`,
 //  `.choosePerson`, `.findAgain`, `.keepAsIs`), with Apple's Vision on this Mac on the frame's own file — a RAW's
-//  decode, with and without lens correction — so the request inside the Catalyst process, the rendition, the file, the
+//  decode, with and without lens correction — so the request inside the app's process, the rendition, the file, the
 //  layer act and its step are the app's. The popovers are opened by their own state (`MaskTools.combineOpen`,
 //  `.refineOpen`, `MaskFinding.peopleOpen`) and captured from the window server; their rows call the functions above.
 //  Clone Variant is pressed in the Image menu, as a person does. On A (the RAW) and B (`plain_bund.jpg`, a person):
@@ -40,7 +40,7 @@
 import CoreGraphics
 import CryptoKit
 import Foundation
-import UIKit
+import AppKit
 import Vision
 
 @MainActor

@@ -17,7 +17,7 @@
 
 import ImageIO
 import SwiftUI
-import UIKit
+import AppKit
 import UniformTypeIdentifiers
 
 /// A RAW's embedded preview is its camera's own JPEG, made in the camera's picture style: a camera set
@@ -69,7 +69,7 @@ enum RawPreviewColour {
 final class ThumbnailStore: @unchecked Sendable {
     static let shared = ThumbnailStore()
 
-    private let cache = NSCache<NSString, UIImage>()
+    private let cache = NSCache<NSString, FrameImage>()
     private let queue = DispatchQueue(label: "com.spektralab.thumbnails", qos: .userInitiated, attributes: .concurrent)
     /// The sizes each picture has been made at, so one of them can stand in
     /// while another is decoded (`cachedAny`). The cache may have dropped any
@@ -114,7 +114,7 @@ final class ThumbnailStore: @unchecked Sendable {
     /// first: something to draw at once while the size wanted is decoded. A
     /// page that changes the size it asks for — a pinch, a new cut — would
     /// otherwise show its ground for the length of a decode.
-    func cachedAny(_ picture: PictureRef) -> UIImage? {
+    func cachedAny(_ picture: PictureRef) -> FrameImage? {
         if case .rendered(let id) = picture { return RenderedPictures.shared.image(id) }
         lock.lock()
         let known = sizes[Self.name(picture)] ?? []
@@ -127,13 +127,13 @@ final class ThumbnailStore: @unchecked Sendable {
 
     /// A picture already in the cache, without waiting. A develop held in
     /// memory is served as it is, at its own size: it is already a picture.
-    func cached(_ picture: PictureRef, maxPixel: Int) -> UIImage? {
+    func cached(_ picture: PictureRef, maxPixel: Int) -> FrameImage? {
         if case .rendered(let id) = picture { return RenderedPictures.shared.image(id) }
         return cache.object(forKey: Self.key(picture, maxPixel))
     }
 
     /// The picture with its long edge at `maxPixel` pixels at most.
-    func image(_ picture: PictureRef, maxPixel: Int) async -> UIImage? {
+    func image(_ picture: PictureRef, maxPixel: Int) async -> FrameImage? {
         if let hit = cached(picture, maxPixel: maxPixel) { return hit }
         return await withCheckedContinuation { continuation in
             queue.async { continuation.resume(returning: self.load(picture, maxPixel: maxPixel)) }
@@ -142,7 +142,7 @@ final class ThumbnailStore: @unchecked Sendable {
 
     /// The same, on the calling thread. The snapshot harness uses it, so a page
     /// is complete when it is captured; a page never should.
-    func load(_ picture: PictureRef, maxPixel: Int) -> UIImage? {
+    func load(_ picture: PictureRef, maxPixel: Int) -> FrameImage? {
         if case .rendered(let id) = picture { return RenderedPictures.shared.image(id) }
         let key = Self.key(picture, maxPixel)
         if let hit = cache.object(forKey: key) { return hit }
@@ -180,7 +180,7 @@ final class ThumbnailStore: @unchecked Sendable {
                 }
             }
             guard let cg = made else { return nil }
-            let image = UIImage(cgImage: cg)
+            let image = FrameImage(cgImage: cg)
             cache.setObject(image, forKey: key, cost: cg.bytesPerRow * cg.height)
             lock.lock()
             sizes[Self.name(picture), default: []].insert(maxPixel)
@@ -207,15 +207,15 @@ final class ThumbnailStore: @unchecked Sendable {
 final class RenderedPictures: @unchecked Sendable {
     static let shared = RenderedPictures()
     private let lock = NSLock()
-    private var images: [UUID: UIImage] = [:]
+    private var images: [UUID: FrameImage] = [:]
 
-    func put(_ image: UIImage) -> PictureRef {
+    func put(_ image: FrameImage) -> PictureRef {
         let id = UUID()
         lock.lock(); images[id] = image; lock.unlock()
         return .rendered(id)
     }
 
-    func image(_ id: UUID) -> UIImage? { lock.lock(); defer { lock.unlock() }; return images[id] }
+    func image(_ id: UUID) -> FrameImage? { lock.lock(); defer { lock.unlock() }; return images[id] }
 
     func remove(_ picture: PictureRef?) {
         guard case .rendered(let id)? = picture else { return }
@@ -246,7 +246,7 @@ struct FramePicture: View {
     /// The develop page's canvas draws this one (`TransitionMarks.drew`), not the browser's cells.
     @Environment(\.pageCanvas) private var pageCanvas
     #endif
-    @State private var image: UIImage?
+    @State private var image: FrameImage?
 
     private var maxPixel: Int? { PictureLoading.maxPixel(points: pointSize, scale: scale) }
 
@@ -260,7 +260,7 @@ struct FramePicture: View {
                 if hdrLook != nil, shown.imageOrientation == .up, let cg = shown.cgImage {
                     HDRImage(image: GamutProof.shared.proofed(cg, gamutProof), contentMode: contentMode)
                 } else {
-                    Image(uiImage: GamutProof.shared.proofed(shown, gamutProof)).resizable().aspectRatio(contentMode: contentMode)
+                    Image(frame: GamutProof.shared.proofed(shown, gamutProof)).resizable().aspectRatio(contentMode: contentMode)
                 }
             }
         }

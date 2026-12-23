@@ -30,7 +30,7 @@ else need "numpy, in build/tests-venv" "it is fetched from PyPI: check the netwo
 count=$(spk_raws | wc -l | tr -d ' ')
 if [[ "$count" -ge 4 ]]; then ok "$count RAW files in $(spk_raw_folder)"
 else need "RAW files in $(spk_raw_folder) ($count found, four needed)" "git checkout -- curated_RAW_test (see its README.md)"; fi
-if [[ -d "$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app" ]]; then ok "the Debug app is built"
+if [[ -d "$here/build/DerivedData/Build/Products/Debug/SpektraLab.app" ]]; then ok "the Debug app is built"
 else echo "note     the Debug app is not built yet: ./run.sh builds and opens it (the in-app checks run that build)"; fi
 echo
 if [[ $bad -eq 0 ]]; then echo "Ready. Next: ./run.sh to build and open the app, then python3 tools/gate.py full"

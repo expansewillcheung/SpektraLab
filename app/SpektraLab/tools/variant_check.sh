@@ -29,7 +29,7 @@
 # Exit 0 when the three runs pass; each writes report.json under --out.
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-out="$here/build/variant-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"; keep=0
+out="$here/build/variant-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"; keep=0
 raw=""; schema="$here/tools/fixtures/capture_one_16_8_schema.sql"; keys=0; menus=0
 while [[ $# -gt 0 ]]; do
   case "$1" in

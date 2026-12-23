@@ -1,4 +1,4 @@
-//  LightTableMacMath.swift — the Mac's Light Table arithmetic, with no UIKit (2026-10-24).
+//  LightTableMacMath.swift — the Mac's Light Table arithmetic, with no AppKit (2026-10-24).
 //
 //  Two things the Mac page needs that a test can hold without a window or a GPU
 //  (`tools/lighttable_selftest.swift`):
@@ -6,8 +6,8 @@
 //  - **Actual Size from the display's own size** (`MacActualSize`), the way Xcode's Simulator does its
 //    *Physical Size*: the display says its size in millimetres (`CGDisplayScreenSize`, from its EDID) and
 //    its mode says its size in points (`CGDisplayModeGetWidth`), so a Mac point is so many millimetres on
-//    this display whatever its scaled resolution ("looks like 1,512 × 982" or "more space"); the window
-//    under "scaled Catalyst mode" draws a scene point at 0.77 of a Mac point. Scene points a millimetre =
+//    this display whatever its scaled resolution ("looks like 1,512 × 982" or "more space"). A point of the
+//    window ("scene point") is a Mac point; where one is drawn at another size, points a millimetre =
 //    (mode points ÷ panel millimetres) ÷ Mac points a scene point. Read along the panel's long side, the
 //    side whose millimetres the EDID rounds least. **A display that does not know its size has no 1:1**
 //    (a projector, a capture card, an EDID of 0 mm, axes that disagree by more than 5 %): as on the window,
@@ -31,9 +31,9 @@ struct MacDisplayReading: Equatable, Sendable {
     /// The display mode, in Mac points (`CGDisplayModeGetWidth`/`Height`) and in its backing store's pixels.
     var points: CGSize
     var pixels: CGSize
-    /// The window's Mac points per scene point: 0.77 under "scaled Catalyst mode", measured from the window.
+    /// The window's Mac points per scene point: 1 (0.77 under Mac Catalyst).
     var macPointsPerScenePoint: Double
-    /// The drawable's pixels per scene point (the window's screen scale).
+    /// The drawable's pixels per scene point (the window's backing scale).
     var drawableScale: Double
 }
 

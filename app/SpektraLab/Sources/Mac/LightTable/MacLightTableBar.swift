@@ -262,7 +262,7 @@ struct MacLightTableToolsPanel: View {
                 .frame(height: disc)
                 .contentShape(Rectangle())
             }
-            .menuIndicator(.hidden)
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
             .fixedSize()
             .help(L("Table Size"))
             .accessibilityLabel(L("Table Size"))
@@ -321,7 +321,7 @@ struct MacLightTableToolsPanel: View {
             }
             .contentShape(Circle())
         }
-        .menuIndicator(.hidden)
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
         .fixedSize()
         .disabled(empty && !folded)
         .opacity(empty && !folded ? Theme.disabledOpacity : 1)

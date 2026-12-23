@@ -34,7 +34,7 @@ import Foundation
 import Metal
 import Observation
 import QuartzCore
-import UIKit
+import AppKit
 
 @MainActor
 @Observable
@@ -72,7 +72,7 @@ final class LightTableController {
     @ObservationIgnored private let store: LightTableStore
     @ObservationIgnored let renderer: LightTableRenderer?
     @ObservationIgnored private(set) var textures: LightTableTextures?
-    @ObservationIgnored private var reduce = UIAccessibility.isReduceMotionEnabled
+    @ObservationIgnored private var reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     /// The screen's pixels a point.
     @ObservationIgnored private(set) var scale = 3.0
     @ObservationIgnored private var dirty = true
@@ -174,10 +174,10 @@ final class LightTableController {
         watchMemory()
     }
 
-    /// A memory warning, from UIKit or from the scheduler's own reading (`spkReleaseFullSize`).
+    /// The host short of memory (`MemoryRelease`), or the scheduler's own reading (`spkReleaseFullSize`).
     private func watchMemory() {
         guard memoryWatch == nil else { return }
-        memoryWatch = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil,
+        memoryWatch = NotificationCenter.default.addObserver(forName: .spkMemoryWarning, object: nil,
                                                              queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { _ = self?.memoryWarning() }
         }
@@ -759,13 +759,13 @@ final class LightTableController {
     // MARK: gestures, between their start and end
 
     /// The film under a view point, top first. A film smaller than a finger on the screen (under
-    /// 44 points across) is also hit within a 44-point box about its centre, the pile deciding
+    /// 34 points across) is also hit within a 34-point box about its centre, the pile deciding
     /// where boxes overlap (design/lighttable, "Small films", `lighttable_targets.svg`).
     func film(at p: CGPoint) -> UUID? {
         if let id = model.hit(viewport.toWorld(p), shown: { [shown] id in
             shown[id].map { (CGPoint(x: $0.px, y: $0.py), $0.angle, CGSize(width: $0.sw, height: $0.sh)) }
         }) { return id }
-        let s = viewport.s, half = 22.0
+        let s = viewport.s, half = 17.0
         for id in model.order.reversed() {
             guard let v = shown[id], !v.leaving, min(v.sw, v.sh) * s < 2 * half else { continue }
             let c = viewport.toScreen(CGPoint(x: v.px, y: v.py))
@@ -1035,7 +1035,7 @@ final class LightTableController {
     /// One step of everything towards where it is going (`frame`, `animate`), and the picture to
     /// draw. Nil when nothing has changed since the last one.
     func advance(now: CFTimeInterval = CACurrentMediaTime()) -> (scene: LightTableRenderer.Scene, loupe: LightTableRenderer.Loupe?)? {
-        reduce = UIAccessibility.isReduceMotionEnabled
+        reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let dt = min(0.05, max(0, now - last))
         last = now
         var busy = false
@@ -1247,7 +1247,10 @@ final class LightTableController {
 
     private func say(_ text: String) {
         announcement = text
-        UIAccessibility.post(notification: .announcement, argument: text)
+        guard let app = NSApp else { return }
+        let from: NSResponder = app.mainWindow ?? app
+        NSAccessibility.post(element: from, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
 
     private func setTurn(_ id: UUID, _ rot: Double) { model.setRotation(id, rot) }

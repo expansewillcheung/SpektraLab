@@ -1,13 +1,11 @@
 //  SchedulerSignals.swift — the operating system's half of what the scheduler reads.
 //
-//  RFC-036 §6.2: memory pressure (warning, critical), the memory warning,
-//  thermal state and Low Power Mode. Each is an event that re-plans. The
+//  RFC-036 §6.2: memory pressure (warning, critical), thermal state and Low Power Mode. Each is an event that re-plans. The
 //  frontend's half — the camera, captures in flight, a finger on a control,
-//  the scene's phase — is set by the pages themselves on
+//  the scene, always `.active`: a Mac app works on behind another's window — is set by the pages themselves on
 //  `RenderQueue.frontend`.
 
 import Foundation
-import UIKit
 
 @MainActor
 final class SchedulerSignals {
@@ -34,10 +32,6 @@ final class SchedulerSignals {
         source.resume()
 
         let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
-                                            object: nil, queue: .main) { [weak scheduler] _ in
-            MainActor.assumeIsolated { scheduler?.memoryPressure(.warning) }
-        })
         observers.append(center.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification,
                                             object: nil, queue: .main) { [weak scheduler] _ in
             MainActor.assumeIsolated { scheduler?.frontend.thermal = Self.thermal() }

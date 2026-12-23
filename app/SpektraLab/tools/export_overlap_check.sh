@@ -8,7 +8,7 @@
 # scratch home (tools/check_app.sh). Seconds are printed, not graded. Silent for 600 s: killed and red.
 set -euo pipefail
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-out="$here/build/export-overlap-check"; app="$here/build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app"
+out="$here/build/export-overlap-check"; app="$here/build/DerivedData/Build/Products/Debug/SpektraLab.app"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) out=$2; shift 2 ;;

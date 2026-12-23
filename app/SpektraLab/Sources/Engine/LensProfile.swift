@@ -279,7 +279,7 @@ extension LensProfile {
     """
 
     static let kernel: CIKernel? = {
-        guard #available(iOS 18.0, macCatalyst 18.0, macOS 15.0, *) else { return nil }
+        guard #available(macOS 15.0, *) else { return nil }
         return (try? CIKernel.kernels(withMetalString: source))?.first { $0.name == "spk_lens" }
     }()
 }

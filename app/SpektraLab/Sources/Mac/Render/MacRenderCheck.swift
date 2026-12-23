@@ -35,7 +35,7 @@
 #if DEBUG
 import Foundation
 import ImageIO
-import UIKit
+import AppKit
 
 extension Notification.Name {
     /// A step along the develop page's strip (`DevelopWindowContent`), as ← → are: `object` the step.
@@ -559,7 +559,7 @@ enum MacRenderCheck {
         let before = table.textureFilms
         let footprintBefore = MemoryProbe.footprint()
         let bytesBefore = table.textureBytes.now
-        NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+        NotificationCenter.default.post(name: .spkMemoryWarning, object: nil)
         try? await Task.sleep(for: .seconds(2.5))
         let after = table.textureFilms
         let footprintAfter = MemoryProbe.footprint()

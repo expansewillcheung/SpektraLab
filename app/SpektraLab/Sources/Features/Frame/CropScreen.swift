@@ -418,7 +418,7 @@ private struct CropPage: View {
         // Mac: a wheel or a two-finger scroll zooms the picture under the crop about the pointer
         // (Sources/Mac/MacScrollZoom.swift), as two fingers do about their middle.
         .macScrollZoom { phase, dy, at in scrollZoom(phase, travel: dy, at: at, size: size) }
-        // Mac: ⌘ held over the picture is the ⌘-drag's crosshair (set at each move: UIKit sets its own).
+        // Mac: ⌘ held over the picture is the ⌘-drag's crosshair (set at each move: the views around it set their own).
         .onContinuousHover { phase in
             switch phase {
             case .active:
@@ -948,18 +948,18 @@ private struct CropPage: View {
     /// What is cut and how large it comes out — or, under a film edge, that the film frames it.
     private var macSummary: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                cropTargetSwitch
-                Spacer(minLength: 8)
-                if !heldByFilm {
-                    Text(sizeText).font(Theme.Font.ui(12, .medium)).foregroundStyle(Theme.dim).monospacedDigit()
-                } else if let film {
-                    // The cut the gate makes of the original, as it will develop.
-                    Text(film.cut.text + Fmt.dot + Fmt.megapixels(film.cut.megapixels))
-                        .font(Theme.Font.ui(12, .medium)).foregroundStyle(Theme.dim).monospacedDigit()
+            // Beside the switch where there is room for both, else under it: cut short, a size says nothing.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    cropTargetSwitch
+                    Spacer(minLength: 8)
+                    macCutSize
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    cropTargetSwitch
+                    macCutSize
                 }
             }
-            .lineLimit(1)
             if heldByFilm {
                 Note(L("Film edge on: place the picture under the film's gate. Straighten and perspective still apply."))
                     .fixedSize(horizontal: false, vertical: true)
@@ -967,6 +967,15 @@ private struct CropPage: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
+    }
+
+    @ViewBuilder private var macCutSize: some View {
+        // Under a gate, the cut it makes of the original, as it will develop.
+        let text: String? = heldByFilm ? film.map { $0.cut.text + Fmt.dot + Fmt.megapixels($0.cut.megapixels) } : sizeText
+        if let text {
+            Text(text).font(Theme.Font.ui(12, .medium)).foregroundStyle(Theme.dim).monospacedDigit()
+                .lineLimit(1).fixedSize()
+        }
     }
 
     /// A section's name, as the develop column's (Decode, Effects), with its Reset at the right.

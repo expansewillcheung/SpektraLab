@@ -21,8 +21,8 @@ mkdir -p "$out"
 "$here/tools/build_engine_mac.sh" > "$out/engine-build.log" 2>&1 || { tail -20 "$out/engine-build.log"; exit 1; }
 python3 "$here/gen_project.py" > /dev/null
 xcodebuild -project "$here/SpektraLab.xcodeproj" -scheme SpektraLab -configuration "$config" \
-  -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath "$out/DerivedData" build \
+  -destination 'platform=macOS' -derivedDataPath "$out/DerivedData" build \
   > "$out/app-build.log" 2>&1 || { grep -E "error:" "$out/app-build.log" | sort -u | head -20; exit 1; }
-app="$out/DerivedData/Build/Products/$config-maccatalyst/SpektraLab.app"
+app="$out/DerivedData/Build/Products/$config/SpektraLab.app"
 echo "built $app"
 open -n "$app" --args "$@"

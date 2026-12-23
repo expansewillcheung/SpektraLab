@@ -39,9 +39,7 @@ struct LibraryScreen: View {
         .sheet(isPresented: $changingImport) {
             StockPairPicker(mode: .importBanner) { film, paper in redevelopImport(film: film, paper: paper) }
                 .appEnvironment(model)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.hidden)
-                .presentationCornerRadius(Theme.Metric.sheetRadius)
+                .frame(width: StockPairPicker.sheetSize.width, height: StockPairPicker.sheetSize.height)
                 .presentationBackground(Theme.sheet)
                 .appColorScheme()
         }

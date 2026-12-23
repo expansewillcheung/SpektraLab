@@ -5,6 +5,7 @@
 //  the main actor, page by page, "Counting…" until they are known — and Cancel and Develop N. The strip's part: the
 //  ring, "Developing 37 of 212" and Stop; when it ends, what it came to, and Review for the failures with Try Again.
 
+import AppKit
 import SwiftUI
 
 /// The sheet (`MacLibraryDialogs` presents it while `MacBatchDevelop.shared.asking` is set).
@@ -218,8 +219,8 @@ struct MacBatchDevelopStatus: View {
         let b = MacBatchDevelop.shared
         guard b.showsInStrip else { return 0 }
         let size = Self.size / MacMetric.scale
-        func w(_ s: String, _ weight: UIFont.Weight = .regular) -> CGFloat {
-            ceil((s as NSString).size(withAttributes: [.font: UIFont.monospacedDigitSystemFont(ofSize: size, weight: weight)]).width)
+        func w(_ s: String, _ weight: NSFont.Weight = .regular) -> CGFloat {
+            ceil((s as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)]).width)
         }
         let gap = MacMetric.pt(5)
         if b.isRunning { return MacMetric.pt(10) + gap + w(compact ? b.shortLine : b.line) + gap + w(L("Stop"), .medium) }

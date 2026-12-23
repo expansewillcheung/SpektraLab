@@ -12,7 +12,7 @@
 //  and the rating last of all.
 
 import SwiftUI
-import UIKit
+import AppKit
 
 struct MacInfoStrip: View {
     /// What the strip says of one picture: a library row's, or a frame's name alone where the picture
@@ -101,8 +101,8 @@ struct MacInfoStrip: View {
     }
 
     /// A line's width as the strip draws it.
-    static func textWidth(_ s: String, _ weight: UIFont.Weight = .regular) -> CGFloat {
-        ceil((s as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size / MacMetric.scale, weight: weight)]).width)
+    static func textWidth(_ s: String, _ weight: NSFont.Weight = .regular) -> CGFloat {
+        ceil((s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size / MacMetric.scale, weight: weight)]).width)
     }
 
     /// What fits of one picture's strip, and whether the batch's part is the compact one.
@@ -212,7 +212,7 @@ struct MacInfoStrip: View {
         }
     }
 
-    /// What fits, measured as it is drawn (`UIFont` at the font's size in the page's own points).
+    /// What fits, measured as it is drawn (`NSFont` at the font's size in the page's own points).
     struct Fit {
         var exposure = ""
         var status: String?
@@ -226,8 +226,8 @@ struct MacInfoStrip: View {
         init(image: Item, status line: (text: String, busy: Bool)?, action title: String? = nil, room: CGFloat, gap: CGFloat,
              trailing: CGFloat = 0) {
             let size = MacInfoStrip.size / MacMetric.scale
-            func w(_ s: String, _ weight: UIFont.Weight = .regular) -> CGFloat {
-                ceil((s as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: weight)]).width)
+            func w(_ s: String, _ weight: NSFont.Weight = .regular) -> CGFloat {
+                ceil((s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)]).width)
             }
             let name = w(image.fileName, .medium)
             // Both menus stay present, including a neutral swatch for No Label. Reserve their hit

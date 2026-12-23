@@ -34,7 +34,7 @@
 
 import CoreGraphics
 import Foundation
-import UIKit
+import AppKit
 import os
 #if SPK_ENGINE
 import Metal
@@ -60,7 +60,7 @@ final class EngineRouter {
     var makesPictures: Bool { engine.makesPictures }
 
     /// A develop page's picture has landed.
-    var onCanvas: ((_ frame: UUID, _ image: UIImage, _ stamp: String) -> Void)?
+    var onCanvas: ((_ frame: UUID, _ image: FrameImage, _ stamp: String) -> Void)?
     /// Enable HDR's curve of the session that made a develop page's next picture (`stamp`), or the engine's
     /// refusal: it comes just before that picture (`onCanvas`).
     var onHDRCurve: ((_ frame: UUID, _ answer: HDRSessionCurve.Answer, _ stamp: String) -> Void)?
@@ -1407,7 +1407,7 @@ final class EngineRouter {
 
     /// The develop page's last picture, kept as the frame's develop: written
     /// off the main thread, and reported like any other (`onKept`).
-    func keep(_ image: UIImage, frameID: UUID, stamp: String) {
+    func keep(_ image: FrameImage, frameID: UUID, stamp: String) {
         #if SPK_ENGINE
         guard host != nil, let cg = image.cgImage else { return }
         Task.detached(priority: .utility) { [weak self] in
@@ -1489,7 +1489,7 @@ final class EngineRouter {
     private func landed(_ delivery: EngineHost.Delivery) {
         switch delivery {
         case .canvas(_, let frame, let image, let stamp):
-            onCanvas?(frame, UIImage(cgImage: image), stamp)
+            onCanvas?(frame, FrameImage(cgImage: image), stamp)
         case .kept(_, let frame, let picture):
             onKept?(frame, picture)
         case .asShot(let frame, let temperature, let tint):

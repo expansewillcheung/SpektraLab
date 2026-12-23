@@ -42,7 +42,6 @@ struct MacBrowserSplit<Pane: View>: View {
                             drag = nil
                             browser.saveWidths()
                         })
-                    .hoverEffect(.highlight)
             }
     }
 }

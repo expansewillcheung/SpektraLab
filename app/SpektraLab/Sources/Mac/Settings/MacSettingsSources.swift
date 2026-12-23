@@ -328,7 +328,7 @@ struct MacSettingsSources: View {
                 Image(systemName: "ellipsis.circle").font(MacMetric.font(15)).foregroundStyle(Theme.secondaryText)
                     .frame(width: MacMetric.pt(24), height: MacMetric.pt(22)).contentShape(Rectangle())
             }
-            .menuIndicator(.hidden)
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
             .fixedSize()
             .accessibilityLabel(L("Source Actions"))
             .accessibilityIdentifier("mac.settings.library.more")
@@ -373,7 +373,7 @@ struct MacSettingsSources: View {
     private func showInFinder(_ url: URL) {
         let isPackage = (try? url.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true
             || ["cocatalog", "spkcatalog"].contains(url.pathExtension.lowercased())
-        UIApplication.shared.open(isPackage ? url.deletingLastPathComponent() : url)
+        NSWorkspace.shared.open(isPackage ? url.deletingLastPathComponent() : url)
     }
 
     // MARK: folders linked the window's way
@@ -424,7 +424,7 @@ struct MacSettingsSources: View {
                     Image(systemName: "ellipsis.circle").font(MacMetric.font(15)).foregroundStyle(Theme.secondaryText)
                         .frame(width: MacMetric.pt(24), height: MacMetric.pt(22)).contentShape(Rectangle())
                 }
-                .menuIndicator(.hidden)
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                 .fixedSize()
                 .accessibilityLabel(L("Folder Actions"))
             }

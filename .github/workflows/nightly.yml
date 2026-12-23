@@ -69,7 +69,7 @@ jobs:
           app/SpektraLab/tools/setup_tests.sh
           [ -d "$SPEKTRALAB_REFERENCE_ROOT/src" ] || echo "::warning::no Python reference at $SPEKTRALAB_REFERENCE_ROOT: the parity harnesses will be listed as not run"
 
-      - name: Engine for Mac Catalyst
+      - name: Engine
         run: app/SpektraLab/tools/build_engine_mac.sh
 
       # The in-app checks run the Debug app at build/DerivedData (each script's --app default).
@@ -78,7 +78,7 @@ jobs:
         run: |
           python3 gen_project.py
           xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-            -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/DerivedData build -quiet
+            -destination 'platform=macOS' -derivedDataPath build/DerivedData build -quiet
 
       - name: gate.py full
         working-directory: app/SpektraLab
