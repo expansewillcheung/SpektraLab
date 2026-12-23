@@ -56,9 +56,23 @@ jobs:
         working-directory: app/SpektraLab
         run: |
           mkdir -p build/shots; app=build/DerivedData/Build/Products/Debug/SpektraLab.app
-          open -n "$app" --stdout "$PWD/build/shots/out.log" --stderr "$PWD/build/shots/err.log"; sleep 30
-          screencapture -x build/shots/first-window.png || true
-          pgrep -f "$app/Contents/MacOS/SpektraLab" || { echo "::error::the app did not stay open"; tail -50 build/shots/err.log; exit 1; }
+          open -n "$app" --args --demo home; sleep 25
+          screencapture -x build/shots/screen.png || true
+          pgrep -f "$app/Contents/MacOS/SpektraLab" || { echo "::error::the app did not stay open"; exit 1; }
+          pkill -f "$app/Contents/MacOS/SpektraLab"; sleep 2
+          tools/look.sh "$app" build/shots/native
+      # The same pages of the app as it was, for setting side by side: the first published release, where there is one.
+      - name: The Catalyst app's pages
+        if: always() && contains(github.event.head_commit.message, '[before]')
+        continue-on-error: true
+        working-directory: app/SpektraLab
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/before"; mkdir -p "$d/mnt"
+          gh release download v0.1.0-beta.1 --pattern '*.dmg' --dir "$d"
+          hdiutil attach -nobrowse -readonly -mountpoint "$d/mnt" "$d"/*.dmg
+          tools/look.sh "$(ls -d "$d"/mnt/*.app | head -1)" build/shots/before
       - if: always()
         uses: actions/upload-artifact@v4
         with:

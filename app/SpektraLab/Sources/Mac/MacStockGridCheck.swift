@@ -79,7 +79,7 @@ enum MacStockGridCheck {
     /// cards are at its own width, the one as tall as the paper's, and the column's own, which holds both. Their
     /// sizes are their own bounds', the page's points (the window draws the page larger, `InterfaceScale`); their
     /// places, the window's.
-    struct Laid {
+    @MainActor struct Laid {
         var film: Scroll?, paper: Scroll?, column: Scroll?
         func height(_ s: Scroll?) -> Double { s.map { Double($0.view.checkWindow.height) } ?? -1 }
         func width(_ s: Scroll?) -> Double { s.map { Double($0.view.checkWindow.width) } ?? -1 }

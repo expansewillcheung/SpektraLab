@@ -34057,28 +34057,6 @@
         }
       }
     },
-    "Show in Files" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「ファイル」で表示"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在“文件”中显示"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在「檔案」中顯示"
-          }
-        }
-      }
-    },
     "Show in Finder" : {
       "localizations" : {
         "ja" : {
