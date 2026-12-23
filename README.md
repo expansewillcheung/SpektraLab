@@ -15,7 +15,7 @@
 > - **Previous settings and quick export**: `⌥⌘P` gives the selected photographs the last one's settings; `⌥⇧⌘D` exports with the last recipe.
 > - **Auto**: an exposure, a white balance, a film and a crop suggested on this Mac; nothing changes until you tick it ([how](app/SpektraLab/AUTO.md)).
 > - **People**: faces grouped on this Mac, to name, merge, hide and filter by.
-> - **Performance**: Apple's vImage and more cores in the repair finder, watermarks and tiles; a shorter GPU blur; in a batch export, a file is written while the next picture renders.
+> - **Performance**: Apple's vImage and more cores in the repair finder, watermarks and tiles; a shorter GPU blur.
 >
 > **Download.** DMGs are on the [Releases](https://github.com/expansewillcheung/SpektraLab/releases) page once a version is
 > published. They are not signed with an Apple developer certificate: after the first double-click, go to **System
