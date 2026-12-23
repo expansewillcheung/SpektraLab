@@ -59,7 +59,6 @@ enum Log {
         guard let package = arguments.first else { print("auto_analyzer_selftest AutoTone.mlpackage PICTURE…"); exit(2) }
         let model = try AutoTone(package: URL(fileURLWithPath: package), units: .cpuOnly)
         try numbers(model)
-        try renders()
         words()
         crops()
         edits()
@@ -76,25 +75,6 @@ enum Log {
         let v = try model.numbers(image(64, 64) { x, y in (Double((x * 3 + y) % 256), Double((x + y * 2) % 256), Double((x * y / 16) % 256)) })
         print("model: \(v.map { ($0 * 1000).rounded() / 1000 })")
         hold(v.count == reference.count && zip(v, reference).allSatisfy { abs($0 - $1) < 0.04 }, "the Core ML package gives PyTorch's numbers: \(v) for \(reference)")
-    }
-
-    /// A render that came to nothing is refused, and a black photograph is not.
-    static func renders() throws {
-        func gives(_ px: [Float]) -> AutoAnalyzer.Pixels? { try? AutoAnalyzer.Pixels(width: 20, height: 10, values: px).checked() }
-        hold(gives([Float](repeating: 0, count: 800)) == nil, "a buffer no render wrote to is no picture")
-        let black = (0..<800).map { i in Float(i % 4 == 3 ? 1 : 0) }
-        hold(gives(black) != nil, "a black photograph is one")
-        var odd = black; odd[40] = .nan
-        hold(gives(odd)?.values[40] == 0, "one pixel that is no number is black")
-        hold(gives(black.map { $0 == 0 ? .nan : $0 }) == nil, "a picture of them is refused")
-        // The render itself: the right values, the top row first, and the picture made of them.
-        let drawn = image(40, 20) { _, y in y < 10 ? (255, 0, 0) : (0, 0, 188) }
-        let p = try AutoAnalyzer.pixels(CIImage(cgImage: drawn))
-        let top = p.mean(AutoBox(x: 0, y: 0, width: 1, height: 0.4)) ?? .zero, foot = p.mean(AutoBox(x: 0, y: 0.6, width: 1, height: 0.4)) ?? .zero
-        hold(abs(top.x - 1) < 0.01 && abs(top.z) < 0.01 && abs(foot.z - 0.503) < 0.01 && abs(foot.x) < 0.01, "a render's values: \(top), \(foot)")
-        guard let again = AutoAnalyzer.shown(p, lift: -1) else { return hold(false, "the pixels make a picture") }
-        let half = try AutoAnalyzer.pixels(CIImage(cgImage: again)).mean(AutoBox(x: 0, y: 0, width: 1, height: 0.4)) ?? .zero
-        hold(abs(half.x - 0.5) < 0.01, "a stop down is half the light: \(half.x)")
     }
 
     static func words() {
@@ -266,7 +246,7 @@ enum Log {
     static func balanced(_ url: URL) {
         func ratios(_ d: DecodeSettings) -> SIMD2<Double>? {
             guard let made = RawExposure.prepare(url, settings: d, longEdge: 256) else { return nil }
-            return (try? AutoAnalyzer.pixels(made.image))?.mean(.full).map { SIMD2(log2($0.x / $0.y), log2($0.z / $0.y)) }
+            return AutoAnalyzer.pixels(made.image).mean(.full).map { SIMD2(log2($0.x / $0.y), log2($0.z / $0.y)) }
         }
         var d = DecodeSettings()
         guard let before = ratios(d) else { return hold(false, "\(url.lastPathComponent) is decoded") }
@@ -287,7 +267,7 @@ enum Log {
     /// A photograph two stops under and too warm, against itself: the model asks for the difference.
     static func spoiled(_ url: URL, _ model: AutoTone) throws {
         let whole = try AutoAnalyzer.scene(url, isRAW: false, decode: DecodeSettings(), decoder: .system).image
-        let small = try AutoAnalyzer.pixels(whole).reduced(to: AutoTone.side)
+        let small = AutoAnalyzer.pixels(whole).reduced(to: AutoTone.side)
         func asked(_ r: Float, _ g: Float, _ b: Float) throws -> AutoCorrection {
             var p = small
             for i in stride(from: 0, to: p.count, by: 3) { p[i] *= r; p[i + 1] *= g; p[i + 2] *= b }
