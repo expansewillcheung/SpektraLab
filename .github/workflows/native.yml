@@ -1,6 +1,6 @@
 # The native macOS app while it is being written: compiled, and every error listed. The full builds and checks are
-# mac-app-intel.yml's. Macs are scarce and GitHub drops a job none took in 15 minutes, so one Mac is asked for at a time,
-# of one kind and then another, until one comes (native-one.yml does the work).
+# mac-app-intel.yml's. Macs are scarce and GitHub drops a job none took in 15 minutes, so one kind of Mac is
+# asked for, twice at most: GitHub limits what a fork may use (native-one.yml does the work).
 #
 # In the commit's message: `[run]` opens the app and takes its picture, `[skip ci]` nothing.
 name: Native app
@@ -19,44 +19,8 @@ jobs:
     uses: ./.github/workflows/native-one.yml
     with: { mac: macos-26-intel }
   try-2:
-    name: try 2, macos-15
+    name: try 2, macos-26-intel
     needs: try-1
     if: ${{ !cancelled() && needs.try-1.result != 'skipped' && needs.try-1.outputs.got != 'yes' }}
     uses: ./.github/workflows/native-one.yml
-    with: { mac: macos-15 }
-  try-3:
-    name: try 3, xcode-27
-    needs: try-2
-    if: ${{ !cancelled() && needs.try-2.result != 'skipped' && needs.try-2.outputs.got != 'yes' }}
-    uses: ./.github/workflows/native-one.yml
-    with: { mac: xcode-27 }
-  try-4:
-    name: try 4, macos-26-intel
-    needs: try-3
-    if: ${{ !cancelled() && needs.try-3.result != 'skipped' && needs.try-3.outputs.got != 'yes' }}
-    uses: ./.github/workflows/native-one.yml
     with: { mac: macos-26-intel }
-  try-5:
-    name: try 5, macos-15
-    needs: try-4
-    if: ${{ !cancelled() && needs.try-4.result != 'skipped' && needs.try-4.outputs.got != 'yes' }}
-    uses: ./.github/workflows/native-one.yml
-    with: { mac: macos-15 }
-  try-6:
-    name: try 6, macos-26-intel
-    needs: try-5
-    if: ${{ !cancelled() && needs.try-5.result != 'skipped' && needs.try-5.outputs.got != 'yes' }}
-    uses: ./.github/workflows/native-one.yml
-    with: { mac: macos-26-intel }
-  try-7:
-    name: try 7, macos-15
-    needs: try-6
-    if: ${{ !cancelled() && needs.try-6.result != 'skipped' && needs.try-6.outputs.got != 'yes' }}
-    uses: ./.github/workflows/native-one.yml
-    with: { mac: macos-15 }
-  try-8:
-    name: try 8, xcode-27
-    needs: try-7
-    if: ${{ !cancelled() && needs.try-7.result != 'skipped' && needs.try-7.outputs.got != 'yes' }}
-    uses: ./.github/workflows/native-one.yml
-    with: { mac: xcode-27 }

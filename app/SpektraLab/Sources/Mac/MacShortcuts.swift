@@ -419,7 +419,8 @@ enum MacKeyMonitor {
             return true
         }
         // Esc ends a field's editing wherever the field is (the owner, 2026-10-26): the key a Mac's fields let go on.
-        if readings.first == MacKeySpec(input: MacKeySpec.escape), MacKeyFocus.editingField != nil {
+        // A panel's (a save panel, an alert) is its Cancel.
+        if !(window is NSPanel), readings.first == MacKeySpec(input: MacKeySpec.escape), MacKeyFocus.editingField != nil {
             MacKeyFocus.cancelEditing()
             return true
         }

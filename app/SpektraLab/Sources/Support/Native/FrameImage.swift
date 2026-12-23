@@ -68,6 +68,11 @@ final class FrameImage: @unchecked Sendable {
     }
 }
 
+/// Equal is the same picture object (`StockPreviewState`).
+extension FrameImage: Equatable {
+    static func == (a: FrameImage, b: FrameImage) -> Bool { a === b }
+}
+
 extension Image {
     init(frame image: FrameImage) {
         self.init(decorative: image.cgImage!, scale: image.scale, orientation: image.imageOrientation)

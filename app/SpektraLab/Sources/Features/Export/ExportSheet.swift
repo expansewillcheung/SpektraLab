@@ -219,7 +219,10 @@ private final class ShareMenuPresenter: NSObject, NSSharingServicePickerDelegate
     nonisolated func sharingServicePicker(_ sharingServicePicker: NSSharingServicePicker, didChoose service: NSSharingService?) {
         MainActor.assumeIsolated {
             picker = nil
-            closed()
+            // Let go of before it runs: it holds the modifier, whose state holds this.
+            let then = closed
+            closed = {}
+            then()
         }
     }
 }

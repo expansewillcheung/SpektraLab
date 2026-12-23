@@ -180,9 +180,9 @@ final class LightTableMetalView: MTKView, MTKViewDelegate {
     /// the true one.
     func place(of event: NSEvent) -> CGPoint { convert(event.locationInWindow, from: nil) }
 
-    /// Whether `p` is on the table itself, not on a panel over it.
+    /// Whether `p` is on the table itself, not on a panel over it, with no sheet over the window.
     func shows(_ p: CGPoint) -> Bool {
-        guard window != nil, !isHiddenOrHasHiddenAncestor, bounds.contains(p), let content = window?.contentView,
+        guard window?.attachedSheet == nil, !isHiddenOrHasHiddenAncestor, bounds.contains(p), let content = window?.contentView,
               let hit = content.hitTest(convert(p, to: content.superview)) else { return false }
         return hit === self || hit.isDescendant(of: self)
     }
