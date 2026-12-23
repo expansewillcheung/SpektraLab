@@ -6,7 +6,9 @@
 # that may write to the repository. A tag with a hyphen (v0.1.0-beta.1) is a pre-release, which Check for Updates does
 # not offer: it is built with Xcode 26 on an Intel Mac, which can be had at any hour (mac-app-intel.yml says what such
 # a build lacks). docs/releases/<tag>.md, where there is one, is what the release says before the installing notes.
-# Started by hand, it builds the DMG as an artifact and publishes nothing.
+# Started by hand, it builds the DMG as an artifact and publishes nothing. When a release was published while Actions was
+# off, or its publish job failed: build by hand on the tag, then start this again with `files_from`, the number of that
+# run. Its DMG goes to the release `v<version>`, which must exist, and only if the run built that tag's commit.
 #
 # GitHub drops a job no Mac has taken in 15 minutes: the DMG's is asked for up to eight times (release-dmg.yml does it).
 #
@@ -26,6 +28,9 @@ on:
       mac:
         description: 'The Mac to build on: xcode-27, macos-26-intel or macos-15'
         default: xcode-27
+      files_from:
+        description: 'Build nothing: put the DMG of this finished run (its number) on the release v<version>'
+        default: ''
 
 permissions:
   contents: read
@@ -45,6 +50,7 @@ env:
 jobs:
   dmg-1:
     name: DMG, try 1
+    if: ${{ !inputs.files_from }}
     uses: ./.github/workflows/release-dmg.yml
     with:
       mac: ${{ inputs.mac || contains(github.ref_name, '-') && 'macos-26-intel' || 'xcode-27' }}
@@ -109,32 +115,45 @@ jobs:
   publish:
     name: Publish
     needs: [dmg-1, dmg-2, dmg-3, dmg-4, dmg-5, dmg-6, dmg-7, dmg-8]
-    if: ${{ !cancelled() && github.event_name == 'push' && contains(needs.*.result, 'success') }}
+    if: ${{ !cancelled() && (inputs.files_from || github.event_name == 'push' && contains(needs.*.result, 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: read
+    env:
+      TAG: ${{ inputs.files_from && format('v{0}', inputs.version) || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.files_from && format('refs/tags/v{0}', inputs.version) || github.ref }}
+      - name: The run built this tag
+        if: inputs.files_from
+        env:
+          RUN: ${{ inputs.files_from }}
+        run: |
+          gh release view "$TAG" > /dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)" = "$(git rev-parse HEAD)"
       - uses: actions/download-artifact@v4
         with:
           name: dmg
           path: dmg
+          run-id: ${{ inputs.files_from || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=${VERSION#v}
           (cd dmg && sha256sum -c ./*.sha256)
           pre=(); case "$VERSION" in *-*) pre=(--prerelease) ;; esac
           notes=.github/release-notes.md
-          if [ -f "docs/releases/$GITHUB_REF_NAME.md" ]; then cat "docs/releases/$GITHUB_REF_NAME.md" <(echo) "$notes" > notes.md; notes=notes.md; fi
+          if [ -f "docs/releases/$TAG.md" ]; then cat "docs/releases/$TAG.md" <(echo) "$notes" > notes.md; notes=notes.md; fi
           # Made on GitHub's own page (Releases, Draft a new release), the tag comes with a release that has no files yet:
           # it is given them, and the notes.
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dmg/*.dmg dmg/*.sha256 dmg/mac.json --clobber
-            gh release edit "$GITHUB_REF_NAME" --title "$NAME $VERSION" --notes-file "$notes" "${pre[@]}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dmg/*.dmg dmg/*.sha256 dmg/mac.json --clobber
+            gh release edit "$TAG" --title "$NAME $VERSION" --notes-file "$notes" "${pre[@]}"
           else
-            gh release create "$GITHUB_REF_NAME" dmg/*.dmg dmg/*.sha256 dmg/mac.json --verify-tag \
+            gh release create "$TAG" dmg/*.dmg dmg/*.sha256 dmg/mac.json --verify-tag \
               --title "$NAME $VERSION" --notes-file "$notes" "${pre[@]}"
           fi
