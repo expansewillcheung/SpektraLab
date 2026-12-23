@@ -14,7 +14,7 @@
 > - **人物管理**：在本机把人脸归类，可命名、合并、隐藏，并按人物筛选。
 > - **性能**：修复查找、水印和切块改用系统 vImage 与多核并行，并精简了 GPU 模糊。
 >
-> **下载**：版本发布后，DMG 在 [Releases](https://github.com/expansewillcheung/SpektraLab/releases) 页面。它没有 Apple 开发者证书签名：第一次双击被拦截后，到“系统设置 › 隐私与安全性”点“仍要打开”。
+> **下载**：DMG 在 [Releases](https://github.com/expansewillcheung/SpektraLab/releases) 页面，目前是测试版，已知的限制写在各版本的说明里。它没有 Apple 开发者证书签名：第一次双击被拦截后，到“系统设置 › 隐私与安全性”点“仍要打开”。
 
 Mac 上的胶片暗房。打开一张 RAW，选好胶片和相纸，得到一张按物理过程建模的照片：光线穿过胶片与相纸各自的染料层，颗粒、光晕、DIR 成色剂、放大机滤色一样不少，全分辨率渲染约一秒。
 
