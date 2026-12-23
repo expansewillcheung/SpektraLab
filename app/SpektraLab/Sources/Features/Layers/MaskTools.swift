@@ -246,7 +246,7 @@ final class MaskTools {
     /// a bake, and the main actor does a move's session work at most once per overlay (measured: each move was ~9 ms
     /// of the main actor — the session and the stage's update — before the overlay's bake could begin). The points
     /// and so the stroke the edit keeps are the same; only how often the moving layer is shown changes.
-    /// `at`: the event's own time (`UITouch.timestamp`, the clock `CACurrentMediaTime` reads), from which the live
+    /// `at`: the event's own time (`NSEvent.timestamp`, the clock `CACurrentMediaTime` reads), from which the live
     /// stroke's time to the screen is counted; nil: now.
     func continueStroke(_ session: OpenFrameSession, to points: [MaskPoint], metric: MaskMetric, at eventTime: CFTimeInterval? = nil) {
         guard var d = drag, d.tool.isBrush else { return }

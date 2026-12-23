@@ -29,6 +29,9 @@ struct StockPairPicker: View {
     }
     enum Presentation { case sheet, pushed }
 
+    /// As a sheet: a Mac's sheet is as large as its content says.
+    static let sheetSize = CGSize(width: 460, height: 640)
+
     let mode: Mode
     var presentation: Presentation = .sheet
     /// `.importBanner`: called with the pair chosen.

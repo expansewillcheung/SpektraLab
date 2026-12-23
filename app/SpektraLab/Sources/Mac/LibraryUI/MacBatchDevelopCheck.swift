@@ -270,18 +270,15 @@ enum MacBatchDevelopCheck {
                                          action: .init(title: L("Develop Now"), enabled: true, id: "check.develop-now", run: {}))
                     .appEnvironment(model)
                     .frame(width: w, height: MacInfoStrip.height)
-                let host = UIHostingController(rootView: strip)
-                host.view.frame = CGRect(x: 0, y: 0, width: w, height: MacInfoStrip.height)
+                let host = NSHostingView(rootView: strip)
+                host.frame = CGRect(x: 0, y: 0, width: w, height: MacInfoStrip.height)
                 // Drawn in the window (a view out of one draws nothing), for a moment, then taken out.
-                let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first
-                window?.addSubview(host.view)
-                host.view.layoutIfNeeded()
+                CheckWindow.content?.addSubview(host)
+                host.layoutSubtreeIfNeeded()
                 await pause(0.4)
-                let picture = UIGraphicsImageRenderer(bounds: host.view.bounds).image { _ in
-                    _ = host.view.drawHierarchy(in: host.view.bounds, afterScreenUpdates: true)
-                }
-                host.view.removeFromSuperview()
-                try? picture.pngData()?.write(to: out.appending(path: "strip-\(Int(w)).png"))
+                let picture = CheckWindow.picture(host).map { FrameImage(cgImage: $0) }
+                host.removeFromSuperview()
+                try? picture?.pngData()?.write(to: out.appending(path: "strip-\(Int(w)).png"))
                 // What the strip fits at this width, asked of its own rule (the window's strip draws too, and last).
                 let (fit, compact) = MacInfoStrip.fitted(MacInfoStrip.Item(rows[3]), status: (repairLine, false),
                                                          action: L("Develop Now"), width: w)

@@ -368,11 +368,6 @@ final class AppServices {
         // HDR is offered only while a screen can show it (`FeatureFlags.screenShowsHDR`): what the panels say, read
         // again whenever a screen changes (`HDRDisplays`, D5: a Mac's screens come and go, so once at launch is not enough).
         HDRDisplays.shared.start()
-        #if os(macOS)
-        let onPhone = false
-        #else
-        let onPhone = true
-        #endif
         var scenario = DemoLibrary.Scenario.home
         var real = true   // the Mac app keeps the user's own library; `--demo <scenario>` still shows a demo
         if arguments.contains("--first-run") { scenario = .empty; real = false }
@@ -479,14 +474,9 @@ final class AppServices {
         // The step-naming table is made once, at launch, not inside the first step's 1 ms (PRD-F §5).
         _ = HistoryFields.table.count
         // **At quit** the library is written as it stands and the edit history's line run out, for at most half a
-        // second. Measured on this Mac (2026-11-13, `tools/history_check.sh`'s quits, every notification logged from
-        // `NSApplication terminate:` on): a Catalyst quit posts `didEnterBackground` and `UISceneDidDisconnect` within
-        // ~0.1 s on the main thread, and then nothing — no `willTerminate`, no `applicationWillTerminate`, with
-        // sudden termination held off or not — and the process is gone about 5 s later, its main queue not run
-        // meanwhile: a library save waiting out its second and the steps in the history's line were lost. So the
-        // writing is done on entering the background, which a quit always passes through (and a hidden app too, where
-        // writing early costs nothing). `willTerminate` is kept for a quit that does post it.
-        for name in [NSApplication.didHideNotification, NSApplication.willTerminateNotification] {
+        // second (`willTerminate`, which AppKit posts at every quit; the app never asks for sudden termination). And as
+        // another app comes to the front: what a crash or a forced quit in the back would lose is written then.
+        for name in [NSApplication.willResignActiveNotification, NSApplication.willTerminateNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak model] _ in
                 guard Thread.isMainThread else { return }
                 MainActor.assumeIsolated { model?.settleForQuit() }
@@ -736,7 +726,7 @@ final class AppServices {
     }
 
     /// Everything unsaved written now: `library.json` (its save waits a second after a change) and the history's line
-    /// run out, capped (`EditHistoryLine.drainAtQuit`). On entering the background, which a quit passes through.
+    /// run out, capped (`EditHistoryLine.drainAtQuit`). At quit, and as another app comes to the front.
     func settleForQuit() {
         library.flush()
         history.drainAtQuit(within: 0.5)
@@ -1587,7 +1577,7 @@ private struct FilmEdgeKey: Hashable {
 }
 
 extension View {
-    /// Hand a page everything it reads.
+    /// Hand a page everything it reads, and what its plain controls look like.
     @MainActor
     func appEnvironment(_ model: AppServices) -> some View {
         environment(model)
@@ -1601,6 +1591,7 @@ extension View {
             .environment(model.window)
             .environment(\.isSnapshot, model.isSnapshot)
             .modifier(LanguageHost())
+            .controlDefaults()
     }
 }
 

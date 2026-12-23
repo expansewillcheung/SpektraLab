@@ -41,7 +41,7 @@ struct WatermarkPage: View {
             .frame(maxWidth: .infinity, alignment: .top)
             .padding(.bottom, 12)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .accessibilityIdentifier("layers.page")
     }
 
@@ -184,10 +184,9 @@ struct WatermarkPage: View {
 
     /// The picker moved: the mark drawn live in the colour, one step at its rest.
     private func pick(_ colour: Color) {
-        var r: CGFloat = 1, g: CGFloat = 1, b: CGFloat = 1, a: CGFloat = 1
-        NSColor(colour).resolvedColor(with: UITraitCollection.current).getRed(&r, green: &g, blue: &b, alpha: &a)
-        // `getRed` answers in extended sRGB: held to sRGB's own range, as the word is.
-        let word = WatermarkFill.word(r: Double(r), g: Double(g), b: Double(b))
+        // In extended sRGB: held to sRGB's own range, as the word is.
+        guard let c = NSColor(colour).usingColorSpace(.extendedSRGB) else { return }
+        let word = WatermarkFill.word(r: Double(c.redComponent), g: Double(c.greenComponent), b: Double(c.blueComponent))
         guard word != placement.fill else { return }
         if session.movingMarks == nil { session.beganWatermark() }
         session.moveWatermark(placement.id) { $0.fill = word }

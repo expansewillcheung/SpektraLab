@@ -1,7 +1,13 @@
 // MacShortcuts.swift — Capture One's shipped default keys, with the approved Mac conflicts resolved.
-// The binding list owns keys; pages own actions. Both the responder chain and UIMenuBuilder read the
-// same registrations. A registration belongs to a view, so an outgoing page cannot unregister its
-// replacement's key. Plain and shift-only commands use the same path as command-modified commands.
+// The binding list owns keys; pages own actions. A registration belongs to a view, so an outgoing page
+// cannot unregister its replacement's key. Plain and shift-only commands use the same path as
+// command-modified commands.
+//
+// One local key-down monitor (`MacKeyMonitor`) is the only way a registered key acts: it hears a key before
+// the field, the menu bar and SwiftUI do, gives it to the newest enabled registration of the window that has
+// the keys, and lets it by where there is none. The "Keyboard Shortcuts" menu (`MacShortcutMenu`) lists the
+// same registrations and takes no key of its own, so nothing fires twice. ⌘A, ⌘C and ⌘V are the Edit menu's
+// (`MacKeySpec.standard`, `MacEditCommands`) and the monitor leaves them to it.
 import SwiftUI
 import AppKit
 
@@ -21,8 +27,8 @@ enum MacShortcut: String, CaseIterable {
         switch self {
         case .original: return [k(" ")]
         // Capture One's own on the Mac (PRD-G §3; its support pages, 2026-11-13). Delete Variant has none there.
-        case .newVariant: return [k(UIKeyCommand.f2)]
-        case .cloneVariant: return [k(UIKeyCommand.f3)]
+        case .newVariant: return [k(MacKeySpec.f2)]
+        case .cloneVariant: return [k(MacKeySpec.f3)]
         // The app's own two (2026-12-22): ⌥⌘P for Previous, and Export's key with ⌥, for export without the page.
         case .previousSettings: return [k("p", [.command, .option])]
         case .exportAgain: return [k("d", [.command, .option, .shift])]
@@ -48,10 +54,10 @@ enum MacShortcut: String, CaseIterable {
         case .selectAll: return [k("a", .command)]
         case .selectNone: return [k("a", [.command, .shift])]
         case .invert: return [k("i", .command)]
-        case .previous: return [k(UIKeyCommand.inputLeftArrow, .command)]
-        case .next: return [k(UIKeyCommand.inputRightArrow, .command)]
-        case .first: return [k(UIKeyCommand.inputHome, .command)]
-        case .last: return [k(UIKeyCommand.inputEnd, .command)]
+        case .previous: return [k(MacKeySpec.leftArrow, .command)]
+        case .next: return [k(MacKeySpec.rightArrow, .command)]
+        case .first: return [k(MacKeySpec.home, .command)]
+        case .last: return [k(MacKeySpec.end, .command)]
         case .filters: return [k("f", [.command, .shift])]
         case .libraryTab: return [k("1", [.command, .option]), k("1", .command)]
         case .filtersTab: return [k("2", [.command, .option]), k("2", .command)]
@@ -145,7 +151,7 @@ enum MaskKey: CaseIterable {
         case .larger: return [k("]")]
         case .softer: return [k("[", .shift), k("{", .shift), k("{")]
         case .harder: return [k("]", .shift), k("}", .shift), k("}")]
-        case .putDown: return [k(UIKeyCommand.inputEscape)]
+        case .putDown: return [k(MacKeySpec.escape)]
         }
     }
 
@@ -179,19 +185,18 @@ struct MacShortcutButton: View {
 
 /// Includes every modifier, not just Shift: ⌘← and ← are different commands.
 struct MacKeySpec: Hashable {
+    // The keys with no letter, as `NSEvent.charactersIgnoringModifiers` and `KeyEquivalent` write them.
+    static let upArrow = "\u{F700}", downArrow = "\u{F701}", leftArrow = "\u{F702}", rightArrow = "\u{F703}"
+    static let f2 = "\u{F705}", f3 = "\u{F706}"
+    static let home = "\u{F729}", end = "\u{F72B}", pageUp = "\u{F72C}", pageDown = "\u{F72D}"
+    static let escape = "\u{1B}", delete = "\u{8}", tab = "\t", returnKey = "\r", enter = "\u{3}"
+
     let input: String
     let flags: NSEvent.ModifierFlags
     init(input: String, flags: NSEvent.ModifierFlags = []) { self.input = input; self.flags = flags }
     init(_ key: KeyEquivalent, modifiers: EventModifiers) {
-        switch key {
-        case .upArrow: input = UIKeyCommand.inputUpArrow
-        case .downArrow: input = UIKeyCommand.inputDownArrow
-        case .leftArrow: input = UIKeyCommand.inputLeftArrow
-        case .rightArrow: input = UIKeyCommand.inputRightArrow
-        case .delete: input = UIKeyCommand.inputDelete
-        case .escape: input = UIKeyCommand.inputEscape
-        default: input = String(key.character)
-        }
+        // ⌫ is U+0008 to SwiftUI and U+007F to an event.
+        input = Self.plain(String(key.character))
         var flags: NSEvent.ModifierFlags = []
         if modifiers.contains(.command) { flags.insert(.command) }
         if modifiers.contains(.option) { flags.insert(.option) }
@@ -199,68 +204,76 @@ struct MacKeySpec: Hashable {
         if modifiers.contains(.shift) { flags.insert(.shift) }
         self.flags = flags
     }
-    init?(_ command: UIKeyCommand) {
-        guard let input = command.input else { return nil }
-        self.input = input
-        flags = command.modifierFlags.intersection([.command, .option, .control, .shift])
+
+    private static func plain(_ input: String) -> String { input == "\u{7F}" ? delete : input.lowercased() }
+
+    /// What the key of `event` may be registered as, the likeliest first: the key alone with its modifiers (⇧[),
+    /// what it types with ⇧ (`{` on a US layout, with the flag and folded into the character: + and * are typed
+    /// so), and what the layout types with ⌘ where the key's own letter is of another script.
+    static func readings(of event: NSEvent) -> [MacKeySpec] {
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if let key = named[event.keyCode] { return [MacKeySpec(input: key, flags: flags)] }
+        let alone = event.characters(byApplyingModifiers: []) ?? event.charactersIgnoringModifiers ?? ""
+        return readings(alone: alone, shifted: event.characters(byApplyingModifiers: .shift) ?? "",
+                        command: event.characters(byApplyingModifiers: .command) ?? "",
+                        typed: event.charactersIgnoringModifiers ?? "", flags: flags)
     }
+
+    /// The keys with no letter, by their code: the same on every layout.
+    private static let named: [UInt16: String] = [
+        126: upArrow, 125: downArrow, 123: leftArrow, 124: rightArrow, 120: f2, 99: f3, 115: home, 119: end,
+        116: pageUp, 121: pageDown, 53: escape, 51: delete, 48: tab, 36: returnKey, 76: enter, 49: " ",
+    ]
+
+    static func readings(alone: String, shifted: String, command: String, typed: String,
+                         flags: NSEvent.ModifierFlags) -> [MacKeySpec] {
+        var out: [MacKeySpec] = []
+        func add(_ input: String, _ flags: NSEvent.ModifierFlags) {
+            let spec = MacKeySpec(input: plain(input), flags: flags)
+            if !input.isEmpty, !out.contains(spec) { out.append(spec) }
+        }
+        add(alone, flags)
+        if alone.isEmpty { add(typed, flags) }
+        if flags.contains(.shift), plain(shifted) != plain(alone) {
+            add(shifted, flags)
+            add(shifted, flags.subtracting(.shift))
+        }
+        if !alone.allSatisfy(\.isASCII) || flags.contains(.command) { add(command, flags) }
+        return out
+    }
+
     func hash(into h: inout Hasher) { h.combine(input); h.combine(flags.rawValue) }
+    static func == (a: MacKeySpec, b: MacKeySpec) -> Bool { a.input == b.input && a.flags.rawValue == b.flags.rawValue }
 
     /// The keys the Edit menu owns — Select All, Copy, Paste — and the selector it stands for on each.
-    /// A registration on one of them goes by that selector, never as a second menu item on the same key:
-    /// the Edit menu's item takes the key first, and gives it to the registration only when no field has
+    /// The Edit menu's item takes the key, and gives it to the registration only when no field has
     /// the keys (`MacEditCommands.edit`); a field being edited has its own copy: and paste: as before.
     static let standard: [MacKeySpec: Selector] = [
-        MacKeySpec(input: "a", flags: .command): #selector(UIResponder.selectAll(_:)),
-        MacKeySpec(input: "c", flags: .command): #selector(UIResponder.copy(_:)),
-        MacKeySpec(input: "v", flags: .command): #selector(UIResponder.paste(_:)),
+        MacKeySpec(input: "a", flags: .command): #selector(NSText.selectAll(_:)),
+        MacKeySpec(input: "c", flags: .command): #selector(NSText.copy(_:)),
+        MacKeySpec(input: "v", flags: .command): #selector(NSText.paste(_:)),
     ]
-    /// The spec a standard edit action stands for (`MacKeyAnchor.copy(_:)`'s way into the registry).
+    /// The spec a standard edit action stands for (`MacEditCommands`' way into the registry).
     static func standard(for action: Selector) -> MacKeySpec? { standard.first { $0.value == action }?.key }
 }
 
 @MainActor
 final class MacShortcutRegistry {
-    static let shared: MacShortcutRegistry = {
-        let registry = MacShortcutRegistry()
-        registry.watchEditing()
-        return registry
-    }()
+    static let shared = MacShortcutRegistry()
+
     struct Entry {
         var specs: [MacKeySpec]
         var title: String
         var enabled: Bool
         var action: () -> Void
         var allowsDuringTextEditing = false
+        /// The window the registering view is in; nil (a check's), any.
+        weak var window: NSWindow?
+        /// The covers the view stands on (`\.coverLevel`); nil (a check's), any.
+        var coverLevel: Int?
     }
     private var entries: [UUID: Entry] = [:]
     private var order: [UUID] = []
-    private var pendingRebuild = false
-    /// Whether the menu was last built for a field being edited (`buildMenu`).
-    private var builtTyping = false
-
-    /// **A field that takes the keys rebuilds the menu** (issue #112, measured 2026-11-11 on 2.3.2's build): a
-    /// menu item's plain key — the ratings' 0–5, Space, the arrows — is offered to the menu before the focused
-    /// field (trap 32), and AppKit takes it there: with Temperature's box focused and its own `@FocusState` true,
-    /// `5` reached neither the box nor this registry (no `canPerform`, no `perform`), while `7`, which no item
-    /// has, went in. So the menu is built again whenever a field begins or ends editing, and while one is
-    /// edited it carries no plain key that does not take part in editing (`buildMenu`).
-    private func watchEditing() {
-        let centre = NotificationCenter.default
-        for name in [UITextField.textDidBeginEditingNotification, UITextField.textDidEndEditingNotification,
-                     UITextView.textDidBeginEditingNotification, UITextView.textDidEndEditingNotification] {
-            centre.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { MacShortcutRegistry.shared.typingMayHaveChanged() }
-            }
-        }
-    }
-
-    /// The editing state may have moved (a field began or ended, the search field's `typing`, a ruler's box):
-    /// the menu is built again when it no longer matches.
-    func typingMayHaveChanged() {
-        // The field's own first-responder change lands a moment after its notification.
-        DispatchQueue.main.async { [self] in if typing != builtTyping { rebuild(now: true) } }
-    }
 
     func register(_ owner: UUID, entry: Entry) {
         let previous = entries[owner]
@@ -271,132 +284,242 @@ final class MacShortcutRegistry {
             NSLog("[key-registry] registered %@ enabled %d count %d", entry.title, entry.enabled, entries.count)
         }
         #endif
-        if previous?.specs != entry.specs || previous?.title != entry.title || previous?.enabled != entry.enabled { rebuild() }
     }
     func unregister(_ owner: UUID) {
         entries[owner] = nil
         order.removeAll { $0 == owner }
-        rebuild()
     }
-    /// The menu built again: at once (the next turn) where a field began or ended editing — a plain key must not be
-    /// the menu's while a field has the keys (trap 32) — and otherwise two display frames on, so that a change of
-    /// picture or of page, which registers and lets go of a page's keys and moves what is enabled, is on the screen
-    /// before AppKit makes the menu bar again (~20–40 ms of the main thread in a Debug build, by `sample`; 2.4.0 A2b).
-    /// Meanwhile a key reaches its registration as it stands (`canPerform`, `perform`); only the menu's greying waits.
-    private func rebuild(now: Bool = false) {
-        // A rebuild for typing never waits behind one put off for the frames.
-        guard now || !pendingRebuild else { return }
-        pendingRebuild = true
-        let go: () -> Void = { [weak self] in
-            #if DEBUG && SPK_ENGINE
-            TransitionMarks.mark("menu.rebuild")
-            #endif
-            self?.pendingRebuild = false
-            UIMenuSystem.main.setNeedsRebuild()
-        }
-        if now { DispatchQueue.main.async(execute: go) } else { AfterFrame.run(after: 2, go) }
+
+    /// The window whose registrations answer now: the key window, or the window a popover without keys of its own
+    /// hangs from. A sheet answers for itself: the page under it does not.
+    private func answering(_ window: NSWindow?) -> NSWindow? {
+        guard let window else { return nil }
+        if window.sheetParent == nil, let parent = window.parent, !entries.values.contains(where: { $0.window === window }) { return parent }
+        return window
     }
-    private func entry(for spec: MacKeySpec) -> Entry? {
-        order.reversed().compactMap { entries[$0] }.first { $0.enabled && $0.specs.contains(spec) }
+
+    /// Whether `entry` is on the page in front of `window`: never one under a cover.
+    private func inFront(_ entry: Entry, of window: NSWindow?) -> Bool {
+        guard let own = entry.window else { return true }
+        guard own === window else { return false }
+        return own !== MacPointer.mainWindow || entry.coverLevel == nil || entry.coverLevel == WindowCovers.shared.stack.count
     }
+
+    private var keyWindow: NSWindow? { NSApplication.shared.keyWindow ?? MacPointer.mainWindow }
+
+    private func entry(for spec: MacKeySpec, in window: NSWindow?) -> Entry? {
+        order.reversed().compactMap { entries[$0] }.first { $0.enabled && $0.specs.contains(spec) && inFront($0, of: window) }
+    }
+
+    /// Whether any page of the app's is in `window` (never so for AppKit's panels and alerts).
+    func answers(in window: NSWindow?) -> Bool {
+        guard let window else { return false }
+        return entries.values.contains { $0.window === window }
+    }
+
     #if DEBUG
     /// Every registration of a plain key, newest first: its title and whether it is enabled (`--masks-check`'s keys).
     func registrations(of input: String) -> [String] {
         order.reversed().compactMap { entries[$0] }.filter { $0.specs.contains { $0.input == input && $0.flags.isEmpty } }
             .map { "\($0.title)\($0.enabled ? "" : " (off)")" }
     }
-    /// The key commands as the anchor offers them, by input.
-    func offered(_ input: String) -> Int { (keyCommands ?? []).filter { $0.input == input }.count }
+    /// How many of the keys that act now are on `input`.
+    func offered(_ input: String) -> Int { keys.filter { $0.input == input }.count }
     #endif
+
     var typing: Bool { MacKeyFocus.commitEditing != nil || MacKeyFocus.editingField != nil || MacLibraryBrowser.shared.typing }
-    func canPerform(_ command: UIKeyCommand) -> Bool {
-        guard let spec = MacKeySpec(command), let entry = entry(for: spec) else { return false }
-        if typing, ["\r", "\u{3}"].contains(spec.input), MacKeyFocus.editingField is UITextView { return false }
+
+    func canPerform(_ spec: MacKeySpec, in window: NSWindow? = nil) -> Bool {
+        guard let entry = entry(for: spec, in: answering(window ?? keyWindow)) else { return false }
+        // Return is a new line in a text view of more than one.
+        if typing, [MacKeySpec.returnKey, MacKeySpec.enter].contains(spec.input),
+           let text = MacKeyFocus.editingField as? NSText, !text.isFieldEditor { return false }
         return !typing || entry.allowsDuringTextEditing
     }
     /// An Edit-menu action (`MacKeySpec.standard`) — its key or its menu item — as the registration on
-    /// that key: what the Edit menu (`MacEditCommands`) and the window's anchor ask for copy:, paste: and
+    /// that key: what the Edit menu (`MacEditCommands`) asks for copy:, paste: and
     /// selectAll:. False while a field has the keys, which keeps its own.
-    func canPerformStandard(_ action: Selector) -> Bool {
-        guard let spec = MacKeySpec.standard(for: action) else { return false }
-        return canPerform(UIKeyCommand(title: "", action: action, input: spec.input, modifierFlags: spec.flags))
-    }
+    func canPerformStandard(_ action: Selector) -> Bool { MacKeySpec.standard(for: action).map { canPerform($0) } ?? false }
     func performStandard(_ action: Selector) {
         guard let spec = MacKeySpec.standard(for: action) else { return }
-        perform(UIKeyCommand(title: "", action: action, input: spec.input, modifierFlags: spec.flags))
+        perform(spec)
     }
-    func perform(_ command: UIKeyCommand) {
-        guard let spec = MacKeySpec(command), let entry = entry(for: spec), !typing || entry.allowsDuringTextEditing else { return }
+    func perform(_ spec: MacKeySpec, in window: NSWindow? = nil) {
+        guard canPerform(spec, in: window), let entry = entry(for: spec, in: answering(window ?? keyWindow)) else { return }
         #if DEBUG
         NSLog("[shortcut] %@ · input %@ · modifiers %lu", entry.title, spec.input, spec.flags.rawValue)
         #endif
+        run(entry)
+    }
+    private func run(_ entry: Entry) {
         if entry.allowsDuringTextEditing {
             MacKeyFocus.endEditing()
             DispatchQueue.main.async { entry.action() }
         } else { entry.action() }
     }
-    private func command(_ spec: MacKeySpec, title: String) -> UIKeyCommand {
-        // UIMenuBuilder identifies commands by selector + propertyList, not by input. Reusing a
-        // selector with nil propertyList makes every item a duplicate and rejects the entire menu.
-        let standard = MacKeySpec.standard[spec]
-        let command = UIKeyCommand(title: title, image: nil, action: standard ?? #selector(AppDelegate.spkShortcut(_:)),
-                                   input: spec.input, modifierFlags: spec.flags,
-                                   propertyList: standard != nil ? nil : spec.input + ":" + String(spec.flags.rawValue), alternates: [],
-                                   discoverabilityTitle: title, attributes: [], state: .off)
-        command.wantsPriorityOverSystemBehavior = true
-        return command
-    }
-    var keyCommands: [UIKeyCommand] {
+
+    /// The keys that act now, each once.
+    var keys: [MacKeySpec] {
+        let window = answering(keyWindow), editing = typing
         var seen: Set<MacKeySpec> = []
-        return order.reversed().compactMap { entries[$0] }.filter { $0.enabled && (!typing || $0.allowsDuringTextEditing) }.flatMap { entry in
-            entry.specs.filter { seen.insert($0).inserted }.map { command($0, title: entry.title) }
+        return order.reversed().compactMap { entries[$0] }
+            .filter { $0.enabled && (!editing || $0.allowsDuringTextEditing) && inFront($0, of: window) }
+            .flatMap(\.specs).filter { seen.insert($0).inserted }
+    }
+
+    // MARK: the menu
+
+    struct MenuKey {
+        var owner: UUID
+        var title: String
+        var key: MacKeySpec
+        var enabled: Bool
+    }
+    /// The canonical key of each registration of the page in front, by title; aliases work and are not listed.
+    /// Edit already lists Select All, Copy and Paste: a registration shows its first key Edit does not own (Paste
+    /// Settings: ⇧⌘V), or none (Select All, Copy Settings' ⌘C).
+    var menuKeys: [MenuKey] {
+        let window = answering(keyWindow), editing = typing
+        var seen: Set<MacKeySpec> = []
+        return order.reversed().compactMap { id -> MenuKey? in
+            guard let entry = entries[id], inFront(entry, of: window),
+                  let key = entry.specs.first(where: { MacKeySpec.standard[$0] == nil }), seen.insert(key).inserted else { return nil }
+            return MenuKey(owner: id, title: entry.title, key: key, enabled: entry.enabled && (!editing || entry.allowsDuringTextEditing))
+        }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+    /// A menu item chosen.
+    func perform(owner: UUID) {
+        guard let entry = entries[owner], entry.enabled, !typing || entry.allowsDuringTextEditing else { return }
+        run(entry)
+    }
+}
+
+/// The app's key-downs, heard before anything else has them.
+@MainActor
+enum MacKeyMonitor {
+    private static var monitor: Any?
+
+    static func start() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            MainActor.assumeIsolated { take(event) } ? nil : event
         }
     }
-    func buildMenu(_ builder: UIMenuBuilder) {
-        // Canonical key per registration; aliases remain reachable through the same responder commands.
-        // Edit already owns Select All, Copy and Paste: their standard selectors reach the anchor or the
-        // focused field, so a registration shows its first key Edit does not own (Paste Settings: ⇧⌘V),
-        // or none (Select All, Copy Settings' ⌘C).
-        var seen: Set<MacKeySpec> = []
-        let editing = typing
-        builtTyping = editing
-        let items = order.reversed().compactMap { entries[$0] }.compactMap { entry -> UIKeyCommand? in
-            guard let key = entry.specs.first(where: { MacKeySpec.standard[$0] == nil }), seen.insert(key).inserted else { return nil }
-            // While a field is edited, a plain key is the field's: no item may take it first (issue #112).
-            if editing, key.flags.isEmpty, !entry.allowsDuringTextEditing { return nil }
-            let c = command(key, title: entry.title)
-            if !entry.enabled { c.attributes = .disabled }
-            return c
-        }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-        builder.remove(menu: UIMenu.Identifier("com.spektralab.shortcuts"))
-        builder.insertSibling(UIMenu(title: L("Keyboard Shortcuts"), identifier: UIMenu.Identifier("com.spektralab.shortcuts"),
-                                     children: items), afterMenu: builder.menu(for: .view) == nil ? .edit : .view)
+
+    /// Whether a registration, or a field's Esc, took the key.
+    private static func take(_ event: NSEvent) -> Bool {
+        let registry = MacShortcutRegistry.shared
+        let window = event.window ?? NSApplication.shared.keyWindow
+        // An input method has the keys while it composes: Return and Esc are its own.
+        if let input = window?.firstResponder as? NSTextInputClient, input.hasMarkedText() { return false }
+        let readings = MacKeySpec.readings(of: event)
+        if let first = readings.first, MacKeySpec.standard[first] != nil { return false }
+        if let spec = readings.first(where: { registry.canPerform($0, in: window) }) {
+            registry.perform(spec, in: window)
+            return true
+        }
+        // Esc ends a field's editing wherever the field is (the owner, 2026-10-26): the key a Mac's fields let go on.
+        if readings.first == MacKeySpec(input: MacKeySpec.escape), MacKeyFocus.editingField != nil {
+            MacKeyFocus.cancelEditing()
+            return true
+        }
+        return false
+    }
+}
+
+/// The "Keyboard Shortcuts" menu of the menu bar, made as it opens from the page in front.
+///
+/// `menuHasKeyEquivalent` says no to every key: the items show their keys and only the monitor acts on them, so no key
+/// fires twice, and a plain key is never taken from a field by the menu (issue #112).
+@MainActor
+final class MacShortcutMenu: NSObject, NSMenuDelegate {
+    static let shared = MacShortcutMenu()
+    private lazy var item: NSMenuItem = {
+        let menu = NSMenu(title: L("Keyboard Shortcuts"))
+        menu.autoenablesItems = false
+        menu.delegate = self
+        let item = NSMenuItem(title: menu.title, action: nil, keyEquivalent: "")
+        item.submenu = menu
+        return item
+    }()
+    private var watching: [NSObjectProtocol] = []
+
+    /// Puts the menu before Window, and back there whenever SwiftUI makes the menu bar again.
+    func start() {
+        guard watching.isEmpty else { return }
+        for name in [NSMenu.didAddItemNotification, NSMenu.didRemoveItemNotification, NSApplication.didBecomeActiveNotification] {
+            watching.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { note in
+                let menu = note.object as? NSMenu
+                MainActor.assumeIsolated {
+                    guard menu == nil || menu === NSApplication.shared.mainMenu else { return }
+                    DispatchQueue.main.async { MacShortcutMenu.shared.install() }
+                }
+            })
+        }
+        install()
+    }
+
+    private func install() {
+        guard let main = NSApplication.shared.mainMenu, main.items.count > 2 else { return }
+        let title = L("Keyboard Shortcuts")
+        if item.title != title { item.title = title; item.submenu?.title = title }
+        guard item.menu !== main else { return }
+        item.menu?.removeItem(item)
+        let window = main.items.firstIndex { $0.submenu != nil && $0.submenu === NSApplication.shared.windowsMenu }
+        main.insertItem(item, at: window ?? main.items.count - 1)
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        for key in MacShortcutRegistry.shared.menuKeys {
+            let row = NSMenuItem(title: key.title, action: #selector(chosen(_:)), keyEquivalent: key.key.input)
+            row.keyEquivalentModifierMask = key.key.flags
+            row.target = self
+            row.representedObject = key.owner
+            row.isEnabled = key.enabled
+            menu.addItem(row)
+        }
+    }
+
+    func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>,
+                              action: UnsafeMutablePointer<Selector?>) -> Bool { false }
+
+    @objc private func chosen(_ sender: NSMenuItem) {
+        guard let owner = sender.representedObject as? UUID else { return }
+        MacShortcutRegistry.shared.perform(owner: owner)
     }
 }
 
 /// A mounted view owns one registration for all of its aliases, and updates actions with the page's state.
-struct MacKeyRegistration: UIViewRepresentable {
+struct MacKeyRegistration: NSViewRepresentable {
     var specs: [MacKeySpec]
     var title: String
     var enabled: Bool
     var action: () -> Void
     var allowsDuringTextEditing = false
-    final class Token: UIView {
+
+    final class Token: NSView {
         let owner = UUID()
-        var entry: MacShortcutRegistry.Entry?
+        private var entry: MacShortcutRegistry.Entry?
         func update(_ entry: MacShortcutRegistry.Entry) {
             self.entry = entry
-            if window != nil { MacShortcutRegistry.shared.register(owner, entry: entry) }
+            register()
         }
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            if window != nil, let entry { MacShortcutRegistry.shared.register(owner, entry: entry) }
-            else { MacShortcutRegistry.shared.unregister(owner) }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window != nil { register() } else { MacShortcutRegistry.shared.unregister(owner) }
         }
+        private func register() {
+            guard let window, var entry else { return }
+            entry.window = window
+            MacShortcutRegistry.shared.register(owner, entry: entry)
+        }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
-    func makeUIView(context: Context) -> Token { Token(frame: .zero) }
-    func updateUIView(_ view: Token, context: Context) {
-        view.update(.init(specs: specs, title: title, enabled: enabled, action: action, allowsDuringTextEditing: allowsDuringTextEditing))
+    func makeNSView(context: Context) -> Token { Token(frame: .zero) }
+    func updateNSView(_ view: Token, context: Context) {
+        view.update(.init(specs: specs, title: title, enabled: enabled, action: action,
+                          allowsDuringTextEditing: allowsDuringTextEditing, coverLevel: context.environment.coverLevel))
     }
-    static func dismantleUIView(_ view: Token, coordinator: ()) { MacShortcutRegistry.shared.unregister(view.owner) }
+    static func dismantleNSView(_ view: Token, coordinator: ()) { MacShortcutRegistry.shared.unregister(view.owner) }
 }

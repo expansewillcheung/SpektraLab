@@ -4,16 +4,15 @@
 //      CFFIXED_USER_HOME=<scratch>/home SpektraLab --drop-check <dir> [--drop-check-cycles N] [--drop-check-exit]
 //
 //  Run in a fresh home (it makes catalogs under its `~/Pictures`). Writes `<dir>/report.json`; the exit
-//  status is 0 only when every step held. What is on screen is read from UIKit (the presented view
-//  controllers), never from the model's word for it: the import page that stayed up after Cancel
+//  status is 0 only when every step held. What is on screen is read from the window itself (its covers and its sheet,
+//  `CheckWindow.covers`), never from the model's word for it: the import page that stayed up after Cancel
 //  (2026-11-05, round 1) had `importAsked` false and a weak session the check believed.
 //
-//  1. **The providers**: a Finder drag's file URLs are the originals, in order; a file-reference URL
-//     (`file:///.file/id=…`) is read as the file's path; a provider with only the file's data gives a
-//     copy, said to be one, in the drop's temporary folder; a PDF, a LUT and a text file are left out,
-//     and an item that names only such types is refused before it is read (`mayHold`).
-//  2. **Many files**: a few hundred providers read concurrently, in their order, timed against reading
-//     them one at a time.
+//  1. **The pasteboard**: a Finder drag's file URLs are the originals, in order; a file-reference URL
+//     (`file:///.file/id=…`) is read as the file's path; an app's promise of a file is kept in the drop's
+//     temporary folder, said to be a copy; a PDF, a LUT and a text file are left out, and a drag that is
+//     only such files is refused before it is dropped (`verdict`).
+//  2. **Many files**: a few hundred file URLs read through a pasteboard, in their order, timed.
 //  3. **A drop with no catalog** (through `perform`, as the window's drop): the page opens with exactly
 //     those picks and New Catalog as *Import To*; a drop on the open page adds; Cancel takes the page off
 //     the screen, makes no catalog, leaves nothing pending.
@@ -80,21 +79,8 @@ enum MacImportDropCheck {
 
     // MARK: - what is on screen
 
-    /// The view controllers presented over every window, by class (a state in brackets): UIKit's own word.
-    static func covers() -> [String] {
-        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).flatMap { w -> [String] in
-            var out: [String] = []
-            var vc = w.rootViewController?.presentedViewController
-            while let v = vc {
-                var name = String(describing: type(of: v))
-                if v.isBeingPresented { name += "(presenting)" }
-                if v.isBeingDismissed { name += "(dismissing)" }
-                out.append(name)
-                vc = v.presentedViewController
-            }
-            return out
-        }
-    }
+    /// What stands over the main window's pages (`CheckWindow.covers`): "cover", "sheet".
+    static func covers() -> [String] { CheckWindow.covers() }
 
     private static func ms(since t0: ContinuousClock.Instant) -> Int {
         let d = ContinuousClock.now - t0
@@ -109,7 +95,7 @@ enum MacImportDropCheck {
         while ms(since: t0) < Int(seconds * 1000) {
             if let s = MacImportDrop.open, s !== old, !s.closed, s.picked.count >= picks, browser.importAsked,
                browser.importShown == browser.importRequest?.id,
-               covers() == ["PresentationHostingController<AnyView>"] { return s }
+               covers() == ["cover"] { return s }
             try? await Task.sleep(for: .milliseconds(25))
         }
         return nil
@@ -136,26 +122,43 @@ enum MacImportDropCheck {
         MacLibraryBrowser.shared.importAsked = false
         MacImportDrop.letGo()
         if await gone() < 0 {
-            for w in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows) {
-                w.rootViewController?.dismiss(animated: false)
-            }
+            CheckWindow.takeDown()
             try? await Task.sleep(for: .milliseconds(600))
         }
     }
 
-    /// The window's drop, as `MacImportDropTarget.performDrop` makes it: Finder's providers for `urls`.
-    private static func drop(_ urls: [URL], router: AppRouter) -> Bool {
-        MacImportDrop.perform(urls.map { NSItemProvider(object: $0 as NSURL) }, router: router)
-    }
+    /// The window's drop, as its catcher makes it: a pasteboard with Finder's file URLs.
+    private static func drop(_ urls: [URL], router: AppRouter) -> Bool { MacImportDrop.dropFromFinder(urls, router: router) }
 
-    /// The AppKit open panel the page shows (a sheet on the window), when it is up.
+    /// The open panel the page shows (a sheet on the window), when it is up.
     /// `visible: false`: one begun but not (yet) on screen too — a sheet of an app in the background may
     /// never be drawn, and its panel answers Cancel by itself a minute later (measured 2026-11-16).
-    static func openPanel(visible: Bool = true) -> NSObject? {
-        guard let cls = NSClassFromString("NSApplication") as? NSObject.Type,
-              let app = cls.perform(NSSelectorFromString("sharedApplication"))?.takeUnretainedValue() as? NSObject,
-              let windows = app.value(forKey: "windows") as? [NSObject] else { return nil }
-        return windows.first { NSStringFromClass(type(of: $0)).contains("OpenPanel") && (!visible || ($0.value(forKey: "visible") as? Bool) == true) }
+    static func openPanel(visible: Bool = true) -> NSOpenPanel? {
+        NSApp.windows.lazy.compactMap { $0 as? NSOpenPanel }.first { !visible || $0.isVisible }
+    }
+
+    /// A pasteboard holding `items`, as a drag's does, while `body` runs.
+    private static func board<T>(_ items: [any NSPasteboardWriting], _ body: @MainActor (NSPasteboard) async -> T) async -> T {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.writeObjects(items)
+        return await body(board)
+    }
+    private static func read(_ items: [any NSPasteboardWriting]) async -> MacImportDrop.Picks {
+        await board(items) { await MacImportDrop.read(MacImportDrop.holds($0)) }
+    }
+
+    /// Another app's promise of a file: `data` written as `name` when it is asked for.
+    private final class Promised: NSObject, NSFilePromiseProviderDelegate {
+        let name: String, data: Data
+        init(name: String, data: Data) { self.name = name; self.data = data }
+        func filePromiseProvider(_: NSFilePromiseProvider, fileNameForType _: String) -> String { name }
+        func filePromiseProvider(_: NSFilePromiseProvider, writePromiseTo url: URL, completionHandler: @escaping ((any Error)?) -> Void) {
+            do { try data.write(to: url); completionHandler(nil) } catch { completionHandler(error) }
+        }
+        func operationQueue(for _: NSFilePromiseProvider) -> OperationQueue { queue }
+        private let queue = OperationQueue()
     }
 
     private static func waitFor(_ seconds: Double, _ ok: () -> Bool) async -> Bool {
@@ -167,7 +170,7 @@ enum MacImportDropCheck {
         return ok()
     }
 
-    /// A temporary copy as `MacImportDrop.inPlace` keeps one: `<root>/<drop>/<file>/<name>`.
+    /// A temporary copy as a promise's is kept: `<root>/<drop>/<file>/<name>`.
     private static func tempCopy(of url: URL) -> URL {
         let target = MacImportDrop.tempRoot.appending(path: UUID().uuidString).appending(path: UUID().uuidString)
             .appending(path: url.lastPathComponent)
@@ -204,7 +207,7 @@ enum MacImportDropCheck {
         // Pictures: a folder with a picture in it and one in a subfolder, loose ones, and things that are not.
         let folder = work.appending(path: "Shoot")
         try? fm.createDirectory(at: folder.appending(path: "sub"), withIntermediateDirectories: true)
-        let picture = UIGraphicsImageRenderer(size: CGSize(width: 48, height: 32)).image { ctx in
+        let picture = BitmapCanvas.frame(size: CGSize(width: 48, height: 32)) { ctx in
             NSColor.orange.setFill()
             ctx.fill(CGRect(x: 0, y: 0, width: 48, height: 32))
         }
@@ -218,41 +221,36 @@ enum MacImportDropCheck {
         try? Data("%PDF-1.4\n%%EOF\n".utf8).write(to: pdf)
         try? Data("hello".utf8).write(to: text)
 
-        // 1. The providers.
+        // 1. The pasteboard.
         do {
-            let finder = await MacImportDrop.read([NSItemProvider(object: folder as NSURL), NSItemProvider(object: loose as NSURL)])
-            r.record("1 finder providers", ["urls": finder.urls.map(\.path), "copies": finder.copies])
+            let finder = await read([folder as NSURL, loose as NSURL])
+            r.record("1 finder's files", ["urls": finder.urls.map(\.path), "copies": finder.copies])
             r.check(finder.urls == [folder.standardizedFileURL, loose.standardizedFileURL] && !finder.copies,
                     "a Finder drag's file URLs are the originals, in order, not copies")
 
-            // A file-reference URL as a drag's pasteboard carries it: "file:///.file/id=…" as the bytes
-            // under `public.file-url`, and as an NSURL. Measured: Swift's `URL` resolves a reference to its
+            // A file-reference URL as a drag's pasteboard carries it: "file:///.file/id=…" as the string under
+            // `public.file-url`, and as an NSURL. Measured: Swift's `URL` resolves a reference to its
             // path wherever one is made or bridged, so this stays green with `pathURL`'s own resolution
             // removed (2026-11-05); it is kept as the guard that a dropped reference ends as the path.
             let reference = (NSURL(fileURLWithPath: loose.path).fileReferenceURL() as NSURL?)
-            var asBytes: [String] = [], asObject: [String] = []
+            var asText: [String] = [], asObject: [String] = []
             if let ref = reference {
-                let bytes = NSItemProvider(item: Data((ref.absoluteString ?? "").utf8) as NSData, typeIdentifier: UTType.fileURL.identifier)
-                asBytes = await MacImportDrop.read([bytes]).urls.map(\.path)
-                asObject = await MacImportDrop.read([NSItemProvider(object: ref)]).urls.map(\.path)
+                let item = NSPasteboardItem()
+                item.setString(ref.absoluteString ?? "", forType: .fileURL)
+                asText = await read([item]).urls.map(\.path)
+                asObject = await read([ref]).urls.map(\.path)
             }
-            r.record("1 file-reference URL", ["reference": reference?.absoluteString ?? "-", "as_bytes": asBytes, "as_object": asObject])
+            r.record("1 file-reference URL", ["reference": reference?.absoluteString ?? "-", "as_text": asText, "as_object": asObject])
             r.check(reference?.absoluteString?.contains("/.file/id=") == true, "the case is a real file-reference URL")
-            r.check(asBytes == [loose.standardizedFileURL.path], "a file-reference URL's bytes are read as the file's path: \(asBytes)")
+            r.check(asText == [loose.standardizedFileURL.path], "a file-reference URL's text is read as the file's path: \(asText)")
             r.check(asObject == [loose.standardizedFileURL.path], "and an NSURL of one too: \(asObject)")
 
-            // A provider with only the file's data (another app's drag): no file URL, a file representation.
-            let handed = NSItemProvider()
-            handed.registerFileRepresentation(forTypeIdentifier: UTType.jpeg.identifier, fileOptions: [], visibility: .all) { done in
-                let tmp = FileManager.default.temporaryDirectory.appending(path: "drop-check-\(UUID().uuidString).jpg")
-                try? jpeg.write(to: tmp)
-                done(tmp, false, nil)
-                return nil
-            }
-            let copied = await MacImportDrop.read([handed])
+            // A promise of a file (Photos' drag): no file URL, the file written when it is asked for.
+            let promiser = Promised(name: "promised.jpg", data: jpeg)
+            let copied = await read([NSFilePromiseProvider(fileType: UTType.jpeg.identifier, delegate: promiser)])
             let copyURL = copied.urls.first
-            r.record("1 data-only provider", ["read": copied.urls.map(\.path), "copies": copied.copies])
-            r.check(copied.copies && copied.urls.count == 1, "a provider with only the file's data gives one copy, said to be one")
+            r.record("1 a promised file", ["read": copied.urls.map(\.path), "copies": copied.copies])
+            r.check(copied.copies && copied.urls.count == 1, "a promise of a file gives one copy, said to be one")
             r.check(copyURL.map { $0.path.hasPrefix(MacImportDrop.tempRoot.standardizedFileURL.path + "/") && fm.fileExists(atPath: $0.path) } == true,
                     "the copy is in the drop's temporary folder")
             if let copyURL {
@@ -260,16 +258,19 @@ enum MacImportDropCheck {
                 r.check(!fm.fileExists(atPath: copyURL.deletingLastPathComponent().deletingLastPathComponent().path),
                         "a discarded copy's folders are removed")
             }
+            withExtendedLifetime(promiser) {}
 
-            let mixed = await MacImportDrop.read([cube, pdf, loose, text].map { NSItemProvider(object: $0 as NSURL) })
+            let mixed = await read([cube, pdf, loose, text].map { $0 as NSURL })
             r.record("1 not pictures", ["read": mixed.urls.map(\.lastPathComponent)])
             r.check(mixed.urls == [loose.standardizedFileURL], "a LUT, a PDF and a text file are left out: \(mixed.urls.map(\.lastPathComponent))")
-            let pdfOnly = NSItemProvider(item: Data("%PDF".utf8) as NSData, typeIdentifier: UTType.pdf.identifier)
-            let jpegOnly = NSItemProvider(item: jpeg as NSData, typeIdentifier: UTType.jpeg.identifier)
-            let fileOnly = NSItemProvider(object: cube as NSURL)
-            r.check(!MacImportDrop.mayHold([pdfOnly]), "a drag that says it is a PDF is refused before it is read")
-            r.check(MacImportDrop.mayHold([jpegOnly]) && MacImportDrop.mayHold([pdfOnly, jpegOnly]), "one that holds a picture is taken")
-            r.check(MacImportDrop.mayHold([fileOnly]), "one that says only 'a file' is read (what it is decides then)")
+            func offers(_ items: [any NSPasteboardWriting]) async -> Bool { await board(items) { MacImportDrop.verdict($0, local: false).takes } }
+            r.check(await offers([pdf as NSURL]) == false, "a drag of a PDF is refused before it is dropped")
+            let one = await offers([loose as NSURL]), among = await offers([pdf as NSURL, loose as NSURL]), whole = await offers([folder as NSURL])
+            r.check(one && among && whole, "one that holds a picture, or a folder, is taken")
+            let promisedPicture = NSFilePromiseProvider(fileType: UTType.jpeg.identifier, delegate: promiser)
+            r.check(await offers([promisedPicture]), "and a promise of a picture")
+            let own = await board([loose as NSURL]) { MacImportDrop.verdict($0, local: true).takes }
+            r.check(!own, "a drag of the app's own is not a drop to import")
         }
 
         // 2. Many files.
@@ -279,33 +280,23 @@ enum MacImportDropCheck {
             let n = 400
             let urls = (0..<n).map { many.appending(path: String(format: "IMG_%04d.jpg", $0)) }
             for u in urls { try? jpeg.write(to: u) }
-            // Two kinds of provider: made here (in process), and handed back by a pasteboard (loaded
-            // from the pasteboard server, as a drag's are from the drag's pasteboard). Interleaved
-            // (this machine drifts), three rounds, at several widths; 1 is round 1's one at a time.
-            let board = UIPasteboard(name: UIPasteboard.Name("com.spektralab.drop-check.\(UUID().uuidString)"), create: true)
-            let widths = [1, 4, 16, 64, n]
-            var times: [String: [Int]] = [:]
-            var all = MacImportDrop.Picks(urls: []), wrong: [String] = []
+            // Through the pasteboard server, as a drag's are: what the drop's own call costs (`holds`, on the main
+            // thread) and the look at the files after it, three rounds.
+            var held: [Int] = [], looked: [Int] = [], wrong: [Int] = []
             for _ in 0..<3 {
-                for kind in ["in_process", "pasteboard"] {
-                    for w in widths {
-                        var providers = urls.map { NSItemProvider(object: $0 as NSURL) }
-                        if kind == "pasteboard", let board {
-                            board.itemProviders = providers
-                            providers = board.itemProviders
-                        }
-                        let t0 = ContinuousClock.now
-                        let got = await MacImportDrop.read(providers, width: w)
-                        times["\(kind) w\(w)", default: []].append(ms(since: t0))
-                        if got.urls != urls.map(\.standardizedFileURL) { wrong.append("\(kind) w\(w): \(got.urls.count)") }
-                        if kind == "in_process", w == MacImportDrop.readWidth { all = got }
-                    }
+                let got = await board(urls.map { $0 as NSURL }) { board in
+                    let t0 = ContinuousClock.now
+                    let h = MacImportDrop.holds(board)
+                    held.append(ms(since: t0))
+                    let t1 = ContinuousClock.now
+                    let picks = await MacImportDrop.read(h)
+                    looked.append(ms(since: t1))
+                    return picks
                 }
+                if got.urls != urls.map(\.standardizedFileURL) { wrong.append(got.urls.count) }
             }
-            if let board { UIPasteboard.remove(withName: board.name) }
-            r.record("2 many providers", ["providers": n, "ms": times, "wrong": wrong, "width_used": MacImportDrop.readWidth])
-            r.check(all.urls == urls.map(\.standardizedFileURL), "\(n) providers read, every file, in the drop's order")
-            r.check(wrong.isEmpty, "at every width, from both kinds of provider: \(wrong.prefix(3))")
+            r.record("2 many files", ["files": n, "holds_ms": held, "read_ms": looked, "wrong": wrong])
+            r.check(wrong.isEmpty, "\(n) files read, every one, in the drop's order (\(wrong))")
         }
 
         // 3. A drop with no catalog, as the window's drop makes it.
@@ -376,21 +367,21 @@ enum MacImportDropCheck {
 
         // 4b. The net under a stuck page (2026-11-05: one plain Cancel in the gate run left the page standing,
         // not dismissing, nothing asked). SwiftUI cannot be made to leave it standing on purpose, so the
-        // net's own act is checked: the page's controller found (`MacImportCoverProbe`), taken down by
-        // UIKit alone, and SwiftUI left consistent: the request let go, the page's `onDisappear` run,
+        // net's own act is checked: the page's cover found (`MacImportCover`), taken down by
+        // itself, and SwiftUI left consistent: the request let go, the page's `onDisappear` run,
         // nothing else dismissed, and the next drop gets a new page that a Cancel closes.
         do {
             _ = drop([loose], router: router)
             let first = await pageUp()
             let id = library.importShown
-            r.check(first != nil && id != nil && MacImportCover.stands(id!), "the net finds the open page's own controller")
+            r.check(first != nil && id != nil && MacImportCover.stands(id!), "the net finds the open page's own cover")
             if let id {
                 let t0 = ContinuousClock.now
                 MacImportCover.takeDown(id)
                 let off = await gone(t0)
                 r.record("4b the net takes the page down", ["gone_ms": off, "covers": covers(), "shown": library.importShown.map { "\($0)" } ?? "-",
                                                          "asked": library.importAsked])
-                r.check(off >= 0 && library.importShown == nil, "taken down by UIKit, the page goes and SwiftUI lets its request go (\(covers()))")
+                r.check(off >= 0 && library.importShown == nil, "taken down, the page goes and SwiftUI lets its request go (\(covers()))")
                 r.check(first?.closed == true, "and the page's session is closed")
             }
             _ = drop([third], router: router)

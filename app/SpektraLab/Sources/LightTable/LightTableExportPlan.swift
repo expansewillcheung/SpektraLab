@@ -24,7 +24,7 @@
 //  are handed to ImageIO a band at a time (1,024 rows), each band drawn as tiles at most 2,048 px
 //  wide; a film's picture is read when the first band it touches is drawn and let go of after its
 //  last. This file is the arithmetic of all that — sizes, the shadow's margin, the tiles, which
-//  film each band needs and the textures' budget — with no UIKit and no GPU, so
+//  film each band needs and the textures' budget — with no AppKit and no GPU, so
 //  `tools/lighttable_export_selftest.swift` holds it on a Mac.
 
 import CoreGraphics

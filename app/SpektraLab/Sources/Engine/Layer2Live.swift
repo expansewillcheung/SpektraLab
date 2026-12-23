@@ -94,20 +94,16 @@ final class Layer2Live {
     @ObservationIgnored private var again = false
     @ObservationIgnored private let work = Layer2Work()
     @ObservationIgnored private var still: (key: String, image: CGImage)?
-    @ObservationIgnored nonisolated(unsafe) private var warning: NSObjectProtocol?
     @ObservationIgnored nonisolated(unsafe) private var reclaiming: NSObjectProtocol?
     @ObservationIgnored nonisolated(unsafe) private var short: NSObjectProtocol?
     @ObservationIgnored nonisolated(unsafe) private var luts: NSObjectProtocol?
     @ObservationIgnored private let log = Logger(subsystem: "com.spektralab.mac", category: "layer2")
 
     init() {
-        // A memory warning: the pass's copies of the picture go, and are drawn again at the next pass.
-        warning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
-                                                         object: nil, queue: .main) { [weak work] _ in work?.drop() }
-        // And when a job someone waits on cannot fit (`RenderQueue.reclaim`).
+        // When a job someone waits on cannot fit (`RenderQueue.reclaim`): the pass's copies of the picture go, and are drawn
+        // again at the next pass.
         reclaiming = NotificationCenter.default.addObserver(forName: .spkReclaim, object: nil, queue: .main) { [weak work] _ in work?.drop() }
-        // And on the scheduler's word for memory pressure (`MemoryRelease`): the operating system's dispatch source
-        // reaches it on any Mac, where UIKit's warning may never come (DIAG-2026-11-13).
+        // And on the scheduler's word for memory pressure (`MemoryRelease`).
         short = NotificationCenter.default.addObserver(forName: .spkMemoryWarning, object: nil, queue: .main) { [weak work] _ in
             work?.drop()
             LUTTableCache.shared.drop()
@@ -129,7 +125,6 @@ final class Layer2Live {
 
     deinit {
         if let luts { NotificationCenter.default.removeObserver(luts) }
-        if let warning { NotificationCenter.default.removeObserver(warning) }
         if let reclaiming { NotificationCenter.default.removeObserver(reclaiming) }
         if let short { NotificationCenter.default.removeObserver(short) }
     }

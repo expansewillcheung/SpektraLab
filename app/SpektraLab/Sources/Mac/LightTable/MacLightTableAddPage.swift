@@ -15,7 +15,7 @@
 //  - **The bottom bar**: *Select All*, *Select None*, the count, *Cancel* (Esc) and *Lay Down n* (Return).
 //
 //  **Opening and closing at once.** The sheet it replaces took its time to go: a SwiftUI sheet is a hosting
-//  controller of its own that UIKit presents and dismisses with its animation, and its grid of every day's
+//  window of its own, presented and dismissed with its animation, and its grid of every day's
 //  tiles was built in it each time (`--lighttable-check` times both, report.json `add_page`). This page is an
 //  overlay of the Light Table's own page — drawn in the same pass as the state that shows it, gone in the
 //  same pass as the one that hides it, no presentation, no animation, the table's textures untouched under it.
@@ -296,7 +296,7 @@ struct MacLightTableAddPage: View {
         guard pickable(image) else { return }
         let command = flags.contains(.command), shift = flags.contains(.shift)
         let now = Date()
-        if !command, !shift, let last = lastClick, last.id == image.id, now.timeIntervalSince(last.at) < 0.5,
+        if !command, !shift, let last = lastClick, last.id == image.id, MacDoubleClick.follows(last.at, now),
            let id = UUID(uuidString: image.id.image) {
             lastClick = nil
             layDown([id])

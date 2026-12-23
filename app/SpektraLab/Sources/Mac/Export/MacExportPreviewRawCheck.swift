@@ -377,7 +377,7 @@ enum MacExportPreviewRawCheck {
         let f = model.library.frame(id)
         r.check(settled, "\(step): the page's frame is developed for the edit and decoder now chosen (state \(f.map { "\($0.develop)" } ?? "-"), needs develop \(f.map(model.darkroom.needsDevelop) ?? true))")
         await MacMasksCheck.pause(1.0)
-        let pageWidth = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first?.bounds.width }.first ?? 0
+        let pageWidth = CheckWindow.front?.bounds.width ?? 0
         let page = MacExportPreviewCheck.drawnPage()
         let preview = page.flatMap { MacExportPreviewCheck.viewer(of: $0, pageWidth: pageWidth) }
         let tag = step.prefix(2)

@@ -149,7 +149,8 @@ struct MacSettingsGeneral: View {
                     .padding(.top, MacMetric.pt(4))
                 command(Self.quoted(Self.executable) + " mcp")
                 Button(copied ? L("Copied") : L("Copy MCP Configuration")) {
-                    UIPasteboard.general.string = Self.mcpConfiguration
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(Self.mcpConfiguration, forType: .string)
                     copied = true
                 }
                 .buttonStyle(MacSettingsButtonStyle())

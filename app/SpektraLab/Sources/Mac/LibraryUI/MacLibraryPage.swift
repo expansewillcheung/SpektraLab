@@ -2,7 +2,7 @@
 //
 //  The navigator sidebar (`MacLibrarySidebar`) at the left, the one wall, the grid (`MacLibraryGrid`),
 //  all reading one `MacLibraryData` (`MacLibraryUI.store`). Chosen by `LibraryScreen` in place of the
-//  window's wide page on Mac Catalyst; the window's page, and the host's, are as they were.
+//  window's wide page on the Mac; the window's page, and the host's, are as they were.
 //  `LibraryScreen`'s dialogs (Remove, the import's Change) stay its own.
 //
 //  Keys (§5): ← → ↑ ↓ (⇧ extends), Return opens in Develop, ⌘A, Escape, ⌘+ ⌘−, ⌃⌘S the sidebar,

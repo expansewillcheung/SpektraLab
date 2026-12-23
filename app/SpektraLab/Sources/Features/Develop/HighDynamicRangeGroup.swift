@@ -23,6 +23,7 @@
 //  应用胶片模拟 is not inside 解码 — it is the switch under it — so item 6's layout wins: the group is 解码's last
 //  part, and so the row directly above 应用胶片模拟.
 
+import AppKit
 import SwiftUI
 
 struct HighDynamicRangeGroup: View {

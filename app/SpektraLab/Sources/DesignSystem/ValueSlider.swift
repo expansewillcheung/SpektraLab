@@ -299,7 +299,8 @@ final class SliderWrites {
         pending = f
         if link == nil {
             let t = Target(); t.owner = self; target = t
-            let l = CADisplayLink(target: t, selector: #selector(Target.tick(_:)))
+            guard let screen = MacPointer.mainWindow?.screen ?? NSScreen.main ?? NSScreen.screens.first else { flush(); return }
+            let l = screen.displayLink(target: t, selector: #selector(Target.tick(_:)))
             l.add(to: .main, forMode: .common)
             link = l
         }
@@ -392,7 +393,7 @@ struct SliderField: View {
                 selectAll()
             }
             .onChange(of: focused) { _, f in
-                // Catalyst closes a field on Esc itself, before any key handler of ours sees the key.
+                // A field that closes on Esc itself says nothing of why.
                 if !f, MacKeys.handlingEscape { cancelled = true }
                 if f {
                     draft = shown; settled = shown; cancelled = false
@@ -410,7 +411,7 @@ struct SliderField: View {
                 if MacKeyFocus.commitEditing?.owner == commitOwner { MacKeyFocus.commitEditing = nil }
             }
             .onSubmit { apply(); focused = false }
-            // Esc never reaches the field (a `UITextField` passes it up): the window's Esc asks the field to put its
+            // Esc is the window's key monitor's, which asks the field to put its
             // text back (`MacKeyFocus.cancelEditing`, through `commitEditing.cancel`).
             // Tab takes what is typed, as Return does (a lone field has nowhere for Tab to go, and kept it open).
             .onKeyPress(.tab) {
@@ -444,7 +445,6 @@ struct SliderField: View {
             }
             .dragBesideScroll(onChanged: { g in
                 if scrubbing == nil {
-                    MacKeyFocus.fieldOpening = true
                     // A press that has not moved yet is still a click.
                     guard abs(g.translation.width) >= SliderScrub.threshold || abs(g.translation.height) >= SliderScrub.threshold else { return }
                     guard abs(g.translation.width) >= abs(g.translation.height) || g.pointer else { return }
@@ -464,16 +464,13 @@ struct SliderField: View {
                     // A click (not a scroll that began here): the number, selected, for typing.
                     focused = true
                 }
-                DispatchQueue.main.async { MacKeyFocus.fieldOpening = false }
             })
     }
 
     /// The number selected, so typing replaces it: once the field has the keys (a turn after the focus moves).
     private func selectAll() {
         DispatchQueue.main.async {
-            // Only a field: the window's anchor answers Select All with the library's (⌘A, every photograph).
-            guard MacKeyFocus.editingField != nil else { return }
-            UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+            (MacKeyFocus.editingField as? NSText)?.selectAll(nil)
         }
     }
 

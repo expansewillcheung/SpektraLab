@@ -339,8 +339,8 @@ final class MaskLive {
 
     private func present(_ t0: CFTimeInterval?) {
         guard let l = live, let layer, let queue, let compose else { return }
-        // A present per move, as the move comes: a pointer's events come once a display frame (UIKit coalesces the
-        // rest: `MaskPress`). Only a GPU still on the last three (the layer's drawables) holds a move, to be drawn when one is done. Measured
+        // A present per move, as the move comes: a pointer's events come once a display frame (AppKit coalesces the
+        // rest). Only a GPU still on the last three (the layer's drawables) holds a move, to be drawn when one is done. Measured
         // (2026-11-13, `--masks-check`'s cost): holding moves for the display's next frame (a display link) or for the
         // drawable's presented handler held them 40–140 ms whenever the main actor was busy; a present per move
         // waits in `nextDrawable` at most about a frame, and only when moves come faster than the display.

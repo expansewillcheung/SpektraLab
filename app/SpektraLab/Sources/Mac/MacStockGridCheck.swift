@@ -55,24 +55,24 @@ enum MacStockGridCheck {
 
     /// A scroll view of the window, as it is laid: where it is, how large, and how large inside.
     struct Scroll {
-        let view: UIScrollView
+        let view: NSScrollView
         var frame: CGRect
         var content: CGSize
     }
 
-    /// Every scroll view on screen in the key window, in the window's own points.
+    /// Every scroll view on screen in the main window, in the window's own points.
     static func scrolls() -> [Scroll] {
-        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-        guard let window = windows.first(where: \.isKeyWindow) ?? windows.first else { return [] }
-        var found: [Scroll] = []
-        func walk(_ v: UIView) {
-            if let s = v as? UIScrollView, !s.isHidden, s.bounds.width > 0, s.bounds.height > 0 {
-                found.append(Scroll(view: s, frame: s.convert(s.bounds, to: window), content: s.contentSize))
-            }
-            v.subviews.forEach(walk)
+        CheckWindow.tree(CheckWindow.content).compactMap { v in
+            guard let s = v as? NSScrollView, !s.isHidden, s.checkWindow.width > 0, s.checkWindow.height > 0 else { return nil }
+            return Scroll(view: s, frame: frame(s), content: s.checkInside)
         }
-        walk(window)
-        return found
+    }
+
+    /// Where a scroll view is in the window: a strip's as the page keeps it (`WindowPlace`: the interface scale is
+    /// SwiftUI's, and AppKit's own conversion does not know it), any other's as AppKit has it.
+    static func frame(_ s: NSScrollView) -> CGRect { place(s)?.frame ?? CheckWindow.frame(s) }
+    static func place(_ s: NSScrollView) -> WindowPlace? {
+        MacNestedScrolls.shared.probes.lazy.compactMap(\.probe).first { $0.scrollView === s }?.place
     }
 
     /// The scroll views of the column's Film & Paper, found by what they hold: the one as tall inside as the film's
@@ -81,8 +81,8 @@ enum MacStockGridCheck {
     /// places, the window's.
     struct Laid {
         var film: Scroll?, paper: Scroll?, column: Scroll?
-        func height(_ s: Scroll?) -> Double { s.map { Double($0.view.bounds.height) } ?? -1 }
-        func width(_ s: Scroll?) -> Double { s.map { Double($0.view.bounds.width) } ?? -1 }
+        func height(_ s: Scroll?) -> Double { s.map { Double($0.view.checkWindow.height) } ?? -1 }
+        func width(_ s: Scroll?) -> Double { s.map { Double($0.view.checkWindow.width) } ?? -1 }
     }
 
     static func content(_ cards: [StockPreviewCard], width: Double) -> Double {
@@ -95,17 +95,17 @@ enum MacStockGridCheck {
 
     static func laid(film: [StockPreviewCard], paper: [StockPreviewCard]) -> Laid {
         let all = scrolls()
-        func grid(_ cards: [StockPreviewCard], not other: UIScrollView? = nil) -> Scroll? {
+        func grid(_ cards: [StockPreviewCard], not other: NSScrollView? = nil) -> Scroll? {
             all.first { s in
                 // As tall inside as its cards, and the room under them that lets it reach its foot (`StockGridLayout.trailing`).
-                let l = layout(cards, width: Double(s.view.bounds.width))
-                return s.view !== other && s.content.width <= s.view.bounds.width + 0.5
-                    && abs(Double(s.content.height) - l.content - l.trailing(window: Double(s.view.bounds.height))) < 1
+                let l = layout(cards, width: Double(s.view.checkWindow.width))
+                return s.view !== other && s.content.width <= s.view.checkWindow.width + 0.5
+                    && abs(Double(s.content.height) - l.content - l.trailing(window: Double(s.view.checkWindow.height))) < 1
             }
         }
         let f = grid(film), p = grid(paper, not: f?.view)
         let outer = f.flatMap { f in
-            sequence(first: f.view.superview, next: { $0?.superview }).lazy.compactMap { $0 as? UIScrollView }.first
+            sequence(first: f.view.superview, next: { $0?.superview }).lazy.compactMap { $0 as? NSScrollView }.first
         }
         return Laid(film: f, paper: p, column: outer.flatMap { o in all.first { $0.view === o } })
     }
@@ -144,7 +144,7 @@ enum MacStockGridCheck {
             let l = laid(film: filmCards, paper: paperCards())
             guard let film = l.film, let paper = l.paper, let column = l.column else {
                 check(false, "\(name): the film's grid, the paper's and the column's scroll are on the page (\(l.film != nil), \(l.paper != nil), \(l.column != nil))")
-                facts[name] = scrolls().map { "\(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.view.bounds.width))x\(Int($0.view.bounds.height)) inside \(Int($0.content.width))x\(Int($0.content.height))" }
+                facts[name] = scrolls().map { "\(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.view.checkWindow.width))x\(Int($0.view.checkWindow.height)) inside \(Int($0.content.width))x\(Int($0.content.height))" }
                 return l
             }
             let width = l.width(film)
@@ -159,7 +159,7 @@ enum MacStockGridCheck {
             let want = StripSplit.resolve(room)
             facts[name] = ["column": width, "room": room.room, "across": StockGridRule.columns(width: width), "film": l.height(film),
                            "paper": l.height(paper), "film_inside": Double(film.content.height), "paper_inside": Double(paper.content.height),
-                           "film_at": Double(film.view.contentOffset.y), "paper_at": Double(paper.view.contentOffset.y),
+                           "film_at": Double(film.view.checkOffset.y), "paper_at": Double(paper.view.checkOffset.y),
                            "column_inside": Double(column.content.height)]
             // Within half a point: the page's points are laid on the window's pixels (a strip of 127 pt is 127.2).
             check(abs(want.film - l.height(film)) <= 0.5 && abs(want.paper - l.height(paper)) <= 0.5,
@@ -199,9 +199,9 @@ enum MacStockGridCheck {
         // …each to its row's rest: straight under its maker's name, no row cut above it (the review of 2026-11-16).
         func rests(_ scroll: Scroll?, _ cards: [StockPreviewCard], on stock: String, _ what: String) {
             guard let scroll, let at = cards.firstIndex(where: { $0.stock == stock }) else { check(false, "\(what): its strip is on the page"); return }
-            let l = layout(cards, width: Double(scroll.view.bounds.width)), window = Double(scroll.view.bounds.height)
+            let l = layout(cards, width: Double(scroll.view.checkWindow.width)), window = Double(scroll.view.checkWindow.height)
             guard let row = l.row(ofCard: at) else { check(false, "\(what): its row"); return }
-            let rest = min(l.rest(row), l.foot(window: window)), now = Double(scroll.view.contentOffset.y)
+            let rest = min(l.rest(row), l.foot(window: window)), now = Double(scroll.view.checkOffset.y)
             let top = l.rows[row].top - now
             check(abs(now - rest) <= 0.5 && abs(top - l.lead(row)) <= 0.5,
                   "\(what) rests straight under its maker's name: the strip at \(now) for \(rest), the row \(top) pt down a \(window) pt window")
@@ -211,19 +211,19 @@ enum MacStockGridCheck {
         // Mid-scroll, as a wheel may leave the strip: a row cut by the held name keeps its names (its pictures are
         // part seen); a row whose pictures are wholly under the name is not drawn — no names without pictures.
         if let film = cine.film {
-            let l = layout(filmCards, width: Double(film.view.bounds.width))
+            let l = layout(filmCards, width: Double(film.view.checkWindow.width))
             let from = l.rest(max(l.rows.count - 3, 0))
-            film.view.setContentOffset(CGPoint(x: 0, y: from + 40), animated: false)
+            film.view.checkScroll(to: CGPoint(x: 0, y: from + 40))
             await MacMasksCheck.pause(0.6)
             await MacMasksCheck.capture("grid-mid-scroll")
-            film.view.setContentOffset(CGPoint(x: 0, y: from + 70), animated: false)
+            film.view.checkScroll(to: CGPoint(x: 0, y: from + 70))
             await MacMasksCheck.pause(0.6)
             await MacMasksCheck.capture("grid-mid-scroll-names-gone")
-            let gone = l.shown(at: from + 70, window: Double(film.view.bounds.height)).gone
-            facts["mid_scroll"] = ["from": from, "gone_at_plus_70": gone, "gone_at_plus_40": l.shown(at: from + 40, window: Double(film.view.bounds.height)).gone]
+            let gone = l.shown(at: from + 70, window: Double(film.view.checkWindow.height)).gone
+            facts["mid_scroll"] = ["from": from, "gone_at_plus_70": gone, "gone_at_plus_40": l.shown(at: from + 40, window: Double(film.view.checkWindow.height)).gone]
             // Back to the chosen film's rest for what follows.
             if let at = filmCards.firstIndex(where: { $0.stock == "kodak_vision3_500t" }), let row = l.row(ofCard: at) {
-                film.view.setContentOffset(CGPoint(x: 0, y: min(l.rest(row), l.foot(window: Double(film.view.bounds.height)))), animated: false)
+                film.view.checkScroll(to: CGPoint(x: 0, y: min(l.rest(row), l.foot(window: Double(film.view.checkWindow.height)))))
             }
             await MacMasksCheck.pause(0.4)
         }

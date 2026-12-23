@@ -7,8 +7,8 @@
 //  each event an `NSEvent` of the app's window (a mouse's move, press, drag and lift with the window's number and its
 //  place in the window; a scroll from a `CGEvent` with its phase, momentum phase and precise or line deltas) **posted
 //  into the app's own queue** (`NSApplication.postEvent:atStart:`). From there it takes the road a hand's does: the
-//  local monitors (`MacScrollMonitor`), `sendEvent`, the window, Catalyst's bridge to UIKit, the hit-test, the hover and
-//  the gesture recognisers, the scroll views' own scrolling. Only the window server's part — which window is under the
+//  local monitors (`MacScrollMonitor`, `MacKeyMonitor`), `sendEvent`, the window, the hit-test, the hover and
+//  the gestures, the scroll views' own scrolling. Only the window server's part — which window is under the
 //  pointer — is skipped, and the checks name the window.
 //
 //  **Nothing may come to the front** (`FocusGuard`): while an act is posted, AppKit's ways to activate the app or order
@@ -17,17 +17,15 @@
 //  not frontmost). Not in a release build.
 
 #if DEBUG
-import CoreGraphics
-import Foundation
-import ObjectiveC
 import AppKit
+import ObjectiveC
 
 @MainActor
 enum MacHIDPost {
     /// The key window, in which a check's points are given.
-    static var window: UIWindow? {
-        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-        return windows.first(where: \.isKeyWindow) ?? windows.first { !$0.isHidden && $0.bounds.width > 200 } ?? windows.first
+    static var window: NSWindow? {
+        let windows = NSApplication.shared.windows.filter { $0.isVisible && $0.frame.width > 200 }
+        return windows.first(where: \.isKeyWindow) ?? MacPointer.mainWindow ?? windows.first
     }
 
     /// Why the acts stopped (an act that brought the app to the front), or nil.
@@ -35,12 +33,12 @@ enum MacHIDPost {
 
     static func f(_ p: CGPoint) -> String { String(format: "%.1f %.1f", p.x, p.y) }
 
-    // MARK: the acts (points in `window`'s, UIKit's)
+    // MARK: the acts (points in `window`'s content, y down from its top left)
 
     /// The pointer moved to `p`, from 12 points to its left, in eight steps.
     static func hover(_ p: CGPoint) async -> Bool {
         await act("hover \(f(p))") { w in
-            for i in 0...8 { await mouse(5, CGPoint(x: p.x - 12 + 1.5 * CGFloat(i), y: p.y), w) }   // NSEventTypeMouseMoved
+            for i in 0...8 { await mouse(.mouseMoved, CGPoint(x: p.x - 12 + 1.5 * CGFloat(i), y: p.y), w) }
             try? await Task.sleep(for: .milliseconds(150))
         }
     }
@@ -48,30 +46,27 @@ enum MacHIDPost {
     /// Moved to `from`, pressed, held still `hold` seconds, `steps` drags to `to`, a rest, lifted. `from == to`: a click.
     static func drag(_ from: CGPoint, _ to: CGPoint, steps: Int = 24, hold: Double = 0) async -> Bool {
         await act("drag \(f(from)) → \(f(to)) in \(steps)\(hold > 0 ? ", held \(hold) s" : "")") { w in
-            for i in 0...6 { await mouse(5, CGPoint(x: from.x - 9 + 1.5 * CGFloat(i), y: from.y), w) }
-            await mouse(1, from, w)                                                    // NSEventTypeLeftMouseDown
+            for i in 0...6 { await mouse(.mouseMoved, CGPoint(x: from.x - 9 + 1.5 * CGFloat(i), y: from.y), w) }
+            await mouse(.leftMouseDown, from, w)
             try? await Task.sleep(for: .milliseconds(Int(120 + hold * 1000)))
             for i in 1...max(steps, 1) {
                 let t = CGFloat(i) / CGFloat(max(steps, 1))
-                await mouse(6, CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t), w)   // LeftMouseDragged
+                await mouse(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t), w)
             }
             try? await Task.sleep(for: .milliseconds(200))
-            await mouse(2, to, w)                                                      // NSEventTypeLeftMouseUp
+            await mouse(.leftMouseUp, to, w)
             try? await Task.sleep(for: .milliseconds(150))
         }
     }
 
     /// A key pressed and let go by its virtual `keyCode` (Space 49, → 124, ← 123, Return 36, "x" 7), as AppKit's
     /// key-down and key-up of the window, posted into the app's queue like the mouse's (2.4.1 E1). From there it goes
-    /// where a hand's key goes: the window, Catalyst's bridge, UIKit's key commands (`MacKeyAnchor`'s) or the field
-    /// being edited. **No characters by default**: UIKit reads the key from its code; an event that carries its
-    /// text (" ", "\r") is offered to the text input system first, which in an app that is not in front takes it
-    /// and hands it on to nothing (measured 2026-11-16: Space and Return with their characters never reached a key
-    /// command, the arrows and both of them without did). So a field's typed text is not something this can drive.
+    /// where a hand's key goes: `MacKeyMonitor`, the window and its first responder. **No characters by default**: the
+    /// monitor reads the key from its code, and a field's typed text is not something this drives.
     static func key(_ characters: String = "", keyCode: UInt16, flags: UInt = 0) async -> Bool {
         await act("key \(keyCode) \(characters.debugDescription)") { w in
-            await keyEvent(10, characters, keyCode, flags, w)                          // NSEventTypeKeyDown
-            await keyEvent(11, characters, keyCode, flags, w)                          // NSEventTypeKeyUp
+            await keyEvent(.keyDown, characters, keyCode, flags, w)
+            await keyEvent(.keyUp, characters, keyCode, flags, w)
             try? await Task.sleep(for: .milliseconds(120))
         }
     }
@@ -84,7 +79,7 @@ enum MacHIDPost {
     /// line each, no phases.
     static func scroll(_ p: CGPoint, dy: Int, count: Int, _ kind: Scroll) async -> Bool {
         await act("scroll \(kind.rawValue) \(count) × \(dy) at \(f(p))") { w in
-            for i in 0...6 { await mouse(5, CGPoint(x: p.x - 9 + 1.5 * CGFloat(i), y: p.y), w) }
+            for i in 0...6 { await mouse(.mouseMoved, CGPoint(x: p.x - 9 + 1.5 * CGFloat(i), y: p.y), w) }
             try? await Task.sleep(for: .milliseconds(100))
             func decay(_ i: Int) -> Int32 { Int32((Double(dy) * pow(0.85, Double(i))).rounded()) }
             switch kind {
@@ -108,18 +103,13 @@ enum MacHIDPost {
 
     // MARK: the road
 
-    private struct Target { let ui: UIWindow; let ns: NSObject; let number: Int; let frame: CGRect }
-
-    private static func act(_ what: String, _ body: (Target) async -> Void) async -> Bool {
+    private static func act(_ what: String, _ body: (NSWindow) async -> Void) async -> Bool {
         if let stopped { print("pointer: not posted (\(stopped)): \(what)"); return false }
-        guard let ui = window, let ns = nsWindow(for: ui), let number = (ns.value(forKey: "windowNumber") as? NSNumber)?.intValue,
-              let frame = (ns.value(forKey: "frame") as? NSValue)?.cgRectValue, frame.width > 0 else {
-            print("pointer: no window to post to: \(what)"); return false
-        }
+        guard let window, window.contentView != nil else { print("pointer: no window to post to: \(what)"); return false }
         let front = frontmost()
-        FocusGuard.acceptFirstMouse(in: ns)
+        FocusGuard.acceptFirstMouse(in: window)
         FocusGuard.holding = true
-        await body(Target(ui: ui, ns: ns, number: number, frame: frame))
+        await body(window)
         FocusGuard.holding = false
         let after = frontmost()
         if FocusGuard.held > 0 { print("pointer: AppKit asked \(FocusGuard.held) time(s) to bring the app or its window to the front; held") }
@@ -132,71 +122,37 @@ enum MacHIDPost {
     }
 
     /// The pid of the frontmost application.
-    static func frontmost() -> Int {
-        let workspace = (NSClassFromString("NSWorkspace") as? NSObject.Type)?.value(forKey: "sharedWorkspace") as? NSObject
-        return ((workspace?.value(forKey: "frontmostApplication") as? NSObject)?.value(forKey: "processIdentifier") as? Int) ?? -1
-    }
+    static func frontmost() -> Int { NSWorkspace.shared.frontmostApplication.map { Int($0.processIdentifier) } ?? -1 }
 
-    private static var nsApp: NSObject? {
-        (NSClassFromString("NSApplication") as? NSObject.Type)?.value(forKey: "sharedApplication") as? NSObject
-    }
-
-    /// AppKit's window of `ui`: the app's visible window whose frame is `ui`'s shape (Catalyst draws the window's
-    /// points smaller, so by its aspect), the largest.
-    private static func nsWindow(for ui: UIWindow) -> NSObject? {
-        guard let all = nsApp?.value(forKey: "windows") as? [NSObject] else { return nil }
-        let aspect = ui.bounds.width / max(ui.bounds.height, 1)
-        return all.filter { w in
-            guard (w.value(forKey: "isVisible") as? Bool) == true, let f = (w.value(forKey: "frame") as? NSValue)?.cgRectValue, f.height > 0 else { return false }
-            return abs(f.width / f.height - aspect) < 0.03
-        }.max { a, b in
-            ((a.value(forKey: "frame") as? NSValue)?.cgRectValue.width ?? 0) < ((b.value(forKey: "frame") as? NSValue)?.cgRectValue.width ?? 0)
-        }
-    }
-
-    /// `p` (the UIKit window's points) in AppKit's window coordinates: the content fills the frame, y runs up.
-    private static func inWindow(_ p: CGPoint, _ t: Target) -> CGPoint {
-        let k = t.frame.width / max(t.ui.bounds.width, 1)
-        return CGPoint(x: p.x * k, y: t.frame.height - p.y * k)
+    /// `p` in AppKit's window coordinates, y up.
+    private static func inWindow(_ p: CGPoint, _ w: NSWindow) -> CGPoint {
+        guard let content = w.contentView else { return p }
+        return content.convert(content.isFlipped ? p : CGPoint(x: p.x, y: content.bounds.height - p.y), to: nil)
     }
 
     /// The same on the screen, as Quartz has it (top left of the main display).
-    private static func onScreen(_ p: CGPoint, _ t: Target) -> CGPoint {
-        let w = inWindow(p, t)
-        let mainHeight = CGDisplayBounds(CGMainDisplayID()).height
-        return CGPoint(x: t.frame.minX + w.x, y: mainHeight - (t.frame.minY + w.y))
+    private static func onScreen(_ p: CGPoint, _ w: NSWindow) -> CGPoint {
+        let q = w.convertPoint(toScreen: inWindow(p, w))
+        return CGPoint(x: q.x, y: CGDisplayBounds(CGMainDisplayID()).height - q.y)
     }
 
-    private static func post(_ event: NSObject) {
-        guard let app = nsApp else { return }
-        let sel = NSSelectorFromString("postEvent:atStart:")
-        guard let imp = class_getMethodImplementation(type(of: app), sel) else { return }
-        typealias Post = @convention(c) (AnyObject, Selector, AnyObject, Bool) -> Void
-        unsafeBitCast(imp, to: Post.self)(app, sel, event, false)
-    }
+    private static func post(_ event: NSEvent) { NSApplication.shared.postEvent(event, atStart: false) }
 
-    /// A mouse event of `type` (NSEventType) at `p`, posted, and a frame for it to be handled.
-    private static func mouse(_ type: UInt, _ p: CGPoint, _ t: Target) async {
-        guard let cls = NSClassFromString("NSEvent") else { return }
-        let sel = NSSelectorFromString("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:")
-        guard let method = class_getClassMethod(cls, sel) else { return }
-        typealias Make = @convention(c) (AnyClass, Selector, UInt, CGPoint, UInt, Double, Int, AnyObject?, Int, Int, Float) -> Unmanaged<AnyObject>?
-        let make = unsafeBitCast(method_getImplementation(method), to: Make.self)
-        let down = type == 1 || type == 6
-        guard let e = make(cls, sel, type, inWindow(p, t), 0, ProcessInfo.processInfo.systemUptime, t.number, nil, 0,
-                           type == 5 ? 0 : 1, down ? 1 : 0)?.takeUnretainedValue() as? NSObject else { return }
+    /// A mouse event of `type` at `p`, posted, and a frame for it to be handled.
+    private static func mouse(_ type: NSEvent.EventType, _ p: CGPoint, _ w: NSWindow) async {
+        let down = type == .leftMouseDown || type == .leftMouseDragged
+        guard let e = NSEvent.mouseEvent(with: type, location: inWindow(p, w), modifierFlags: [],
+                                         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+                                         eventNumber: 0, clickCount: type == .mouseMoved ? 0 : 1, pressure: down ? 1 : 0) else { return }
         post(e)
         try? await Task.sleep(for: .milliseconds(16))
     }
 
-    private static func keyEvent(_ type: UInt, _ characters: String, _ keyCode: UInt16, _ flags: UInt, _ t: Target) async {
-        guard let cls = NSClassFromString("NSEvent") else { return }
-        let sel = NSSelectorFromString("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:")
-        guard let method = class_getClassMethod(cls, sel) else { return }
-        typealias Make = @convention(c) (AnyClass, Selector, UInt, CGPoint, UInt, Double, Int, AnyObject?, NSString, NSString, Bool, UInt16) -> Unmanaged<AnyObject>?
-        let make = unsafeBitCast(method_getImplementation(method), to: Make.self)
-        guard let e = make(cls, sel, type, .zero, flags, ProcessInfo.processInfo.systemUptime, t.number, nil,
-                           characters as NSString, characters as NSString, false, keyCode)?.takeUnretainedValue() as? NSObject else { return }
+    private static func keyEvent(_ type: NSEvent.EventType, _ characters: String, _ keyCode: UInt16, _ flags: UInt, _ w: NSWindow) async {
+        guard let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: flags),
+                                       timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+                                       characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+                                       keyCode: keyCode) else { return }
         post(e)
         try? await Task.sleep(for: .milliseconds(16))
     }
@@ -208,33 +164,31 @@ enum MacHIDPost {
     }()
 
     /// A scroll event, made as the window server makes one (`CGEvent`), its window named, as AppKit's `NSEvent`.
-    private static func wheel(_ p: CGPoint, _ delta: Int32, lines: Bool, phase: Int64, momentum: Int64, _ t: Target) async {
-        func make(_ d: Int32) -> NSObject? {
+    private static func wheel(_ p: CGPoint, _ delta: Int32, lines: Bool, phase: Int64, momentum: Int64, _ w: NSWindow) async {
+        func make(_ d: Int32) -> NSEvent? {
             guard let e = CGEvent(scrollWheelEvent2Source: nil, units: lines ? .line : .pixel, wheelCount: 1, wheel1: d, wheel2: 0, wheel3: 0) else { return nil }
-            e.location = onScreen(p, t)
-            e.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(t.number))
-            e.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(t.number))
+            e.location = onScreen(p, w)
+            e.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(w.windowNumber))
+            e.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(w.windowNumber))
             // The field AppKit takes an event's window from (kCGSEventWindowIDField: the window server's own, 51).
-            if let field = CGEventField(rawValue: 51) { e.setIntegerValueField(field, value: Int64(t.number)) }
+            if let field = CGEventField(rawValue: 51) { e.setIntegerValueField(field, value: Int64(w.windowNumber)) }
             // And its place in that window (Quartz's, top left), which the window server writes for a hand's event:
             // `CGEventSetWindowLocation` (SkyLight's, exported by CoreGraphics; looked up, not linked).
             if let set = setWindowLocation {
-                let w = inWindow(p, t)
-                set(e, CGPoint(x: w.x, y: t.frame.height - w.y))
+                let q = inWindow(p, w)
+                set(e, CGPoint(x: q.x, y: w.frame.height - q.y))
             }
             if !lines {
                 e.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
                 e.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
                 e.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
             }
-            guard let cls = NSClassFromString("NSEvent"), let method = class_getClassMethod(cls, NSSelectorFromString("eventWithCGEvent:")) else { return nil }
-            typealias Make = @convention(c) (AnyClass, Selector, CGEvent) -> Unmanaged<AnyObject>?
-            return unsafeBitCast(method_getImplementation(method), to: Make.self)(cls, NSSelectorFromString("eventWithCGEvent:"), e)?.takeUnretainedValue() as? NSObject
+            return NSEvent(cgEvent: e)
         }
         guard var e = make(delta) else { return }
         // A line's sign as AppKit reads it: negative is the content moving up, as a pixel's is (the system may turn a
         // wheel's lines for natural scrolling).
-        if lines, let read = (e.value(forKey: "scrollingDeltaY") as? NSNumber)?.doubleValue, read != 0, (read < 0) != (delta < 0),
+        if lines, e.scrollingDeltaY != 0, (e.scrollingDeltaY < 0) != (delta < 0),
            let flipped = make(-delta) { e = flipped }
         post(e)
         try? await Task.sleep(for: .milliseconds(16))
@@ -251,14 +205,13 @@ enum FocusGuard {
     private static var firstMouse: Set<ObjectIdentifier> = []
 
     /// While an act is posted, the window's AppKit views take a click though the app is not frontmost: a window of an
-    /// app in the background answers its first click by bringing the app forward and **drops it** (Catalyst asks UIKit's
-    /// hit-test, which says no) — seen: the stage's `point(inside:)` asked and true, and no touch begun. A hand's click
+    /// app in the background answers its first click by bringing the app forward and **drops it**. A hand's click
     /// reaches a frontmost app, so the check makes the window take it as it would there.
-    static func acceptFirstMouse(in window: NSObject) {
-        guard let content = window.value(forKey: "contentView") as? NSObject else { return }
+    static func acceptFirstMouse(in window: NSWindow) {
+        guard let content = window.contentView else { return }
         var views = [content]
         while let v = views.popLast() {
-            views += (v.value(forKey: "subviews") as? [NSObject]) ?? []
+            views += v.subviews
             let cls: AnyClass = type(of: v)
             guard !firstMouse.contains(ObjectIdentifier(cls)) else { continue }
             firstMouse.insert(ObjectIdentifier(cls))

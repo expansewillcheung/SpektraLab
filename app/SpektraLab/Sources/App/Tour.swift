@@ -4,14 +4,14 @@
 //
 //  The snapshot harness draws pages one at a time in a window that is never
 //  shown, which says nothing about whether a sheet presents, stacks, changes
-//  height or gives way to a cover. Those are UIKit presentations and only
-//  happen in a real scene. The tour opens the app normally, walks the router
+//  height or gives way to a cover. Those are presentations and only
+//  happen in a real window. The tour opens the app normally, walks the router
 //  through every kind of presentation the flow map has, captures the window
 //  after each step, and quits.
 //
 //  It drives the router and the stores, not the buttons: it checks that each
-//  route presents what `Routes.swift` says, over the right thing. Under Mac
-//  Catalyst the window is sized to the drawings' page. It is a check of the
+//  route presents what `Routes.swift` says, over the right thing. The
+//  window is given its least size. It is a check of the
 //  app's plumbing on a Mac, not of a host.
 
 import SwiftUI
@@ -40,14 +40,7 @@ enum Tour {
 
     private static func run(_ request: TourRequest, model: AppServices) async {
         try? FileManager.default.createDirectory(at: request.directory, withIntermediateDirectories: true)
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        for scene in scenes {
-            let page = CGSize(width: Theme.Metric.designWidth, height: Theme.Metric.designHeight)
-            scene.sizeRestrictions?.minimumSize = page
-            scene.sizeRestrictions?.maximumSize = page
-            scene.titlebar?.titleVisibility = .hidden
-            scene.titlebar?.toolbar = nil
-        }
+        MacWindow.resize(to: MacWindow.leastContent)
         try? await Task.sleep(nanoseconds: 1_200_000_000)
 
         let router = model.router
@@ -55,29 +48,24 @@ enum Tour {
         func capture(_ name: String) async {
             try? await Task.sleep(nanoseconds: 1_300_000_000)      // a presentation's animation
             step += 1
-            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-            guard let window = windows.first(where: \.isKeyWindow) ?? windows.first else {
-                print("tour \(name): no window"); return
-            }
-            func write(_ w: UIWindow, _ file: String) {
-                let image = UIGraphicsImageRenderer(bounds: w.bounds).image { _ in
-                    w.drawHierarchy(in: w.bounds, afterScreenUpdates: true)
-                }
-                try? image.pngData()?.write(to: request.directory.appendingPathComponent(file))
+            guard let window = MacPointer.mainWindow else { print("tour \(name): no window"); return }
+            func write(_ w: NSWindow, _ file: String) {
+                guard let image = MacWindowCapture.picture(of: w) else { return }
+                try? FrameImage(cgImage: image).pngData()?.write(to: request.directory.appendingPathComponent(file))
             }
             let stem = String(format: "%02d-%@", step, name)
             write(window, stem + ".png")
-            // What is on top, in words: the pictures and this line must agree.
-            // On a reference device a sheet is a card in the page's own window. Under Mac
-            // Catalyst it is a window of its own, so each presented page is
-            // written beside the page under it: NN-name+1.png, +2.png.
-            var top = window.rootViewController
+            // What is on top, in words: the pictures and this line must agree. A cover is drawn in the page's own window
+            // (`WindowCovers`); a sheet is a window of its own, so each is written beside the page under it:
+            // NN-name+1.png, +2.png.
+            var kinds = WindowCovers.shared.stack.map { _ in "cover" }
+            var sheet = window.attachedSheet
             var depth = 0
-            var kinds: [String] = []
-            while let next = top?.presentedViewController {
-                top = next; depth += 1
-                if let own = next.view.window, own !== window { write(own, stem + "+\(depth).png") }
-                kinds.append(next.modalPresentationStyle == .fullScreen ? "cover" : "sheet")
+            while let own = sheet {
+                depth += 1
+                write(own, stem + "+\(depth).png")
+                kinds.append("sheet")
+                sheet = own.attachedSheet
             }
             print("tour \(stem)  presented \(kinds.isEmpty ? "nothing" : kinds.joined(separator: " > ")), path \(router.path.count), sheets \(router.sheets.map(\.id)), cover \(router.cover?.id ?? "-")")
         }

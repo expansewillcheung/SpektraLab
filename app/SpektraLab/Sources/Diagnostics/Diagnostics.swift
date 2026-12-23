@@ -254,13 +254,16 @@ final class Diagnostics {
             })
         }
         on(NSApplication.didBecomeActiveNotification) { Log.note(.app, "active") }
-        on(NSApplication.willResignActiveNotification) { Log.note(.app, "inactive") }
-        on(NSApplication.didHideNotification) { [weak self] in self?.left() }
+        on(NSApplication.willResignActiveNotification) { [weak self] in
+            Log.note(.app, "inactive")
+            self?.left()
+        }
         on(NSApplication.willTerminateNotification) { [weak self] in
+            self?.beforeLeaving()
             Log.note(.app, "terminate")
             self?.store?.flush()
         }
-        on(UIApplication.didReceiveMemoryWarningNotification) {
+        on(.spkMemoryWarning) {
             let reading = MemoryProbe.read()
             Log.warn(.app, "memory warning", ["footprint_mb": reading.footprint.megabytes, "allowance_mb": reading.appAvailable.megabytes,
                                               "phone_free_mb": reading.free.megabytes])
@@ -290,37 +293,22 @@ final class Diagnostics {
         }
     }
 
-    /// The app has been left: the file is whole on disk, and it is sent while
-    /// the operating system still lets the app run.
+    /// Another app is in front: the file is whole on disk, and it is sent.
     private func left() {
         beforeLeaving()
         Log.note(.app, "background")
         store?.flush()
         #if SPK_LOG_UPLOAD
         guard consent == .shared, canSend else { return }
-        let hold = BackgroundHold()
-        hold.id = UIApplication.shared.beginBackgroundTask(withName: "log") {
-            MainActor.assumeIsolated { hold.end() }
-        }
+        let hold = ProcessInfo.processInfo.beginActivity(options: .background, reason: "log")
         Task { [weak self] in
             await self?.send(leaving: true)
-            hold.end()
+            ProcessInfo.processInfo.endActivity(hold)
         }
         #endif
     }
 
     #if SPK_LOG_UPLOAD
-
-    /// the operating system's leave to go on for a moment after the app is left, given back once.
-    @MainActor
-    private final class BackgroundHold {
-        var id = UIBackgroundTaskIdentifier.invalid
-        func end() {
-            guard id != .invalid else { return }
-            UIApplication.shared.endBackgroundTask(id)
-            id = .invalid
-        }
-    }
 
     // MARK: the user's word
 
@@ -464,14 +452,9 @@ extension ImportService {
     nonisolated static var logs: URL { root.appendingPathComponent("Logs", isDirectory: true) }
 }
 
-/// the operating system's own reports for this app, as they are handed over: once a day what it
-/// measured (launches, hangs, memory, how often and why the app was ended),
-/// and after a crash or a hang what it caught. Each is one record.
+/// the operating system's own reports for this app, as they are handed over: after a crash or a hang what it caught.
+/// Each is one record. (MetricKit's daily measures are not for a macOS app.)
 private final class MetricReports: NSObject, MXMetricManagerSubscriber {
-    func didReceive(_ payloads: [MXMetricPayload]) {
-        for payload in payloads { note("metrics", payload.jsonRepresentation(), level: .info) }
-    }
-
     func didReceive(_ payloads: [MXDiagnosticPayload]) {
         for payload in payloads { note("diagnostics", payload.jsonRepresentation(), level: .warn) }
     }

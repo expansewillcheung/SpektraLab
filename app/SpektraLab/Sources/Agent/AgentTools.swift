@@ -12,7 +12,7 @@
 //  (the socket is a door of its own). The executor's checks that need the library (does this picture
 //  exist, can this film be printed on that paper) come after it and also before anything changes.
 //
-//  Foundation only: the client modes run before UIKit is touched, and `tools/agent_selftest.swift`
+//  Foundation only: the client modes run before AppKit is touched, and `tools/agent_selftest.swift`
 //  compiles this file alone.
 
 import Foundation

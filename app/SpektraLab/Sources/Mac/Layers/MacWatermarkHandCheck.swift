@@ -1,8 +1,8 @@
 //  MacWatermarkHandCheck.swift — `--watermark-canvas-check`'s hand (2.4.1 round 4, the owner's third hand test,
 //  2026-11-16: "the watermark layer still cannot be rotated by dragging on the canvas, even though the last session
 //  claimed to have been fixed"). Round 3's turn was proven through the session's own calls; no pointer reached the
-//  canvas. Here a mouse's events do, posted into the app's own queue (`MacHIDPost`: AppKit's window, Catalyst's bridge,
-//  UIKit's hit-test and the canvas's recognisers, as a hand's; nothing brought to the front, the real cursor not moved):
+//  canvas. Here a mouse's events do, posted into the app's own queue (`MacHIDPost`: AppKit's window,
+//  its hit-test and the canvas's gestures, as a hand's; nothing brought to the front, the real cursor not moved):
 //  the pointer approaches, presses on the turn handle's dot — or just outside a corner —, drags along, rests, and lifts.
 //
 //  For a 底片 mark and a 成片 one, at 100 %, 150 % and 80 % interface scale, and at the canvas fitted and zoomed in:
@@ -20,17 +20,6 @@
 import AppKit
 
 extension MacWatermarkCanvasCheck {
-    /// The stage's pointer view (`WatermarkPointerView`) in the key window.
-    static func pointerView() -> WatermarkPointerView? {
-        guard let window = MacHIDPost.window else { return nil }
-        func walk(_ v: UIView) -> WatermarkPointerView? {
-            if let p = v as? WatermarkPointerView, p.window != nil, !p.isHidden { return p }
-            for s in v.subviews { if let f = walk(s) { return f } }
-            return nil
-        }
-        return walk(window)
-    }
-
     static func hand(_ model: AppServices, _ s: OpenFrameSession, out: URL, check: (Bool, String) -> Void,
                      placement start: WatermarkPlacement, named label: String) async -> [String: Any] {
         let tag = "watermark-canvas-check"
@@ -44,13 +33,13 @@ extension MacWatermarkCanvasCheck {
         func placement() -> WatermarkPlacement? { s.edit.watermarks.first { $0.id == start.id } }
         /// The mark as the stage draws it, in the window's points: its frame's centre, corners and the turn handle's dot.
         func drawn() -> (centre: CGPoint, corners: [CGPoint], knob: CGPoint, factor: CGFloat)? {
-            guard let p = placement(), let view = pointerView(), let window = view.window else { return nil }
+            guard let p = placement(), let stage = MacMaskToolsCheck.stagePlace(), let shown = MaskStageProbe.placed?.shown,
+                  abs(shown.width - s.watermarkCanvas.width) < 1, abs(shown.height - s.watermarkCanvas.height) < 1 else { return nil }
             let sp = WatermarkStageHit.space(p, shown: s.watermarkCanvas, canvases: s.watermarkCanvases, appliesFilm: s.edit.appliesFilm)
             let fr = WatermarkGeometry.frame(of: p, canvas: sp.canvas, aspect: aspect(p.mark)).through(sp.toLocal)
-            let inset = WatermarkCanvasStage.pointerMargin
-            func w(_ q: CGPoint) -> CGPoint { view.convert(CGPoint(x: q.x + inset, y: q.y + inset), to: window) }
+            func w(_ q: CGPoint) -> CGPoint { stage.global(CGPoint(x: shown.minX + q.x, y: shown.minY + q.y)) }
             let knob = WatermarkGeometry.rotateHandle(of: fr, distance: WatermarkCanvasStage.rotateDistance)
-            let factor = view.convert(view.bounds, to: window).width / max(view.bounds.width, 1)
+            let factor = stage.factor
             return (w(fr.center), fr.corners.map(w), w(knob), factor)
         }
         func angle(_ a: CGPoint, about c: CGPoint) -> Double { atan2(Double(a.y - c.y), Double(a.x - c.x)) }

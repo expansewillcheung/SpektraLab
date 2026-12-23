@@ -138,14 +138,10 @@ final class CatalogSourcesStore: MacLibraryData {
             }
         })
         // A disk mounted or ejected (a cable, Finder's Eject, a server): one look at the selected source.
-        if let centre = Self.workspaceCentre {
-            for name in ["NSWorkspaceDidMountNotification", "NSWorkspaceDidUnmountNotification"] {
-                observers.append(centre.addObserver(forName: .init(name), object: nil, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.disksChanged() }
-                })
-            }
-        } else {
-            Log.warn(.library, "mac library: no NSWorkspace, so a disk coming back is seen only on activation")
+        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
+            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.disksChanged() }
+            })
         }
         // The last one opened is reopened (`readRegistry`, 2026-10-24); with none kept, the one opened last.
         let first = selectedSourceID.flatMap { id in sources.first { $0.id == id } }
@@ -1157,17 +1153,6 @@ final class CatalogSourcesStore: MacLibraryData {
                 await self.reload(keepingRows: true)
             }
         }
-    }
-
-    /// AppKit's `NSWorkspace.shared.notificationCenter`, reached through the runtime (UIKit has no
-    /// word for a disk mounting), as `MacScrollMonitor` reaches `NSEvent`. Nil if AppKit says no.
-    private static var workspaceCentre: NotificationCenter? {
-        let shared = NSSelectorFromString("sharedWorkspace")
-        guard let cls: AnyClass = NSClassFromString("NSWorkspace"),
-              let method = class_getClassMethod(cls, shared) else { return nil }
-        typealias Get = @convention(c) (AnyClass, Selector) -> NSObject?
-        let workspace = unsafeBitCast(method_getImplementation(method), to: Get.self)(cls, shared)
-        return workspace?.value(forKey: "notificationCenter") as? NotificationCenter
     }
 
     /// The files a folder sync added are described from their headers, a hundred at a time, in the

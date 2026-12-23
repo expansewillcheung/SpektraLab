@@ -212,7 +212,7 @@ struct MacInfoStrip: View {
         }
     }
 
-    /// What fits, measured as it is drawn (`UIFont` at the font's size in the page's own points).
+    /// What fits, measured as it is drawn (`NSFont` at the font's size in the page's own points).
     struct Fit {
         var exposure = ""
         var status: String?

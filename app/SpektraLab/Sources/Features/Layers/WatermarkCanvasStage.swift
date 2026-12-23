@@ -11,10 +11,7 @@
 //    · inside a mark: drag moves it (and picks its row);
 //    · a corner handle: drag sizes it about the opposite corner, aspect kept;
 //    · the turn handle above its top edge, or just outside a corner: drag turns it about its centre, following the
-//      pointer's angle from the centre as Photoshop's does; ⇧ holds it to 15° steps. The pointer is UIKit's
-//      (`WatermarkPointer`): SwiftUI's drag lost the press to the Develop page's own gestures with a real pointer.
-//      Preview's Markup has none for a picture, and Keynote's other way (⌘ on a corner) needs the pointer's modifier
-//      flags, which the pointer's own press does not carry (⇧ is read from the keyboard's state, `MacModifiers`). A trackpad's pinch and rotate are left out: the canvas's
+//      pointer's angle from the centre as Photoshop's does; ⇧ holds it to 15° steps (`MacModifiers`). A trackpad's pinch and rotate are left out: the canvas's
 //      own zoom is a simultaneous gesture of the whole page, so a pinch over a mark would zoom the picture too.
 //  - **Snapping**: the centre to the canvas's centre lines and the turned box's edges to the 4 % safe
 //    margin within 8 points, drawn as a dashed accent line while held; the turn to a right angle within 3°. No haptic.
@@ -198,22 +195,51 @@ struct WatermarkCanvasStage: View {
                                      appliesFilm: session.edit.appliesFilm, aspect: aspect)
     }
 
-    /// The pointer, in UIKit (`WatermarkPointer`): the press takes only where `touch` finds a mark or a handle, and no
-    /// ancestor's gesture can take it from the stage (the Develop page's own drag, pinch and hold are SwiftUI's, which
-    /// on the 26 SDK are no longer simultaneous with a descendant's — `CoexistingDrag`'s header).
+    /// The pointer: the press takes only where `touch` finds a mark or a handle (`grips`), and any other is the canvas's
+    /// own pan and zoom. The stage lies over the canvas's gestures, not in them, so they do not see a press it takes.
     private func pointer(_ marks: [WatermarkPlacement]) -> some View {
-        WatermarkPointer(inset: Self.pointerMargin,
-                         takes: { p in touch(at: p, marks) != nil },
-                         began: { p in
-                             guard drag == nil, let touch = touch(at: p, marks),
-                                   let start = marks.first(where: { $0.id == touch.placement }) else { return }
-                             session.pick(row: .watermark(touch.placement))
-                             session.watermarkSelected = true
-                             session.beganWatermark()
-                             drag = (touch, start, p)
-                         },
-                         moved: { startLocation, location in dragged(to: location, from: startLocation) },
-                         ended: { finish() })
+        let margin = Self.pointerMargin
+        func stage(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - margin, y: p.y - margin) }
+        return Color.clear
+            .contentShape(grips(marks).offsetBy(dx: margin, dy: margin))
+            .dragBesideScroll(beginsOn: { p in touch(at: stage(p), marks) != nil },
+                              onChanged: { v in
+                                  let at = stage(v.location)
+                                  guard drag != nil else { began(at, marks); return }
+                                  dragged(to: at, from: stage(v.start))
+                              },
+                              onEnd: { v in
+                                  if drag != nil { dragged(to: stage(v.location), from: stage(v.start)) }
+                                  finish()
+                              })
+            .accessibilityIdentifier("watermark.pointer")
+            .accessibilityHidden(true)
+    }
+
+    private func began(_ p: CGPoint, _ marks: [WatermarkPlacement]) {
+        guard let touch = self.touch(at: p, marks), let start = marks.first(where: { $0.id == touch.placement }) else { return }
+        session.pick(row: .watermark(touch.placement))
+        session.watermarkSelected = true
+        session.beganWatermark()
+        drag = (touch, start, p)
+    }
+
+    /// Everywhere a press takes, in the stage's points: each mark that is on, and the picked one's handles, the turn's
+    /// dot and the turn zone round its corners — `WatermarkStageHit.hit`'s own reaches.
+    private func grips(_ marks: [WatermarkPlacement]) -> Path {
+        func round(_ c: CGPoint, _ r: Double) -> Path {
+            Path(ellipseIn: CGRect(x: Double(c.x) - r, y: Double(c.y) - r, width: 2 * r, height: 2 * r))
+        }
+        var all = Path()
+        for p in marks where p.on {
+            all = all.union(Path { path in path.addLines(local(p).corners); path.closeSubpath() })
+        }
+        if session.watermarkSelected, let id = session.watermarkPick, let p = marks.first(where: { $0.id == id }) {
+            let f = local(p)
+            for c in f.corners { all = all.union(round(c, max(Self.cornerTurnReach, Self.handleReach))) }
+            all = all.union(round(WatermarkGeometry.rotateHandle(of: f, distance: Self.rotateDistance), Self.handleReach))
+        }
+        return all
     }
 
     private func dragged(to point: CGPoint, from startLocation: CGPoint) {
@@ -257,8 +283,8 @@ struct WatermarkCanvasStage: View {
         }
     }
 
-    /// The gesture's end — its lift, or its cancellation (`WatermarkPointer` ends on either): the mark kept on its canvas and measured from its
-    /// nearest corner, one step.
+    /// The gesture's end — its lift, or its cancellation: the mark kept on its canvas and measured
+    /// from its nearest corner, one step.
     private func finish() {
         guards()
         guard let drag else { return }
@@ -321,72 +347,3 @@ enum WatermarkStageHit {
     }
 }
 
-
-/// The stage's pointer in UIKit: a press that begins on a mark or a handle (`takes`), its drag from where it began, and its
-/// end or cancellation — `MaskPress`, which no other recogniser can prevent. A view of SwiftUI's own `DragGesture` under the
-/// Develop page's simultaneous ones lost the press to them with a real pointer (the owner, 2026-11-16: the turn handle's
-/// dot would not turn). It reaches `inset` points past the stage on every side, and `takes` and the callbacks are in the
-/// stage's own points.
-struct WatermarkPointer: UIViewRepresentable {
-    var inset: CGFloat
-    var takes: (CGPoint) -> Bool
-    var began: (CGPoint) -> Void
-    var moved: (CGPoint, CGPoint) -> Void
-    var ended: () -> Void
-
-    func makeUIView(context: Context) -> WatermarkPointerView { WatermarkPointerView() }
-
-    func updateUIView(_ v: WatermarkPointerView, context: Context) {
-        v.inset = inset; v.takes = takes; v.began = began; v.moved = moved; v.ended = ended
-    }
-}
-
-final class WatermarkPointerView: UIView {
-    var inset: CGFloat = 0
-    var takes: (CGPoint) -> Bool = { _ in false }
-    var began: (CGPoint) -> Void = { _ in }
-    var moved: (CGPoint, CGPoint) -> Void = { _, _ in }
-    var ended: () -> Void = {}
-    private var start: CGPoint?
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .clear
-        accessibilityIdentifier = "watermark.pointer"
-        isAccessibilityElement = false
-        addGestureRecognizer(MaskPress(target: self, action: #selector(press(_:))))
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    private func stage(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - inset, y: p.y - inset) }
-
-    /// Only a mark and its handles: any other press is the canvas's own pan and zoom. Decided at the press's own point
-    /// (`PressPoint`): the turn dot is 9 points across, and the pointer's area hit-test gave its press to the canvas
-    /// round it — the owner's "cannot be rotated by dragging on the canvas" (round 4, 2026-11-16).
-    private var pressPoint = PressPoint()
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        guard bounds.insetBy(dx: -pressPoint.reach, dy: -pressPoint.reach).contains(point) else { return false }
-        return pressPoint.inside(point, with: event) { [unowned self] p in bounds.contains(p) && takes(stage(p)) }
-    }
-
-    @objc private func press(_ g: MaskPress) {
-        switch g.state {
-        case .began:
-            let p = stage(g.location(in: self))
-            start = p
-            began(p)
-        case .changed:
-            let (samples, _) = g.take()
-            guard let start, let last = samples.last else { return }
-            moved(start, stage(last))
-        default:
-            if let start {
-                let (samples, _) = g.take()
-                if let last = samples.last { moved(start, stage(last)) }
-            }
-            start = nil
-            ended()
-        }
-    }
-}

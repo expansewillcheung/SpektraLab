@@ -241,6 +241,8 @@ struct MacLibrarySidebar: View {
             .frame(minHeight: MacMetric.pt(24))
             .background(Theme.card, in: RoundedRectangle(cornerRadius: MacMetric.pt(5), style: .continuous))
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .accessibilityLabel(L("Library"))
         .accessibilityValue(store.selectedSource?.name ?? "")
@@ -571,6 +573,8 @@ struct MacLibrarySidebar: View {
                 Image(systemName: "plus").font(MacMetric.font(11, .medium)).foregroundStyle(Theme.secondaryText)
                     .frame(width: MacMetric.pt(22), height: MacMetric.pt(20)).contentShape(Rectangle())
             }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .accessibilityLabel(L("Add"))
             HStack(spacing: MacMetric.pt(4)) {

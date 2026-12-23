@@ -1,7 +1,7 @@
 //  AgentClient.swift — `SpektraLab cli …` and `SpektraLab mcp`: the two client modes of the app's own
 //  executable (ARCHITECTURE.md §7.16).
 //
-//  Chosen before the interface starts (`SpektraLabMain`), and never touching UIKit: each is a short
+//  Chosen before the interface starts (`SpektraLabMain`), and never touching AppKit: each is a short
 //  conversation with the running app over its socket (`AgentConnection`), which opens the app hidden when
 //  nothing answers. The work is the app's (`AgentExecutor`); these only spell it.
 //

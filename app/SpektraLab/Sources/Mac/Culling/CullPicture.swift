@@ -56,7 +56,7 @@ struct CullPicture: View {
     /// Where the look stood when the drag began.
     @State private var dragged: CullPoint?
 
-    /// The screen's pixels to a point of this page: scaled Catalyst draws a point at 77 % (`DevelopCanvas.pixelsPerPoint`).
+    /// The screen's pixels to a point of this page, whatever the page is drawn at (`interfaceScaled` raises it).
     private var perPoint: CGFloat { max(scale, 0.1) }
 
     var body: some View {

@@ -17,7 +17,6 @@
 
 #if DEBUG
 import notify
-import ObjectiveC
 import AppKit
 
 @MainActor
@@ -87,22 +86,18 @@ enum MacLibraryDriver {
             ("panel.cancel", { MacSavePanel.press("cancel") }),
             // The save panel's name field and the window that has the keys, on the console (2026-11-05: Edit's
             // Paste into the panel's field, `MacAppKitEdit`).
-            ("panel.state", { NSLog("[panel] name %@ · %@", (MacSavePanel.shown?.value(forKey: "nameFieldStringValue") as? String) ?? "-",
+            ("panel.state", { NSLog("[panel] name %@ · %@", MacSavePanel.shown?.nameFieldStringValue ?? "-",
                                     MacAppKitEdit.keyWindowFacts.description) }),
             // This app made active and the panel its key window, for a check run while another app is in front.
             ("panel.key", { MacAppKitEdit.debugActivate(MacSavePanel.shown) }),
             ("panel.windows", { for line in MacAppKitEdit.windowFacts { NSLog("[panel] window %@", line) } }),
             // Whether AppKit's nil-targeted paste: and selectAll: — what the Edit menu sends while the panel
-            // is key (`MacAppKitEdit.send`) — would find a taker from the panel's first responder up
+            // is key — would find a taker from the panel's first responder up
             // (`-[NSResponder tryToPerform:with:]`), for a run where the panel cannot be key.
             ("panel.paste", {
-                guard let first = MacSavePanel.shown?.value(forKey: "firstResponder") as? NSObject else { NSLog("[panel] no first responder"); return }
-                let sel = NSSelectorFromString("tryToPerform:with:")
-                typealias Try = @convention(c) (NSObject, Selector, Selector, AnyObject?) -> Bool
-                guard let m = class_getInstanceMethod(type(of: first), sel) else { return }
-                let call = unsafeBitCast(method_getImplementation(m), to: Try.self)
-                let all = call(first, sel, #selector(UIResponder.selectAll(_:)), nil)
-                let took = call(first, sel, #selector(UIResponder.paste(_:)), nil)
+                guard let first = MacSavePanel.shown?.firstResponder else { NSLog("[panel] no first responder"); return }
+                let all = first.tryToPerform(#selector(NSText.selectAll(_:)), with: nil)
+                let took = first.tryToPerform(#selector(NSText.paste(_:)), with: nil)
                 NSLog("[panel] from %@ up: selectAll: taken %d, paste: taken %d", String(describing: type(of: first)), all, took)
             }),
             ("pair.make", { makePair(store.images.filter { browser.selection.contains($0.id) }) }),
@@ -134,8 +129,8 @@ enum MacLibraryDriver {
             ("pointer.picture", { MacScrollMonitor.shared.debugAimAtPicture() }),
             ("pointer.row", { MacWheelRows.shared.debugAimAtRow() }),
             ("presets", { NotificationCenter.default.post(name: .spkDebugPresets, object: nil) }),
-            ("copy", { _ = MacEditCommands.edit(#selector(UIResponder.copy(_:))) }),
-            ("paste", { _ = MacEditCommands.edit(#selector(UIResponder.paste(_:))) }),
+            ("copy", { _ = MacEditCommands.edit(#selector(NSText.copy(_:))) }),
+            ("paste", { _ = MacEditCommands.edit(#selector(NSText.paste(_:))) }),
             ("clip.film", {
                 let films = StockCatalog.shared.films.filter { $0.type == "negative" && $0.use == "still" && $0.monochrome != true }
                 let now = model.library.clipboard?.settings.params.filmStock ?? FrameEdit.default.params.filmStock
@@ -172,7 +167,7 @@ enum MacLibraryDriver {
                 let s = MacImportDrop.open
                 let state: [String: Any] = [
                     "import_asked": browser.importAsked, "dropped_pending": browser.droppedPicks?.urls.count ?? -1,
-                    // What UIKit has on screen, not a model's word for it (a weak session can outlive its page).
+                    // What is on screen, not a model's word for it (a weak session can outlive its page).
                     "covers_on_screen": MacImportDropCheck.covers().joined(separator: ","),
                     "page_open": s != nil, "picked": s?.picked.map(\.lastPathComponent).joined(separator: ",") ?? "-",
                     "found": s?.files.count ?? -1, "destination": s.map { $0.destinationSource?.name ?? "new catalog" } ?? "-",
@@ -197,15 +192,12 @@ enum MacLibraryDriver {
         }
     }
 
-    /// The window to `size` Mac points, as a person would drag it.
+    /// The window's content to `size` Mac points, once the window is there (the page appears first).
     private static func resize(to size: CGSize) {
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
-        let points = CGSize(width: size.width / MacMetric.scale, height: size.height / MacMetric.scale)
-        scene.sizeRestrictions?.minimumSize = points
-        scene.sizeRestrictions?.maximumSize = points
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            scene.sizeRestrictions?.minimumSize = MacWindow.minimumSize
-            scene.sizeRestrictions?.maximumSize = CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        Task { @MainActor in
+            for _ in 0..<50 where MacPointer.mainWindow == nil { try? await Task.sleep(for: .milliseconds(100)) }
+            try? await Task.sleep(for: .milliseconds(200))
+            MacWindow.resize(to: size)
         }
     }
 }

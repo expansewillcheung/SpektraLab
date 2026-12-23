@@ -5,6 +5,7 @@
 //  the main actor, page by page, "Counting…" until they are known — and Cancel and Develop N. The strip's part: the
 //  ring, "Developing 37 of 212" and Stop; when it ends, what it came to, and Review for the failures with Try Again.
 
+import AppKit
 import SwiftUI
 
 /// The sheet (`MacLibraryDialogs` presents it while `MacBatchDevelop.shared.asking` is set).

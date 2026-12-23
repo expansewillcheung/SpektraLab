@@ -3,7 +3,7 @@
 //
 //  The owner on the host, 2026-10-17: "during some certain move the zoomed in view still perform
 //  sudden jumps". The view used to be anchored once, when two fingers came down, at the middle of
-//  the fingers *then down*; UIKit's pinch reports the middle of whichever fingers are down *now*, so
+//  the fingers *then down*; the pinch (UIKit's then) reported the middle of whichever fingers are down *now*, so
 //  a finger lifting, or a third landing, moved that middle by half the fingers' spread in one frame,
 //  and the table jumped with it. A one-finger pan and a pinch were two recognisers that could not
 //  run together, so a second finger landing during a pan was ignored, and the pan's own middle leapt
@@ -17,8 +17,8 @@
 //  Past the table's limits the view gives like a scroll view's rubber band (`LightTableViewport.hold`)
 //  rather than stopping, and eases back when the fingers let go.
 //
-//  Pure Swift, no UIKit: `tools/lighttable_selftest.swift` drives these with touch sequences and
-//  measures the jump. `LightTableGestures` feeds them the touches; `LightTableController` owns them.
+//  Pure Swift, no AppKit: `tools/lighttable_selftest.swift` drives these with touch sequences and
+//  measures the jump. `LightTableGestures` feeds them the pointer as one finger, a wheel and a pinch as two; `LightTableController` owns them.
 
 import CoreGraphics
 import Foundation

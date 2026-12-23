@@ -459,7 +459,7 @@ extension DevelopWorkspace {
                     LayerPictureColumn(session: session, frame: frame, pick: session.layerPick)
                         .frame(maxWidth: .infinity, alignment: .top)
                 }
-                .scrollIndicators(.hidden)
+                .scrollIndicators(.never)
             } else {
                 VStack(spacing: 0) {
                     LayerStandsDown(session: session, name: LayerRules.summary(session.layerPick, in: LayerRules.rows(session.layerPiece, has: { _ in true })))
@@ -483,14 +483,14 @@ extension DevelopWorkspace {
                 }
                 .frame(maxWidth: .infinity, alignment: .top)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
         } else if navigation.surface == .develop {
             ScrollView(.vertical) {
                 VStack(spacing: 0) {
                     panel.frame(maxWidth: .infinity, alignment: .top)
                 }
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
         } else {
             // Edit is Adjust — no EngineRouter
             // (its Latitude card, Enlarger and Effects) and no Crop in the column (DevelopInspectorParts.swift).

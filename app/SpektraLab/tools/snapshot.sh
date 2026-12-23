@@ -12,7 +12,7 @@
 # Every page is drawn in the Mac's column layout; a wide `--size` (1440x900) is the Mac's window.
 # `--insets` names the safe area outright.
 #
-# The build is Mac Catalyst, the app as it runs on this Mac.
+# The build is the app as it runs on this Mac.
 #
 # The pages are drawn in English, whatever this Mac is set to: the drawings are
 # English; `tools/same_snapshots.sh` compares captures from two runs.

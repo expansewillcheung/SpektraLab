@@ -23,6 +23,7 @@
 import CoreGraphics
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import CoreText
 import Foundation
 import AppKit
 
@@ -66,23 +67,22 @@ enum LightTableShare {
         // From here the canvas's way up: y down from the top, as `share.js` draws.
         ctx.translateBy(x: 0, y: CGFloat(h))
         ctx.scaleBy(x: 1, y: -1)
-        UIGraphicsPushContext(ctx)
-        defer { UIGraphicsPopContext() }
         let k = Double(w) / plan.width                              // px a mm
         let u = plan.unit
         let fit = plan.wordsWidth.map { $0 * k }
 
         // the mark: the app's logo, its name, and its line. A shadow's offset is in the context's
         // base space, y up, whatever the CTM: the canvas's 0.35 mm down is −0.35 here.
-        if let icon = FrameImage(named: "Logo") {
+        if let icon = FrameImage(named: "Logo")?.cgImage {
             let s = plan.logoSide * k
             ctx.saveGState()
             ctx.setShadow(offset: CGSize(width: 0, height: -0.35 * u * k), blur: 1.6 * u * k, color: NSColor(white: 0, alpha: 0.14).cgColor)
-            icon.draw(in: CGRect(x: plan.logo.x * k, y: plan.logo.y * k, width: s, height: s))
+            ctx.interpolationQuality = .high
+            ctx.drawUpright(icon, in: CGRect(x: plan.logo.x * k, y: plan.logo.y * k, width: s, height: s))
             ctx.restoreGState()
         }
-        text(Brand.name, at: CGPoint(x: plan.name.x * k, y: plan.name.y * k), size: plan.nameSize * k, weight: .semibold, color: ink, fit: fit)
-        text(tagline, at: CGPoint(x: plan.line.x * k, y: plan.line.y * k), size: plan.smallSize * k, weight: .regular, color: ink2, fit: fit)
+        text(ctx, Brand.name, at: CGPoint(x: plan.name.x * k, y: plan.name.y * k), size: plan.nameSize * k, weight: .semibold, color: ink, fit: fit)
+        text(ctx, tagline, at: CGPoint(x: plan.line.x * k, y: plan.line.y * k), size: plan.smallSize * k, weight: .regular, color: ink2, fit: fit)
 
         // the code on a white card, whole modules on whole pixels, and where it goes
         if let code = modules() {
@@ -108,9 +108,9 @@ enum LightTableShare {
             // the address and the call: beside the card (portrait, ending 5 mm before it), or over
             // it (landscape, from its left edge, their baselines measured up from its top)
             let sx = qx + plan.site.x * k, top = plan.codeWordsRight ? 0 : qy
-            text(site, at: CGPoint(x: sx, y: top + plan.site.y * k), size: plan.siteSize * k, weight: .semibold, color: ink,
+            text(ctx, site, at: CGPoint(x: sx, y: top + plan.site.y * k), size: plan.siteSize * k, weight: .semibold, color: ink,
                  right: plan.codeWordsRight, fit: fit)
-            text(scan, at: CGPoint(x: qx + plan.scan.x * k, y: top + plan.scan.y * k), size: plan.smallSize * k, weight: .regular,
+            text(ctx, scan, at: CGPoint(x: qx + plan.scan.x * k, y: top + plan.scan.y * k), size: plan.smallSize * k, weight: .regular,
                  color: ink2, right: plan.codeWordsRight, fit: fit)
         }
         return ctx.makeImage()
@@ -118,16 +118,22 @@ enum LightTableShare {
 
     /// A line of words with its baseline at `p` (the canvas's `fillText`), left or right aligned;
     /// set smaller, never cut, when it is wider than `fit` points (the landscape poster's column).
-    private static func text(_ s: String, at p: CGPoint, size: Double, weight: NSFont.Weight, color: NSColor, right: Bool = false,
+    private static func text(_ ctx: CGContext, _ s: String, at p: CGPoint, size: Double, weight: NSFont.Weight, color: NSColor, right: Bool = false,
                              fit: Double? = nil) {
-        var font = NSFont.systemFont(ofSize: size, weight: weight)
-        var a = NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color])
-        if let fit, a.size().width > fit {
-            font = NSFont.systemFont(ofSize: size * fit / a.size().width, weight: weight)
-            a = NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color])
+        func line(_ size: Double) -> (line: CTLine, width: Double) {
+            let l = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): NSFont.systemFont(ofSize: size, weight: weight) as CTFont,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): color.cgColor,
+            ]))
+            return (l, CTLineGetTypographicBounds(l, nil, nil, nil))
         }
-        let width = a.size().width
-        // UIKit draws from the line's top: the baseline is the font's ascender below it.
-        a.draw(at: CGPoint(x: right ? p.x - width : p.x, y: p.y - font.ascender))
+        var drawn = line(size)
+        if let fit, drawn.width > fit { drawn = line(size * fit / drawn.width) }
+        ctx.saveGState()
+        // The context's y runs down: the letters are turned back up.
+        ctx.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        ctx.textPosition = CGPoint(x: right ? p.x - drawn.width : p.x, y: p.y)
+        CTLineDraw(drawn.line, ctx)
+        ctx.restoreGState()
     }
 }

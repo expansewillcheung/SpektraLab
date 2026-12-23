@@ -418,7 +418,7 @@ private struct CropPage: View {
         // Mac: a wheel or a two-finger scroll zooms the picture under the crop about the pointer
         // (Sources/Mac/MacScrollZoom.swift), as two fingers do about their middle.
         .macScrollZoom { phase, dy, at in scrollZoom(phase, travel: dy, at: at, size: size) }
-        // Mac: ⌘ held over the picture is the ⌘-drag's crosshair (set at each move: UIKit sets its own).
+        // Mac: ⌘ held over the picture is the ⌘-drag's crosshair (set at each move: the views around it set their own).
         .onContinuousHover { phase in
             switch phase {
             case .active:

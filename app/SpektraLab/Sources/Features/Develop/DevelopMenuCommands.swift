@@ -14,7 +14,7 @@
 //
 //  *Edit History…* follows them, with no key (PRD-F §4): the history page of the picture in front.
 //
-//  The scene adds them: `.commands { DevelopMenuCommands(model: model) }` on the app's WindowGroup.
+//  The scene adds them: `.commands { DevelopMenuCommands(model: model) }` on the app's Window.
 
 import SwiftUI
 import AppKit
@@ -56,16 +56,16 @@ struct DevelopMenuCommands: Commands {
                 if MacKeyFocus.editingField != nil { Self.send("undo:"); return }
                 // Mac: a crop page or a film-edge flow over the page walks its own steps (MacFlowBar.swift).
                 if let flow = MacFlowUndo.front { flow.undo(); return }
-                if let actions { actions.undo() }
-                else if let session = UndoRedoRecipient.session { session.undo() }
+                if pageInFront, let actions { actions.undo() }
+                else if pageInFront, let session = UndoRedoRecipient.session { session.undo() }
                 else { Self.send("undo:") }
             }
             .keyboardShortcut("z", modifiers: .command)
             Button(L("Redo")) {
                 if MacKeyFocus.editingField != nil { Self.send("redo:"); return }
                 if let flow = MacFlowUndo.front { flow.redo(); return }
-                if let actions { actions.redo() }
-                else if let session = UndoRedoRecipient.session { session.redo() }
+                if pageInFront, let actions { actions.redo() }
+                else if pageInFront, let session = UndoRedoRecipient.session { session.redo() }
                 else { Self.send("redo:") }
             }
             .keyboardShortcut("z", modifiers: [.command, .shift])
@@ -79,6 +79,9 @@ struct DevelopMenuCommands: Commands {
         }
     }
 
+    /// The develop page stays mounted under a full-window page (the Light Table), and is not Undo's then.
+    private var pageInFront: Bool { MacShellPath.split(model.router.path).stacked.isEmpty }
+
     /// The frame *Edit History…* is about.
     @MainActor static func historyFrame(_ model: AppServices) -> LibraryFrame.ID? {
         if let session = UndoRedoRecipient.session, model.openSession(session.frameID) === session { return session.frameID }
@@ -89,6 +92,6 @@ struct DevelopMenuCommands: Commands {
 
     /// The system's own Undo or Redo, down the responder chain, where no develop page is in front.
     @MainActor private static func send(_ action: String) {
-        UIApplication.shared.sendAction(Selector(action), to: nil, from: nil, for: nil)
+        NSApplication.shared.sendAction(Selector(action), to: nil, from: nil)
     }
 }

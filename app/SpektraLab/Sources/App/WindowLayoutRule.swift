@@ -1,4 +1,4 @@
-//  WindowLayoutRule.swift — the window's layout, and the column's split across it: no UIKit, so
+//  WindowLayoutRule.swift — the window's layout, and the column's split across it: no AppKit, so
 //  `tools/window_selftest.swift` holds it on this Mac. The why is in WindowLayout.swift's header.
 
 import CoreGraphics

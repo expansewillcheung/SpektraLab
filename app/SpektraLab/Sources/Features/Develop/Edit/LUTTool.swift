@@ -70,30 +70,8 @@ enum LUTImportPanel {
         #if DEBUG
         if let answer = debugAnswer { debugAnswer = nil; return answer }
         #endif
-        guard let cls = NSClassFromString("NSOpenPanel") as? NSObject.Type,
-              let panel = cls.perform(NSSelectorFromString("openPanel"))?.takeUnretainedValue() as? NSObject else { return nil }
-        panel.setValue(true, forKey: "canChooseFiles")
-        panel.setValue(false, forKey: "canChooseDirectories")
-        panel.setValue(true, forKey: "allowsMultipleSelection")
-        panel.setValue(L("Import"), forKey: "prompt")
         // The filter is the panel's courtesy: every file is checked by its content (`CubeParser`).
-        if let cube = UTType(filenameExtension: "cube") { panel.setValue([cube], forKey: "allowedContentTypes") }
-        return await withCheckedContinuation { (continuation: CheckedContinuation<[URL]?, Never>) in
-            typealias Handler = @convention(block) (Int) -> Void
-            let handler: Handler = { response in
-                continuation.resume(returning: response == 1 ? panel.value(forKey: "URLs") as? [URL] : nil)
-            }
-            let sheet = NSSelectorFromString("beginSheetModalForWindow:completionHandler:")
-            if let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow,
-               let native = MacDisplay.nsWindow(for: window), panel.responds(to: sheet) {
-                typealias Begin = @convention(c) (NSObject, Selector, NSObject, @escaping Handler) -> Void
-                unsafeBitCast(panel.method(for: sheet), to: Begin.self)(panel, sheet, native, handler)
-            } else {
-                let begin = NSSelectorFromString("beginWithCompletionHandler:")
-                typealias Begin = @convention(c) (NSObject, Selector, @escaping Handler) -> Void
-                unsafeBitCast(panel.method(for: begin), to: Begin.self)(panel, begin, handler)
-            }
-        }
+        return await MacOpenPanel.chooseFiles([UTType(filenameExtension: "cube")].compactMap { $0 }, multiple: true, prompt: L("Import"))
     }
 }
 
@@ -222,9 +200,9 @@ struct LUTToolControls: View {
         }
         .onDisappear { session.endedEdit() }
         .sheet(item: $asking) { ask in
-            LUTEncodingAsk(ask: ask, go: { e in asking = nil; run(ask, e) }, cancel: { asking = nil })
+            LUTEncodingAsk(ask: ask, go: { e in asking = nil; run(ask, e) }, cancel: { asking = nil }).sheetScaled()
         }
-        .sheet(isPresented: $managing) { PresetSheet(session: session, side: .luts).appEnvironment(model) }
+        .sheet(isPresented: $managing) { PresetSheet(session: session, side: .luts).sheetSized().appEnvironment(model) }
         #if DEBUG
         // The check's Manage LUTs…, through the tool's own sheet (`MacLUTCheck`).
         .onReceive(NotificationCenter.default.publisher(for: LUTToolShown.manage)) { _ in managing = true }
@@ -347,7 +325,7 @@ struct LUTManagerList: View {
         }
         .sheet(item: $asking) { ask in
             LUTEncodingAsk(ask: ask, go: { e in asking = nil; Task { await library.importFiles(ask.files, encoding: e) } },
-                           cancel: { asking = nil })
+                           cancel: { asking = nil }).sheetScaled()
         }
         .alert(L("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField(L("Name"), text: $rename)

@@ -115,7 +115,7 @@ enum MacWatermarkCheck {
             }
             guard ok else { return nil }
             px = buf
-            // The ISO gain map's type is macOS 15's (Mac Catalyst 18); on 14 a file is read without it.
+            // The ISO gain map's type is macOS 15's; on 14 a file is read without it.
             let isoGainMap: CFString? = { if #available(macOS 15.0, *) { return kCGImageAuxiliaryDataTypeISOGainMap } else { return nil } }()
             if let isoGainMap, let info = CGImageSourceCopyAuxiliaryDataInfoAtIndex(src, 0, isoGainMap) as? [CFString: Any],
                let data = info[kCGImageAuxiliaryDataInfoData] as? Data,
@@ -357,8 +357,8 @@ enum MacWatermarkCheck {
             MacHistoryPageCheck.layoutWindows()
             await MacMasksCheck.pause(1.5)
             guard let placed = MaskStageProbe.placed, placed.frame == id,
-                  let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first,
-                  let stage = MacMaskToolsCheck.stageView(in: window), let developed = s.developedCGImage else {
+                  let window = CheckWindow.content,
+                  let stage = MacMaskToolsCheck.stagePlace(), let developed = s.developedCGImage else {
                 check(false, "pointer \(word): no canvas to post to"); continue
             }
             let finished = CGSize(width: developed.width, height: developed.height)
@@ -369,7 +369,7 @@ enum MacWatermarkCheck {
                 return CGPoint(x: placed.shown.minX + f.center.x, y: placed.shown.minY + f.center.y)
             }
             let c0 = centre(p0), by = CGSize(width: 37, height: 23)
-            let from = stage.convert(c0, to: window), to = stage.convert(CGPoint(x: c0.x + by.width, y: c0.y + by.height), to: window)
+            let from = stage.global(c0), to = stage.global(CGPoint(x: c0.x + by.width, y: c0.y + by.height))
             let steps0 = await MacMaskToolsCheck.steps(model, id)
             let stamp0 = s.developed?.stamp
             print(String(format: "watermark-export-check: POINTER READY %d %.1f %.1f %.1f %.1f %.1f %.1f", pid, from.x, from.y, to.x, to.y,
@@ -388,7 +388,7 @@ enum MacWatermarkCheck {
             } else {
                 // Said exactly, not left out (the review): the drag was posted to this process (the script's
                 // pointer.log), and the canvas's gesture never began — the same as the masks check's posted stroke
-                // (8513434c: "it does not reach a Catalyst window"). The keys below still run.
+                // (8513434c). The keys below still run.
                 said.append("\(word): the posted drag did not reach the mark (the canvas's gesture \(pressed ? "began and ended without a move" : "never began"); this app \(active ? "frontmost with a key window" : "not receiving: " + why))")
                 // Not a failure of the canvas: the harness's own reach (the masks check reports it the same way).
                 print("watermark-export-check: UNREACHED pointer \(word): the posted drag did not reach the canvas — the pointer path is on the hand-check list")

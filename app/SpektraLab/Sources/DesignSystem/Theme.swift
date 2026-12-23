@@ -6,6 +6,7 @@
 
 import SwiftUI
 import AppKit
+import os
 
 enum Theme {
 
@@ -18,19 +19,19 @@ enum Theme {
     /// than black, darker than Capture One's greys (#2B2D30–#333). Since the same
     /// day it may be chosen there, per mode (Settings › Appearance, `AppBackground`),
     /// and the surfaces marked `ground` below follow it.
-    static let background = ground(dark: 0x1A1D22, light: 0xE8EAED)
+    static var background: Color { ground(dark: 0x1A1D22, light: 0xE8EAED) }
     /// `CARD` — `Theme.card`: round buttons, chips, cards, grouped rows.
-    static let card = ground(dark: 0x30343B, light: 0xD5D8DD)
+    static var card: Color { ground(dark: 0x30343B, light: 0xD5D8DD) }
     /// `PLOT` — `Theme.plot`: the Latitude card and plot grounds.
-    static let plot = ground(dark: 0x22262C, light: 0xF4F5F7)
+    static var plot: Color { ground(dark: 0x22262C, light: 0xF4F5F7) }
     /// `SHEET` — a sheet's surface over the black app. The plot colour, on purpose.
-    static let sheet = plot
+    static var sheet: Color { plot }
     /// `RULE` — `Theme.rule`: hairlines.
-    static let rule = ground(dark: 0x3A3F47, light: 0xC3C7CD)
+    static var rule: Color { ground(dark: 0x3A3F47, light: 0xC3C7CD) }
     /// `FIELD` — a segmented control's track inside a grouped row.
-    static let field = ground(dark: 0x3A3F47, light: 0xCDD1D7)
+    static var field: Color { ground(dark: 0x3A3F47, light: 0xCDD1D7) }
     /// `PANEL` — in-frame panels and banners.
-    static let panel = ground(dark: 0x14161A, light: 0xDDE0E4)
+    static var panel: Color { ground(dark: 0x14161A, light: 0xDDE0E4) }
     /// `TEXT` — primary text and glyphs.
     static let text = tone(dark: 0xF9F7F3, light: 0x1C1E22)
     /// `TEXT2` — `Theme.secondaryText`.
@@ -53,9 +54,9 @@ enum Theme {
     /// The Latitude meter (the desktop's v4 graph).
     static let latitudeInside = tone(dark: 0x9C9C9A, light: 0x8C9096)
     static let latitudeInsideEdge = tone(dark: 0xD6D5D2, light: 0x5B5F66)
-    static let latitudeBeyond = ground(dark: 0x41464E, light: 0xCCD0D6)
+    static var latitudeBeyond: Color { ground(dark: 0x41464E, light: 0xCCD0D6) }
     /// An off switch's track (the operating system's own `#3A3A3C`).
-    static let toggleOff = ground(dark: 0x3E434B, light: 0xC5C9CF)
+    static var toggleOff: Color { ground(dark: 0x3E434B, light: 0xC5C9CF) }
     /// The film strip, as an inverted overscan reads (research/overscan/recreate).
     static let rebate = Color(hex: 0x1B120C)
     static let perforation = Color(hex: 0x010102)
@@ -139,12 +140,10 @@ enum Theme {
 
 extension Theme {
     /// a token whose value is `dark` in Dark
-    /// Mode and `light` in Light Mode (浅色模式, `AppAppearance`), resolved where it is drawn, by the traits
+    /// Mode and `light` in Light Mode (浅色模式, `AppAppearance`), resolved where it is drawn, by the appearance
     /// it is drawn with.
     static func tone(dark: UInt32, light: UInt32) -> Color {
-        Color(nsColor: NSColor { traits in
-            NSColor(hex: traits.userInterfaceStyle == .light ? light : dark)
-        })
+        Color(nsColor: NSColor(name: nil) { appearance in NSColor(hex: appearance.isLight ? light : dark) })
     }
 
     /// a surface that **follows the page's
@@ -152,22 +151,45 @@ extension Theme {
     /// default grounds, and on a chosen ground it is derived from them (`AppBackground.derive`), so the
     /// panel, card, plot, rule and wall keep their places around any ground. At the default ground,
     /// exactly `tone`.
+    ///
+    /// A token made with it is a computed property (`static var`), never a stored one: asking for it is what makes a
+    /// view follow a chosen ground (`AppBackground.generation`). Between two choices it is the same colour, so nothing
+    /// that compares it is drawn again.
     static func ground(dark: UInt32, light: UInt32) -> Color {
-        Color(nsColor: NSColor { traits in
-            _ = traits[AppGroundTrait.self]     // a chosen ground's change is a change of these traits
-            let isLight = traits.userInterfaceStyle == .light
-            let standard = isLight ? AppBackground.lightDefault : AppBackground.darkDefault
-            let token = isLight ? light : dark
-            return NSColor(hex: AppBackground.derive(token, standard: standard, ground: AppBackground.ground(light: isLight),
-                                                     light: isLight))
-        })
+        let generation = AppBackground.generation
+        return grounds.withLock { made in
+            if made.generation != generation { made = Grounds(generation: generation) }
+            let key = UInt64(dark) << 32 | UInt64(light)
+            if let known = made.colours[key] { return known }
+            let colour = Color(nsColor: NSColor(name: nil) { appearance in
+                let isLight = appearance.isLight
+                let standard = isLight ? AppBackground.lightDefault : AppBackground.darkDefault
+                let token = isLight ? light : dark
+                return NSColor(hex: AppBackground.derive(token, standard: standard, ground: AppBackground.ground(light: isLight),
+                                                         light: isLight))
+            })
+            made.colours[key] = colour
+            return colour
+        }
     }
+
+    /// The colours `ground` has made since a ground was last chosen.
+    private struct Grounds: Sendable {
+        var generation = 0
+        var colours: [UInt64: Color] = [:]
+    }
+    private static let grounds = OSAllocatedUnfairLock(initialState: Grounds())
+}
+
+extension NSAppearance {
+    /// Light, its high-contrast form included.
+    var isLight: Bool { bestMatch(from: [.aqua, .darkAqua]) != .darkAqua }
 }
 
 extension NSColor {
     /// `0xRRGGBB`, sRGB, as `Color(hex:)`.
     convenience init(hex: UInt32) {
-        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+        self.init(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
                   blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
     }
 }

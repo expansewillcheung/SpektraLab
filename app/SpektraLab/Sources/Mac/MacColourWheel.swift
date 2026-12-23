@@ -174,8 +174,8 @@ struct MacColourWheelControl: View {
     /// The last click that did not move: a second within the interval, on the same part, is a double click.
     @State private var lastClick: (at: Date, point: CGPoint, part: Part)?
     @State private var hover: Part?
-    /// AppKit's default double-click interval; UIKit does not say the user's.
-    private static let doubleClick: TimeInterval = 0.5
+    /// The user's double-click interval.
+    private static var doubleClick: TimeInterval { NSEvent.doubleClickInterval }
 
     var body: some View {
         let value = session.shownAdjustments.colorBalance[zone]
@@ -211,7 +211,7 @@ struct MacColourWheelControl: View {
         .onDisappear { if press.map({ !$0.spent }) == true { session.endedEdit() }; press = nil }
     }
 
-    private func handle(_ state: UIGestureRecognizer.State, _ p: CGPoint, _ flags: NSEvent.ModifierFlags,
+    private func handle(_ state: PressState, _ p: CGPoint, _ flags: NSEvent.ModifierFlags,
                         _ layout: MacColourWheel.Layout) {
         let fine = flags.contains(.option)
         switch state {
@@ -235,12 +235,11 @@ struct MacColourWheelControl: View {
             if fine != pr.fine { pr.fine = fine; pr = anchored(pr, at: p) }
             move(&pr, to: p, layout)
             press = pr
-        case .ended, .cancelled, .failed:
+        case .ended:
             guard let pr = press else { return }
             if !pr.spent { session.endedEdit() }
-            lastClick = pr.moved || pr.spent || state != .ended ? nil : (Date(), p, pr.part)
+            lastClick = pr.moved || pr.spent ? nil : (Date(), p, pr.part)
             press = nil
-        default: break
         }
     }
 

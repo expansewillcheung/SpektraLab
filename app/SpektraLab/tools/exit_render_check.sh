@@ -4,7 +4,7 @@
 #   tools/exit_render_check.sh [RUNS] [THREADS]
 #
 # Against the engine `engine/build.sh dylib` leaves in engine/build (run it first: the same sources as the app's
-# Catalyst library, tools/build_engine_mac.sh). Each run exits after a delay that steps through 20..400 ms, so the
+# library, tools/build_engine_mac.sh). Each run exits after a delay that steps through 20..400 ms, so the
 # exit lands in every part of a render; a run that does not exit 0 is a crash, and its signal is said. Exit 0 when
 # every run exited 0.
 set -euo pipefail

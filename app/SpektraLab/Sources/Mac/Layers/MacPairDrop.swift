@@ -8,9 +8,9 @@
 //  that is not key, so no check here drives a real drag: the hit targets, the highlight following the pointer and a
 //  cancelled drag are a hand's to confirm).
 //
-//  **The window's import drop is untouched.** It is a `UIDropInteraction` on the window's root view that declines any
-//  drag begun in this app (`MacDropOffer.verdict` → `.inApp`), so this drag is never an import, and a Finder drag
-//  never fills a pair: these targets ask only for the app's own type.
+//  **The window's import drop is untouched.** It is an AppKit target over the window for file URLs and file promises alone
+//  (`MacImportDropZone`), which this drag carries none of, so this drag is never an import, and a Finder drag never
+//  fills a pair: these targets ask only for the app's own type.
 
 import SwiftUI
 import UniformTypeIdentifiers

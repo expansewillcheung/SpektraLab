@@ -6,7 +6,7 @@
 //          [--library-check-exit]
 //
 //  The ways in: the menu bar's **Image menu**, found in AppKit's main menu and its items performed as a click performs
-//  them (`NSMenu performActionForItemAtIndex:`), and read for greyed or not (`isEnabled`, after `update`); the
+//  them (`NSMenu.performActionForItem(at:)`), and read for greyed or not (`isEnabled`, after `update`); the
 //  **context menu**'s items run as their buttons run them (`MacVariantActions.chosen` → `perform`: SwiftUI's menu
 //  cannot be clicked from here, so its button is the one thing not pressed); Delete's question answered as its
 //  button answers it (`MacVariantActions.delete`). Writes `<dir>/report.json`, and window captures under
@@ -114,34 +114,20 @@ enum MacVariantActsCheck {
 
     // MARK: - the menu bar
 
-    static var app: NSObject? { (NSClassFromString("NSApplication") as? NSObject.Type)?.value(forKey: "sharedApplication") as? NSObject }
-
     /// The Image menu as AppKit has it now: its items' titles and whether each is enabled.
-    static func imageMenu() async -> NSObject? {
-        UIMenuSystem.main.setNeedsRebuild()
+    static func imageMenu() async -> NSMenu? {
         await pause(0.6)
-        guard let main = app?.value(forKey: "mainMenu") as? NSObject, let items = main.value(forKey: "itemArray") as? [NSObject] else { return nil }
-        let menu = items.first { ($0.value(forKey: "title") as? String) == L("Image") }?.value(forKey: "submenu") as? NSObject
-        _ = menu?.perform(NSSelectorFromString("update"))
-        return menu
+        return CheckWindow.menu(L("Image"))
     }
 
     struct Item { let title: String; let enabled: Bool }
-    static func items(_ menu: NSObject?) -> [Item] {
-        (menu?.value(forKey: "itemArray") as? [NSObject] ?? []).map {
-            Item(title: ($0.value(forKey: "title") as? String) ?? "", enabled: ($0.value(forKey: "isEnabled") as? Bool) ?? false)
-        }
-    }
+    static func items(_ menu: NSMenu?) -> [Item] { (menu?.items ?? []).map { Item(title: $0.title, enabled: $0.isEnabled) } }
 
     /// The Image menu's item titled `title`, performed as a click on it performs it. False where it is not there.
     @discardableResult
     static func press(_ title: String) async -> Bool {
-        guard let menu = await imageMenu() else { return false }
-        let titles = items(menu).map(\.title)
-        guard let i = titles.firstIndex(of: title) else { return false }
-        let sel = NSSelectorFromString("performActionForItemAtIndex:")
-        typealias Perform = @convention(c) (AnyObject, Selector, Int) -> Void
-        unsafeBitCast(menu.method(for: sel), to: Perform.self)(menu, sel, i)
+        guard let menu = await imageMenu(), let i = menu.items.firstIndex(where: { $0.title == title }) else { return false }
+        CheckWindow.press(i, of: menu)
         return true
     }
 
@@ -151,7 +137,7 @@ enum MacVariantActsCheck {
     @discardableResult
     static func capture(_ name: String, out: URL) async -> String? {
         await pause(1.2)
-        guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first,
+        guard let window = CheckWindow.main,
               let facts = MacDisplay.windowFacts(for: window) else { return nil }
         let dir = out.appending(path: "captures")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -184,7 +170,7 @@ enum MacVariantActsCheck {
         await store.start()
         r.check(ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] != nil && model.defaults !== UserDefaults.standard,
                 "the run's home and settings are the check's own")
-        app?.perform(NSSelectorFromString("activateIgnoringOtherApps:"), with: true)
+        NSApp.activate(ignoringOtherApps: true)
         do {
             let work = out.appending(path: "work")
             try? fm.removeItem(at: work)
@@ -290,12 +276,12 @@ enum MacVariantActsCheck {
                 _ = await until(10) { !cells(store, "P2.jpg").isEmpty }
                 choose([cells(store, "P2.jpg")[0]])
                 MacKeyFocus.shared.takeKeys()
-                app?.perform(NSSelectorFromString("activateIgnoringOtherApps:"), with: true)
+                NSApp.activate(ignoringOtherApps: true)
                 await pause(1)
                 print("variant-acts-check: KEYS READY \(ProcessInfo.processInfo.processIdentifier)")
                 fflush(stdout)   // the script reads this line from the log: printed late, the keys come after the hold
                 let got = await until(hold) { cells(store, "P2.jpg").count >= 3 && !acts.busy }
-                let active = (app?.value(forKey: "isActive") as? Bool) ?? false
+                let active = NSApp.isActive
                 // A key that arrives late (the window made key after the hold) must not act on what the steps below choose.
                 let k = cells(store, "P2.jpg")
                 let cloned = k.count == 3 ? k.last?.develop.flatMap { library.frame($0.frameID)?.edit } : nil
@@ -493,45 +479,25 @@ enum MacVariantActsCheck {
         }
     }
 
-    /// The context menu of `cell` (its grid cell's `UIContextMenuInteraction`, presented at the cell's middle through
-    /// UIKit's own `_presentMenuAtLocation:`, as a right click does), held while the script captures the screen's windows
-    /// of this process (`MENU OPEN`), then dismissed.
+    /// The context menu of `cell`, opened by a secondary click at the cell's middle, held while the script captures the
+    /// screen's windows of this process (`MENU OPEN`), then closed.
     static func contextMenu(on cell: MacImage, named name: String, _ r: Report) async {
         choose([cell])
         MacLibraryBrowser.shared.scrollTarget = cell.id
         await pause(1)
-        guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first else { return }
         // The cell's frame in the window, as the grid laid it out (`MacCellFrameProbe`, recorded under this check's flag).
-        let found = MacCellFrameProbe.frames[cell.id].map { [$0] } ?? []
-        let ordered = found
-        let index = 0
-        // The grid's cells' menus are the hosting view's one interaction, at the point pressed.
-        func holder(_ v: UIView) -> UIView? {
-            if v.interactions.contains(where: { $0 is UIContextMenuInteraction }), v.bounds.width >= window.bounds.width * 0.9 { return v }
-            for s in v.subviews { if let h = holder(s) { return h } }
-            return nil
-        }
-        let host = holder(window)
-        guard let host, let menu = host.interactions.compactMap({ $0 as? UIContextMenuInteraction }).first,
-              ordered.indices.contains(index) else {
-            r.note("context menu: no cell or no interaction", ["cells": found.count]); return
-        }
-        let view = host
-        let at = host.convert(CGPoint(x: ordered[index].midX, y: ordered[index].midY), from: window)
-        let sel = NSSelectorFromString("_presentMenuAtLocation:")
-        guard menu.responds(to: sel) else { r.note("context menu: UIKit has no _presentMenuAtLocation:"); return }
-        typealias Present = @convention(c) (AnyObject, Selector, CGPoint) -> Void
-        let present = unsafeBitCast(menu.method(for: sel), to: Present.self)
-        Task { @MainActor in
+        guard let frame = MacCellFrameProbe.frames[cell.id] else { r.note("context menu: no cell", ["cell": cell.fileName]); return }
+        let at = CGPoint(x: frame.midX, y: frame.midY)
+        var titles: [String] = []
+        let opened = await CheckWindow.whileContextMenu(at: at) { menu in
+            titles = menu.items.map(\.title)
             await pause(1.5)
             print("variant-acts-check: MENU OPEN \(ProcessInfo.processInfo.processIdentifier) \(name)")
             fflush(stdout)
             await pause(4)
-            menu.dismissMenu()
         }
-        present(menu, sel, at)
-        await pause(6.5)
-        r.note("context menu: \(name)", ["presented_on": String(describing: type(of: view)), "at": "\(at)", "cells_found": found.count])
+        await pause(1)
+        r.note("context menu: \(name)", ["opened": opened, "at": "\(at)", "items": titles])
     }
 
     static func paste(_ model: AppServices, _ exposure: Double, _ id: UUID) {

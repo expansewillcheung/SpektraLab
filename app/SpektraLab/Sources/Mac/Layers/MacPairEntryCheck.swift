@@ -82,15 +82,8 @@ enum MacPairEntryCheck {
 
     static func names(_ rows: [MacImage]) -> [String] { rows.map(\.fileName) }
 
-    /// How many controllers are presented over the window's root (a sheet up is one).
-    static func presented() -> Int {
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
-              let window = scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first else { return -1 }
-        var n = 0
-        var top = window.rootViewController
-        while let next = top?.presentedViewController, !next.isBeingDismissed { n += 1; top = next }
-        return n
-    }
+    /// How many covers and sheets stand over the window's pages (a sheet up is one).
+    static func presented() -> Int { CheckWindow.main == nil ? -1 : CheckWindow.covers().count }
 
     static func run(_ model: AppServices, _ r: Report, out: URL, files: [URL]) async {
         let store = model.macLibrary

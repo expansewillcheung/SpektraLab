@@ -150,7 +150,7 @@ struct RepairPage: View {
             .frame(maxWidth: .infinity, alignment: .top)
             .padding(.bottom, 12)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .accessibilityIdentifier("layers.page")
     }
 

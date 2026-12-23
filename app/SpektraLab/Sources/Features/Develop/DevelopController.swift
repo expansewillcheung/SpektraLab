@@ -425,7 +425,7 @@ private struct MacStripChoosing: ViewModifier {
             }
     }
 
-    private func drive(_ state: UIGestureRecognizer.State, _ point: (now: CGPoint, start: CGPoint), _ flags: NSEvent.ModifierFlags) {
+    private func drive(_ state: PressState, _ point: (now: CGPoint, start: CGPoint), _ flags: NSEvent.ModifierFlags) {
         guard let pad = strip.pad else { return }
         switch state {
         case .began:
@@ -440,7 +440,7 @@ private struct MacStripChoosing: ViewModifier {
             pad.chosen = s.flags.contains(.command) ? base.symmetricDifference(swept)
                 : s.flags.contains(.shift) ? base.union(swept) : swept
             if let last = strip.ids(from: s.start, to: s.now).last { pad.anchor = last }
-        default:
+        case .ended:
             sweep = nil
         }
     }
@@ -459,9 +459,7 @@ struct HiddenKeyEquivalent: View {
 
     var body: some View {
         // The Mac's keys share one registration and menu path, including shifted and modified keys.
-        // A plain key is the window's own command (`MacKeyAnchor`, the Mac's shell): Catalyst drops a
-        // `keyboardShortcut` without a modifier — measured 2026-10-26, ← → and the digits arrived at
-        // `.onKeyPress` and never reached their buttons, while ⌘-shortcuts fired. Registered on every
+        // A plain key is heard by `MacKeyMonitor`, whatever has the focus. Registered on every
         // pass rather than on first appearance, because what the key acts on (the rows, the choice) is
         // the page's state as it stands.
         MacKeyRegistration(specs: [MacKeySpec(key, modifiers: modifiers)], title: title, enabled: enabled, action: action)

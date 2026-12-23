@@ -105,19 +105,18 @@ enum MacStockPerfCheck {
 
     /// The film grid's scroll view: the one in the window as tall inside as the film strip's cards are laid at its
     /// width (`StockGridLayout`, and the room under them that lets it reach its foot), as `MacStockGridCheck` finds it.
-    static func filmGrid(_ cards: [StockPreviewCard]) -> UIScrollView? {
-        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-        var found: [UIScrollView] = []
-        func walk(_ v: UIView) {
-            if let s = v as? UIScrollView, !s.isHidden, s.bounds.width > 0, s.bounds.height > 0 { found.append(s) }
+    static func filmGrid(_ cards: [StockPreviewCard]) -> NSScrollView? {
+        var found: [NSScrollView] = []
+        func walk(_ v: NSView) {
+            if let s = v as? NSScrollView, !s.isHidden, s.checkWindow.width > 0, s.checkWindow.height > 0 { found.append(s) }
             v.subviews.forEach(walk)
         }
-        windows.forEach(walk)
+        for w in NSApp.windows where w.isVisible { w.contentView.map(walk) }
         let groups = StockPreviewRules.groups(cards).map { (headed: !$0.brand.isEmpty, count: $0.cards.count) }
         return found.first { s in
-            let l = StockGridLayout(groups: groups, width: Double(s.bounds.width))
-            return s.contentSize.width <= s.bounds.width + 0.5
-                && abs(Double(s.contentSize.height) - l.content - l.trailing(window: Double(s.bounds.height))) < 1
+            let l = StockGridLayout(groups: groups, width: Double(s.checkWindow.width))
+            return s.checkInside.width <= s.checkWindow.width + 0.5
+                && abs(Double(s.checkInside.height) - l.content - l.trailing(window: Double(s.checkWindow.height))) < 1
         }
     }
 
@@ -171,14 +170,14 @@ enum MacStockPerfCheck {
 
     /// The film grid scrolled from its top to its foot a window at a time, waiting at each for the cards there; then
     /// back to the top. Seconds for the whole of it, nil where a window's cards were not current within the limit.
-    static func walk(_ m: AppServices, _ strip: StockStrip, grid: UIScrollView, perWindow: Double = 60, captureWalk: Bool = false) async -> (Double?, Int) {
+    static func walk(_ m: AppServices, _ strip: StockStrip, grid: NSScrollView, perWindow: Double = 60, captureWalk: Bool = false) async -> (Double?, Int) {
         let start = Date()
-        let window = Double(grid.bounds.height)
-        let most = max(Double(grid.contentSize.height) - window, 0)
+        let window = Double(grid.checkWindow.height)
+        let most = max(Double(grid.checkInside.height) - window, 0)
         var y = 0.0, windows = 0, ok = true
-        grid.setContentOffset(.zero, animated: false)
+        grid.checkScroll(to: .zero)
         while true {
-            grid.setContentOffset(CGPoint(x: 0, y: y), animated: false)
+            grid.checkScroll(to: CGPoint(x: 0, y: y))
             windows += 1
             await pause(0.05)
             if await visibleCurrent(m, strip, from: Date(), limit: perWindow) == nil { ok = false }
@@ -186,7 +185,7 @@ enum MacStockPerfCheck {
             if y >= most - 0.5 { break }
             y = min(y + max(window - StockGridRule.brandHeader - 8, 40), most)
         }
-        grid.setContentOffset(.zero, animated: false)
+        grid.checkScroll(to: .zero)
         await pause(0.05)
         _ = await visibleCurrent(m, strip, from: Date(), limit: perWindow)
         return (ok ? Date().timeIntervalSince(start) : nil, windows)
@@ -245,8 +244,8 @@ enum MacStockPerfCheck {
         await capture("open-\(build)-\(films)")
         _ = await idle(model)
 
-        guard let grid = await { () async -> UIScrollView? in
-            var g: UIScrollView?
+        guard let grid = await { () async -> NSScrollView? in
+            var g: NSScrollView?
             _ = await until(20, every: 100) { g = filmGrid(strip.filmCards); return g != nil }
             return g
         }() else {
@@ -330,7 +329,7 @@ enum MacStockPerfCheck {
         // and two papers (after the footprint, which a memory warning would empty).
         if let gridB = filmGrid(stripB.filmCards) {
             // A third of the way down: a window of film cards from more than one maker.
-            gridB.setContentOffset(CGPoint(x: 0, y: (max(gridB.contentSize.height - gridB.bounds.height, 0) / 3).rounded()), animated: false)
+            gridB.checkScroll(to: CGPoint(x: 0, y: (max(gridB.checkInside.height - gridB.checkWindow.height, 0) / 3).rounded()))
             await pause(0.6)
             _ = await visibleCurrent(model, stripB, from: Date(), limit: 60)
         }
@@ -544,7 +543,7 @@ enum MacStockPerfCheck {
         let made = pictures(strip, sample)
         // A memory warning, as the system sends it: the cards' memory is emptied (the larger cache of 2.5.0 is let go).
         let held = m.stockPreviews.memoryCards
-        NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+        NotificationCenter.default.post(name: .spkMemoryWarning, object: nil)
         _ = await until(5, every: 20) { m.stockPreviews.memoryCards == 0 }
         check(held > 0 && m.stockPreviews.memoryCards == 0,
               "cache: a memory warning empties the cards' memory (\(held) cards, \(m.stockPreviews.memoryCards) after)")

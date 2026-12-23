@@ -346,14 +346,15 @@ struct MacLibraryGrid: View {
     private func cell(_ image: MacImage, _ i: Int, _ layout: MacRowLayout) -> some View {
         MacBrowserCell(image: image, side: layout.side, picture: layout.pictureSize(i), pad: layout.pad,
                        line: layout.line, selected: browser.selection.contains(image.id),
-                       focused: browser.focus == image.id && browser.selection.count > 1)
+                       focused: browser.focus == image.id && browser.selection.count > 1,
+                       // A picture dragged out: onto a half-frame pair's empty half (`MacPairDrop.swift`). The app's own
+                       // type only, so the window's import drop never takes it. From the picture alone: the band beside
+                       // a portrait is where a marquee may start (`MacRowLayout.onPicture`).
+                       drag: { MacPictureDragging.provider(MacPictureDragging.payload(image, rows: rows, selection: browser.selection, library: library)) })
             // The store pages its rows: the next page when the last one shows.
             .onAppear { if image.id == rows.last?.id, store.hasMore { Task { await store.loadMore() } } }
             .modifier(MacClick { flags in click(image, flags) })
             .contextMenu { menu(image) }
-            // A picture dragged out: onto a half-frame pair's empty half (`MacPairDrop.swift`). The app's own type only,
-            // so the window's import drop never takes it.
-            .onDrag { MacPictureDragging.provider(MacPictureDragging.payload(image, rows: rows, selection: browser.selection, library: library)) }
             #if DEBUG
             .modifier(MacCellFrameProbe(id: image.id))
             #endif
@@ -368,8 +369,9 @@ struct MacLibraryGrid: View {
     private func click(_ image: MacImage, _ flags: NSEvent.ModifierFlags) {
         let command = flags.contains(.command), shift = flags.contains(.shift)
         let now = Date()
-        // A second click on the same cell within the system's double-click time: open it.
-        if !command, !shift, let last = lastClick, last.id == image.id, now.timeIntervalSince(last.at) < 0.5 {
+        // A second click on the same cell within the system's double-click time: open it. The first has already
+        // chosen it: a `count: 2` gesture would hold every single click back for that time.
+        if !command, !shift, let last = lastClick, last.id == image.id, MacDoubleClick.follows(last.at, now) {
             lastClick = nil
             open(image)
             return
@@ -943,12 +945,16 @@ struct MacBrowserCell: View {
     let line: CGFloat
     let selected: Bool
     var focused = false
+    /// What dragging the picture out carries.
+    let drag: () -> NSItemProvider
     @Environment(FrameCatalog.self) private var library
     @Environment(AppServices.self) private var model
 
     var body: some View {
         VStack(spacing: 0) {
             shown.frame(width: picture.width, height: picture.height)
+                .contentShape(Rectangle())
+                .onDrag(drag)
                 .frame(width: side, height: side)
             MacBadgeLine(image: image).frame(width: side, height: line)
         }
@@ -987,10 +993,10 @@ struct MacMarquee {
         CGRect(x: min(start.x, now.x), y: min(start.y, now.y), width: abs(now.x - start.x), height: abs(now.y - start.y))
     }
 
-    /// One step of a drag (`MacMarqueeRecognizer`) over `rows` laid out as `layout`, choosing in `browser`.
+    /// One step of a drag (`macMarquee`) over `rows` laid out as `layout`, choosing in `browser`.
     /// True when a marquee began (the grid then takes the keyboard back from a field).
     @MainActor
-    static func drive(_ marquee: inout MacMarquee?, _ state: UIGestureRecognizer.State, _ point: (now: CGPoint, start: CGPoint),
+    static func drive(_ marquee: inout MacMarquee?, _ state: PressState, _ point: (now: CGPoint, start: CGPoint),
                       _ flags: NSEvent.ModifierFlags, layout: any MacGridGeometry, rows: [MacImage], browser: MacLibraryBrowser) -> Bool {
         switch state {
         case .began:
@@ -1012,7 +1018,7 @@ struct MacMarquee {
             }
             if let first = ids.first { browser.anchor = first; browser.focus = first }
             return false
-        default:
+        case .ended:
             marquee = nil
             return false
         }
@@ -1030,7 +1036,17 @@ struct MacMarquee {
     }
 }
 
-/// A click with the modifier keys held as it landed (the event's own, through UIKit's tap recogniser).
+/// Whether a click is the second of a double click: AppKit's own count of it, or within the time System Settings gives
+/// one (a click a check posts carries no count).
+@MainActor
+enum MacDoubleClick {
+    static func follows(_ last: Date, _ now: Date) -> Bool {
+        if let e = NSApp.currentEvent, e.type == .leftMouseUp || e.type == .leftMouseDown, e.clickCount > 1 { return true }
+        return now.timeIntervalSince(last) < NSEvent.doubleClickInterval
+    }
+}
+
+/// A click with the modifier keys held as it landed (the event's own, `MacPointer.modifiers`).
 struct MacClick: ViewModifier {
     let action: (NSEvent.ModifierFlags) -> Void
     func body(content: Content) -> some View {
@@ -1038,42 +1054,15 @@ struct MacClick: ViewModifier {
     }
 }
 
-/// A mouse or trackpad drag (a click held and moved; a scroll is the scroll view's): where it is now and
-/// where it began, in the view's own space, with the modifier keys.
-@available(macOS 15.0, *)
-struct MacMarqueeRecognizer: UIGestureRecognizerRepresentable {
-    let action: (UIGestureRecognizer.State, (now: CGPoint, start: CGPoint), NSEvent.ModifierFlags) -> Void
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
-        pan.maximumNumberOfTouches = 1
-        return pan
-    }
-    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        let now = context.converter.localLocation
-        let moved = recognizer.translation(in: recognizer.view)
-        action(recognizer.state, (now, CGPoint(x: now.x - moved.x, y: now.y - moved.y)), recognizer.modifierFlags)
-    }
-}
-
 /// A click on a grid's empty space — a gap, beside the last row, under it — lets the selection go
 /// (the owner, 2026-10-25: "in every library, the user should be able to click onto an empty part to
 /// de-select"). Finder's and Capture One's way. A click on a cell is the cell's own (`MacClick`), and a
-/// drag is the marquee's: a tap recogniser fails as soon as the pointer moves, so neither is taken from.
+/// drag is the marquee's: a tap fails as soon as the pointer moves, so neither is taken from.
 struct MacEmptyClick: ViewModifier {
     let layout: any MacGridGeometry
     let clear: () -> Void
     func body(content: Content) -> some View {
         content.macPointClick { point in if layout.cell(at: point) == nil { clear() } }
-    }
-}
-
-/// A click and where it landed, in the view's own space.
-@available(macOS 15.0, *)
-struct MacPointClickRecognizer: UIGestureRecognizerRepresentable {
-    let action: (CGPoint) -> Void
-    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer { UITapGestureRecognizer() }
-    func handleUIGestureRecognizerAction(_ recognizer: UITapGestureRecognizer, context: Context) {
-        if recognizer.state == .ended { action(context.converter.localLocation) }
     }
 }
 
@@ -1089,14 +1078,5 @@ struct MacViewerGlyph: View {
             .scaleEffect(x: -1, y: 1)
             .foregroundStyle(on ? Theme.accent : Theme.secondaryText)
             .frame(width: MacMetric.pt(26), height: MacMetric.pt(22)).contentShape(Rectangle())
-    }
-}
-
-@available(macOS 15.0, *)
-struct MacClickRecognizer: UIGestureRecognizerRepresentable {
-    let action: (NSEvent.ModifierFlags) -> Void
-    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer { UITapGestureRecognizer() }
-    func handleUIGestureRecognizerAction(_ recognizer: UITapGestureRecognizer, context: Context) {
-        if recognizer.state == .ended { action(recognizer.modifierFlags) }
     }
 }

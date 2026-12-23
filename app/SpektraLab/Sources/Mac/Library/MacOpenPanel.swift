@@ -1,7 +1,6 @@
-// A native picker for pictures, folders and library documents. UIKit's image-only fileImporter
-// greys out Capture One packages; unregistered .spkcatalog directories must also remain selectable.
+// A native picker for pictures, folders and library documents. SwiftUI's fileImporter
+// takes a filter, which greys out Capture One packages; unregistered .spkcatalog directories must also remain selectable.
 import AppKit
-import ObjectiveC
 import UniformTypeIdentifiers
 
 @MainActor
@@ -28,89 +27,63 @@ enum MacOpenPanel {
     }
 
     static func choose(multiple: Bool) async -> [URL]? {
-        guard let cls = NSClassFromString("NSOpenPanel") as? NSObject.Type,
-              let panel = cls.perform(NSSelectorFromString("openPanel"))?.takeUnretainedValue() as? NSObject else { return nil }
-        panel.setValue(true, forKey: "canChooseFiles")
-        panel.setValue(true, forKey: "canChooseDirectories")
-        panel.setValue(multiple, forKey: "allowsMultipleSelection")
-        panel.setValue(false, forKey: "treatsFilePackagesAsDirectories")
-        panel.setValue(L("Open"), forKey: "prompt")
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = multiple
+        panel.treatsFilePackagesAsDirectories = false
+        panel.prompt = L("Open")
         // No content-type filter: source classification owns acceptance. This also works before the
         // system has registered SpektraLab's document types, instead of silently greying a library out.
-        return await withCheckedContinuation { (continuation: CheckedContinuation<[URL]?, Never>) in
-            typealias Handler = @convention(block) (Int) -> Void
-            let handler: Handler = { response in
-                continuation.resume(returning: response == 1 ? panel.value(forKey: "URLs") as? [URL] : nil)
-            }
-            let sheet = NSSelectorFromString("beginSheetModalForWindow:completionHandler:")
-            if let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow,
-               let native = MacDisplay.nsWindow(for: window), panel.responds(to: sheet) {
-                typealias Begin = @convention(c) (NSObject, Selector, NSObject, @escaping Handler) -> Void
-                unsafeBitCast(panel.method(for: sheet), to: Begin.self)(panel, sheet, native, handler)
-            } else {
-                let begin = NSSelectorFromString("beginWithCompletionHandler:")
-                typealias Begin = @convention(c) (NSObject, Selector, @escaping Handler) -> Void
-                unsafeBitCast(panel.method(for: begin), to: Begin.self)(panel, begin, handler)
-            }
-        }
+        return await present(panel)
     }
 
     /// One folder, for Locate Missing Originals' Choose Folder… (`MacRelink.choose`): folders only, packages closed (a
     /// catalog is never a folder of originals).
     static func chooseFolder() async -> URL? {
-        guard let cls = NSClassFromString("NSOpenPanel") as? NSObject.Type,
-              let panel = cls.perform(NSSelectorFromString("openPanel"))?.takeUnretainedValue() as? NSObject else { return nil }
-        panel.setValue(false, forKey: "canChooseFiles")
-        panel.setValue(true, forKey: "canChooseDirectories")
-        panel.setValue(false, forKey: "allowsMultipleSelection")
-        panel.setValue(false, forKey: "treatsFilePackagesAsDirectories")
-        panel.setValue(L("Choose"), forKey: "prompt")
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.treatsFilePackagesAsDirectories = false
+        panel.prompt = L("Choose")
         return await present(panel)?.first
     }
 
     /// One Adobe lens profile (`.lcp`) for 镜头校正's Add .lcp File… and Settings' Add .lcp…: files only, filtered to
     /// the extension (Adobe registers no type for it, so it is matched by name).
     static func chooseLensProfile() async -> URL? {
-        guard let cls = NSClassFromString("NSOpenPanel") as? NSObject.Type,
-              let panel = cls.perform(NSSelectorFromString("openPanel"))?.takeUnretainedValue() as? NSObject else { return nil }
-        panel.setValue(true, forKey: "canChooseFiles")
-        panel.setValue(false, forKey: "canChooseDirectories")
-        panel.setValue(false, forKey: "allowsMultipleSelection")
-        panel.setValue(L("Add"), forKey: "prompt")
-        let lcp = UTType(filenameExtension: "lcp") ?? UTType(exportedAs: "com.adobe.lens-profile", conformingTo: .xml)
-        panel.setValue([lcp], forKey: "allowedContentTypes")
-        return await present(panel)?.first
+        await chooseFiles([UTType(filenameExtension: "lcp") ?? UTType(exportedAs: "com.adobe.lens-profile", conformingTo: .xml)],
+                          multiple: false, prompt: L("Add"))?.first
     }
 
     /// PNG files for Settings › Watermarks' Add…: files only, several at once, filtered to PNG. The filter is the panel's
     /// courtesy; the library checks every file by its content (`WatermarkStore.validate`).
-    static func choosePNGs() async -> [URL]? {
-        guard let cls = NSClassFromString("NSOpenPanel") as? NSObject.Type,
-              let panel = cls.perform(NSSelectorFromString("openPanel"))?.takeUnretainedValue() as? NSObject else { return nil }
-        panel.setValue(true, forKey: "canChooseFiles")
-        panel.setValue(false, forKey: "canChooseDirectories")
-        panel.setValue(true, forKey: "allowsMultipleSelection")
-        panel.setValue(L("Add"), forKey: "prompt")
-        panel.setValue([UTType.png], forKey: "allowedContentTypes")
+    static func choosePNGs() async -> [URL]? { await chooseFiles([.png], multiple: true, prompt: L("Add")) }
+
+    /// Files of `types` (any, where there is none).
+    static func chooseFiles(_ types: [UTType], multiple: Bool, prompt: String) async -> [URL]? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = multiple
+        panel.prompt = prompt
+        if !types.isEmpty { panel.allowedContentTypes = types }
         return await present(panel)
     }
 
-    private static func present(_ panel: NSObject) async -> [URL]? {
-        await withCheckedContinuation { (continuation: CheckedContinuation<[URL]?, Never>) in
-            typealias Handler = @convention(block) (Int) -> Void
-            let handler: Handler = { response in
-                continuation.resume(returning: response == 1 ? panel.value(forKey: "URLs") as? [URL] : nil)
-            }
-            let sheet = NSSelectorFromString("beginSheetModalForWindow:completionHandler:")
-            if let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow,
-               let native = MacDisplay.nsWindow(for: window), panel.responds(to: sheet) {
-                typealias Begin = @convention(c) (NSObject, Selector, NSObject, @escaping Handler) -> Void
-                unsafeBitCast(panel.method(for: sheet), to: Begin.self)(panel, sheet, native, handler)
-            } else {
-                let begin = NSSelectorFromString("beginWithCompletionHandler:")
-                typealias Begin = @convention(c) (NSObject, Selector, @escaping Handler) -> Void
-                unsafeBitCast(panel.method(for: begin), to: Begin.self)(panel, begin, handler)
-            }
+    private static func present(_ panel: NSOpenPanel) async -> [URL]? {
+        await answer(of: panel) == .OK ? panel.urls : nil
+    }
+
+    /// The panel as a sheet of the window in front (over a sheet of the app's, where one is up), or by itself where the
+    /// app has no window.
+    static func answer(of panel: NSSavePanel) async -> NSApplication.ModalResponse {
+        var host = MacPointer.mainWindow
+        while let sheet = host?.attachedSheet { host = sheet }
+        return await withCheckedContinuation { (continuation: CheckedContinuation<NSApplication.ModalResponse, Never>) in
+            let done: (NSApplication.ModalResponse) -> Void = { continuation.resume(returning: $0) }
+            if let host { panel.beginSheetModal(for: host, completionHandler: done) } else { panel.begin(completionHandler: done) }
         }
     }
 }

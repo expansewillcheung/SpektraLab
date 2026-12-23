@@ -117,7 +117,7 @@ struct MaskHeadButtons<Menu: View>: View {
                 Image(systemName: "ellipsis").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.text)
                     .frame(width: 22, height: 22).background(Theme.card, in: Circle()).contentShape(Circle())
             }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
             .opacity(menuEnabled ? 1 : Theme.disabledOpacity)
             .disabled(!menuEnabled)
             .accessibilityLabel(L("Layer actions"))

@@ -9,6 +9,7 @@
 //  it says what is catching up. The page is `DevelopWorkspace`, placed in the
 //  column (`PadDevelopPage.swift`).
 
+import AppKit
 import QuartzCore
 import SwiftUI
 
@@ -246,17 +247,22 @@ enum AfterFrame {
         private var link: CADisplayLink?
         private var me: Tick?
         init(_ work: @escaping () -> Void) { self.work = work }
-        func start() {
+        @MainActor func start() {
             me = self
-            let l = CADisplayLink(target: self, selector: #selector(fired(_:)))
+            // The window's screen; without one (the lid shut) the work waits for nothing.
+            guard let l = NSScreen.main?.displayLink(target: self, selector: #selector(fired(_:))) else {
+                Task { @MainActor in finish() }
+                return
+            }
             l.add(to: .main, forMode: .common)
             link = l
         }
-        @objc func fired(_ l: CADisplayLink) {
+        @objc func fired(_ l: CADisplayLink) { MainActor.assumeIsolated { finish() } }
+        @MainActor private func finish() {
             link?.invalidate(); link = nil
             let w = work
             work = nil; me = nil
-            MainActor.assumeIsolated { w?() }
+            w?()
         }
     }
 

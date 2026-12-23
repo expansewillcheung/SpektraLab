@@ -312,7 +312,11 @@ private struct AppearanceThumbnail: View {
 
     /// A token as it is in the mode `light`.
     private func tone(_ c: Color, _ light: Bool) -> Color {
-        Color(nsColor: NSColor(c).resolvedColor(with: UITraitCollection(userInterfaceStyle: light ? .light : .dark)))
+        var out = c
+        NSAppearance(named: light ? .aqua : .darkAqua)?.performAsCurrentDrawingAppearance {
+            if let resolved = NSColor(c).usingColorSpace(.sRGB) { out = Color(nsColor: resolved) }
+        }
+        return out
     }
 
     private func window(light: Bool, in size: CGSize) -> some View {

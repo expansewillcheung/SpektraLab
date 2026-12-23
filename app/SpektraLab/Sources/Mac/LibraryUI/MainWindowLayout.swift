@@ -12,8 +12,8 @@
 //  already asks the path — ⌘[ (`router.back`), `toLibrary`, a
 //  develop page's own ways back — means the same as before, and only what the window draws changed.
 //
-//  - The NavigationStack still carries the full-window pages — the Light Table, the photo and gallery
-//    pages — but only what lies *above* the last develop (`MacShellPath`); the shell is its root.
+//  - The full-window pages — the Light Table, the photo and gallery pages — are only what lies *above* the last
+//    develop (`MacShellPath`); `RootView` draws them over the shell, which stays mounted.
 //  - The library page stays mounted while 冲洗/编辑 is in front (hidden, its keys off), so its sidebar's
 //    scroll, its presentations and its state are as they were when 图库 comes back. The develop page is
 //    made on entering and let go on leaving, as before (its session keeps and leaves as it did).
@@ -25,8 +25,7 @@
 //
 //  Mac only. The window and the reference device keep their pages and their pushes.
 
-import Darwin
-import GameController
+import AppKit
 import SwiftUI
 
 /// What the develop page in front gives the window's bar: its state, as values, and its acts, as closures.
@@ -66,7 +65,7 @@ final class MacShellBar {
 }
 
 /// The router's path as the window draws it: up to and including the last develop is the shell's (the
-/// mode), what lies above it the NavigationStack's (full-window pages).
+/// mode), what lies above it the full-window pages drawn over it (`RootView.stack`).
 enum MacShellPath {
     static func isDevelop(_ r: Route) -> Bool { if case .develop = r { true } else { false } }
 
@@ -77,11 +76,6 @@ enum MacShellPath {
 
     /// The develop in the shell, if any.
     static func develop(_ path: [Route]) -> Route? { split(path).base.last }
-
-    @MainActor static func binding(_ router: AppRouter) -> Binding<[Route]> {
-        Binding(get: { split(router.path).stacked },
-                set: { router.path = split(router.path).base + $0 })
-    }
 }
 
 /// The library's ways onward, shared by its page and the window's bar and browser.
@@ -160,6 +154,8 @@ struct MainWindowLayout: View {
     /// A drag the import page takes is over the window (`MacImportDropZone`, `MacDropOffer`).
     @State private var dropWatch = MacImportDropWatch()
 
+    @Environment(\.coverLevel) private var coverLevel
+
     private var browser: MacLibraryBrowser { MacLibraryBrowser.shared }
     private var bar: MacShellBar { MacShellBar.shared }
     private var actions: MacLibraryActions { MacLibraryActions.shared }
@@ -222,14 +218,7 @@ struct MainWindowLayout: View {
         // A click anywhere outside the field being edited ends its editing (the owner, 2026-10-26: the
         // search and filter fields "never leave their editing state … it blocks the keyboard").
         .modifier(MacEndEditingOnClick())
-        // Esc ends a field's editing wherever the field is (the owner, 2026-10-26): the key a Mac's
-        // fields let go on. The field itself does not see it — a `UITextField` passes it up.
-        .onKeyPress(.escape) {
-            guard MacKeyFocus.editingField != nil else { return .ignored }
-            MacKeyFocus.cancelEditing()
-            return .handled
-        }
-        .background { MacKeyAnchorView() }
+        // Esc ends a field's editing wherever the field is: `MacKeyMonitor`.
     }
 
     /// `page` with the library's dialogs and the two pickers asked for over it.
@@ -317,6 +306,8 @@ struct MainWindowLayout: View {
                 .opacity(develop == nil ? 1 : 0)
                 .allowsHitTesting(develop == nil)
                 .accessibilityHidden(develop != nil)
+                // Hidden, it hears no key and no wheel either (`WindowPlace.takes`, `MacShortcutRegistry`).
+                .environment(\.coverLevel, develop == nil ? coverLevel : -1)
             if let develop {
                 RouteContent(route: develop)
                     .id(develop)
@@ -415,9 +406,7 @@ struct MainWindowLayout: View {
             MacVariantActions.shared.perform(.clone, MacVariantActions.menuCells(model), model: model)
         }
         MacShortcutButton(.fullScreen, enabled: free) {
-            guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow,
-                  let ns = MacDisplay.nsWindow(for: window) else { return }
-            ns.perform(NSSelectorFromString("toggleFullScreen:"), with: nil)
+            MacPointer.mainWindow?.toggleFullScreen(nil)
         }
     }
 
@@ -524,7 +513,7 @@ struct MainWindowLayout: View {
         }
         let limit = FloatingBrowser<EmptyView>.limit(width: room.width / f, column: column)
         // The whole room right of the column when the grid has the window; its kept width otherwise.
-        let width = (browser.fullGrid ? room.width / f - column : min(MacMetric.pt(browser.browserWidth), limit)) + 8
+        let width = (browser.fullGrid ? room.width / f - column : min(MacMetric.pt(browser.browserWidth), limit)) + 6
         return FloatingBrowser(browser: browser, limit: limit, full: browser.fullGrid) {
             MacLibraryGrid(store: store, browser: browser, rows: rows,
                            open: { row in openRow(row, store: store) },
@@ -537,7 +526,7 @@ struct MainWindowLayout: View {
                            // library's does). The header drops it whole when its width cannot hold it.
                            bar: .slim, sizeSlider: true, viewer: false)
         }
-        .padding(.top, 8)
+        .padding(.top, 6)
         .interfaceScaled(.macPoints)
         .frame(width: width * f)
         #if DEBUG
@@ -603,11 +592,10 @@ struct MacDevelopActions: View {
                     .disabled(!bar.canRedo).accessibilityLabel(L("Redo"))
             }
             ControlCluster(spacing: MacMetric.pt(6)) {
+                // ⌘Z and ⇧⌘Z are the Edit menu's (`DevelopMenuCommands`), which knows a field being edited.
                 Menu {
                     Button(L("Undo"), action: bar.undo).disabled(!bar.canUndo)
-                        .keyboardShortcut("z", modifiers: .command)
                     Button(L("Redo"), action: bar.redo).disabled(!bar.canRedo)
-                        .keyboardShortcut("z", modifiers: [.command, .shift])
                     Button(L("Reset") + (bar.resetTitle.map { " " + $0 } ?? ""), action: bar.reset)
                         .disabled(!bar.resetEnabled)
                     Divider()
@@ -664,51 +652,15 @@ struct MacDevelopActions: View {
     }
 }
 
-/// The window's plain keys — the ones a person presses without ⌘.
-///
-/// SwiftUI's `keyboardShortcut` lands in the Mac's menu, and a Catalyst window drops the entries that have
-/// no modifier: measured 2026-10-26 on the shell — ⌘= resized the thumbnails while ← → and the digits did
-/// nothing, and `.onKeyPress` on the same view saw every one of those keys arrive. So the plain keys are
-/// `UIKeyCommand`s with `wantsPriorityOverSystemBehavior`, held by a view that is the window's first
-/// responder whenever no field is being edited (`MacLightTableMenu` is the same pattern).
-final class MacKeyAnchor: UIView {
-    static weak var shared: MacKeyAnchor?
-
-    override var canBecomeFirstResponder: Bool { true }
-    override func didMoveToWindow() { super.didMoveToWindow(); if window != nil { becomeFirstResponder() } }
-    @objc func spkShortcut(_ command: UIKeyCommand) { MacShortcutRegistry.shared.perform(command) }
-    // Edit's Select All, Copy and Paste (`MacKeySpec.standard`): ⌘A, ⌘C and ⌘V, and their menu items.
-    override func selectAll(_ sender: Any?) { MacShortcutRegistry.shared.performStandard(#selector(selectAll(_:))) }
-    override func copy(_ sender: Any?) { MacShortcutRegistry.shared.performStandard(#selector(copy(_:))) }
-    override func paste(_ sender: Any?) { MacShortcutRegistry.shared.performStandard(#selector(paste(_:))) }
-    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(spkShortcut(_:)), let c = sender as? UIKeyCommand { return MacShortcutRegistry.shared.canPerform(c) }
-        if MacKeySpec.standard(for: action) != nil { return MacShortcutRegistry.shared.canPerformStandard(action) }
-        return super.canPerformAction(action, withSender: sender)
-    }
-    override var keyCommands: [UIKeyCommand]? { MacShortcutRegistry.shared.keyCommands }
-}
-
-struct MacKeyAnchorView: UIViewRepresentable {
-    func makeUIView(context: Context) -> MacKeyAnchor {
-        let view = MacKeyAnchor(frame: .zero)
-        MacKeyAnchor.shared = view
-        MacKeyFocus.anchor = view
-        DispatchQueue.main.async { view.becomeFirstResponder() }
-        return view
-    }
-    func updateUIView(_ view: MacKeyAnchor, context: Context) {}
-}
-
 /// Who has the keys: a field being edited, or the page (`MacLibraryPage`, `DevelopWorkspace`).
 ///
-/// Catalyst leaves a tapped `UITextField` as the window's first responder until something asks it to
-/// stand down, and nothing on these pages did: the owner, 2026-10-26 — "the two search fields never quit
-/// their input status … it blocks the keyboard so only some keyboard functions work". A field that keeps
-/// the keys takes every letter and arrow, so the browser's own shortcuts never see them.
+/// A Mac's field keeps the keys until something asks it to stand down, and nothing on these pages did: the owner,
+/// 2026-10-26 — "the two search fields never quit their input status … it blocks the keyboard so only some keyboard
+/// functions work". A field that keeps the keys takes every letter and arrow, so the browser's own shortcuts never see
+/// them. The pages' keys need no first responder of their own: `MacKeyMonitor` hears them whatever is first.
 ///
-/// `pulse` counts the times a field has been left: a page in front takes the keys again when it moves,
-/// which is what makes ← → and the digits work after a search (`MacEndEditingOnClick`).
+/// `pulse` counts the times a field has been left: each field clears its own focus on it, and a page in front takes the
+/// focus again (`MacEndEditingOnClick`).
 @MainActor @Observable
 final class MacKeyFocus {
     static let shared = MacKeyFocus()
@@ -720,38 +672,24 @@ final class MacKeyFocus {
         var cancel: (() -> Void)? = nil
     }
     /// Numeric fields commit synchronously before a page's Return action reads their bound values.
-    static var commitEditing: Commit? { didSet { MacShortcutRegistry.shared.typingMayHaveChanged() } }
-    /// A press on a slider's number is under way: if it is a click, it opens the number for typing, and the
-    /// click is the field's, not the page's (`MacEndEditingRecognizer`). Set at the press, let go a turn after.
-    static var fieldOpening = false
+    static var commitEditing: Commit?
 
-    /// The field being edited, if any: the window's first responder when it takes text.
-    ///
-    /// **Any `UITextInput`, not only `UITextField` and `UITextView`** (issue #112, 2.3.2): a SwiftUI
-    /// `TextField` on Catalyst is a text input without being a `UITextField`, so a number box with the
-    /// keys read as no field at all, `MacShortcutRegistry.typing` was false, and 0–5 went to the rating
-    /// instead of the box (6–9, which no shortcut takes, arrived). The click recogniser below already
-    /// used the wide test (`isEditingText`). The window's own anchor takes no text and is never one.
-    static var editingField: UIView? {
-        guard let r = UIResponder.spkFirstResponder, !(r is MacKeyAnchor) else { return nil }
-        return (r is UITextField || r is UITextView || r is UITextInput) ? r as? UIView : nil
+    /// The field being edited, if any: the key window's first responder when it takes text. A `TextField`'s is the
+    /// window's field editor, a `TextEditor`'s its own text view; selectable text that cannot be typed in is none.
+    static var editingField: NSView? {
+        guard let text = NSResponder.spkFirstResponder as? NSText, text.isEditable else { return nil }
+        return text
     }
 
     /// A page in front asks for the keys again (a click that is not on a field).
     ///
-    /// The pulse is what actually ends a field's editing: a SwiftUI `TextField` whose `@FocusState` is
-    /// still true holds on — measured 2026-10-26, `resignFirstResponder()` answered false — so each field
-    /// clears its own focus on the pulse, and the anchor asks for the keys once that has happened.
+    /// Each field clears its own focus on the pulse; one that did not is let go of a turn after.
     func takeKeys() {
         pulse += 1
         MacLibraryBrowser.shared.typing = false
-        DispatchQueue.main.async { MacKeyAnchor.shared?.becomeFirstResponder() }
+        guard let field = Self.editingField, let window = field.window else { return }
+        DispatchQueue.main.async { if window.firstResponder === field { window.makeFirstResponder(nil) } }
     }
-
-    /// The window's own first responder, for when no field has the keys (`MacKeyAnchorView`): a Catalyst
-    /// window gives SwiftUI's key commands to the responder chain, and with nothing first the plain keys
-    /// are dropped (measured 2026-10-26: ⌘-shortcuts worked, ← → and the digits did not).
-    static weak var anchor: MacKeyAnchor?
 
     /// Esc: a field that can put its text back does (a slider's number); any other ends as `endEditing`.
     static func cancelEditing() {
@@ -768,74 +706,59 @@ final class MacKeyFocus {
     }
 }
 
-extension UIResponder {
-    private static weak var spkFound: UIResponder?
-    /// The window's first responder: only a responder answers this message, so the one that does is it.
-    static var spkFirstResponder: UIResponder? {
-        spkFound = nil
-        UIApplication.shared.sendAction(#selector(spkNoteAsFirstResponder(_:)), to: nil, from: nil, for: nil)
-        return spkFound
+extension NSResponder {
+    /// What has the keys: the key window's first responder (the app's main window's while no window is key).
+    @MainActor static var spkFirstResponder: NSResponder? {
+        (NSApplication.shared.keyWindow ?? MacPointer.mainWindow)?.firstResponder
     }
-    @objc fileprivate func spkNoteAsFirstResponder(_ sender: Any) { UIResponder.spkFound = self }
 }
 
 /// A click that lands anywhere but on the field being edited ends its editing — a Mac's fields do, and
-/// Finder's search does. The click itself still reaches what it hit: the recogniser never cancels touches
-/// and recognises beside every other gesture (a cell's, a marquee's).
-///
-/// macOS 15 and later (Mac Catalyst 18): on macOS 14 the recogniser cannot be installed, and a click elsewhere leaves
-/// the field editing; Return, Esc and Tab still end it (`MacGestureCompat`).
+/// Finder's search does. The press itself still goes to what it hit: it is only listened to.
 struct MacEndEditingOnClick: ViewModifier {
+    @State private var watch = Watch()
+
     func body(content: Content) -> some View {
-        if #available(macOS 15.0, *), !MacGestureCompat.forcedLegacy {
-            content.gesture(MacEndEditingRecognizer())
-        } else {
-            content
-        }
-    }
-}
-
-@available(macOS 15.0, *)
-struct MacEndEditingRecognizer: UIGestureRecognizerRepresentable {
-    final class Tap: UITapGestureRecognizer, UIGestureRecognizerDelegate {
-        override init(target: Any?, action: Selector?) {
-            super.init(target: target, action: action)
-            cancelsTouchesInView = false
-            delegate = self
-        }
-        required init?(coder: NSCoder) { fatalError("not from a nib") }
-        func gestureRecognizer(_ g: UIGestureRecognizer,
-                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+        content
+            .onAppear { watch.start() }
+            .onDisappear { watch.stop() }
     }
 
-    func makeUIGestureRecognizer(context: Context) -> Tap { Tap(target: nil, action: nil) }
+    @MainActor private final class Watch {
+        private var monitor: Any?
 
-    func handleUIGestureRecognizerAction(_ recognizer: Tap, context: Context) {
-        guard recognizer.state == .ended, let window = recognizer.view?.window else { return }
-        let point = recognizer.location(in: window)
-        // A click on a field is the field's — it puts the caret where it was clicked, and takes the keys.
-        if let hit = window.hitTest(point, with: nil), Self.isEditingText(hit) { return }
-        // So is a click on a slider's number, which opens it for typing (`SliderField`): the box over the field
-        // is not the field, and the keys taken back here would close it again as it opens (2026-11-11).
-        if MacKeyFocus.fieldOpening { return }
-        if MacKeyFocus.editingField != nil { MacKeyFocus.endEditing() }
-        // The page in front has the keys again: a Catalyst window gives key commands only to a first
-        // responder, and a click on a cell is the cell's, not the page's (measured 2026-10-26: ← → did
-        // nothing after a click on a picture until the page was told to take the keys).
-        MacKeyFocus.shared.takeKeys()
-    }
-
-    /// Whether the hit view is a text field or text view, or lives in one. Any `UITextInput` counts:
-    /// SwiftUI's selectable text (`.textSelection(.enabled)`, a `TextSelectionInteractionView` on
-    /// Catalyst) is one, and taking the keys from it on the click would put the anchor first and leave
-    /// ⌘C copying settings over the words just selected (`MacEditCommands.copier`).
-    private static func isEditingText(_ view: UIView) -> Bool {
-        var v: UIView? = view
-        while let here = v {
-            if here is UITextField || here is UITextView || here is UITextInput { return true }
-            v = here.superview
+        func start() {
+            guard monitor == nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+                MainActor.assumeIsolated { Self.pressed(event) }
+                return event
+            }
         }
-        return false
+
+        func stop() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
+
+        private static func pressed(_ event: NSEvent) {
+            guard let window = event.window, window === MacPointer.mainWindow, let content = window.contentView else { return }
+            // A press on a field is the field's — it puts the caret where it was pressed, and takes the keys.
+            let point = content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
+            if isText(content.hitTest(point)) { return }
+            if MacKeyFocus.editingField != nil || MacKeyFocus.commitEditing != nil { MacKeyFocus.endEditing(); return }
+            // Words selected on the page (`.textSelection`) are let go of too, so ⌘C is the settings' again.
+            if window.firstResponder is NSText { window.makeFirstResponder(nil) }
+        }
+
+        /// Whether the hit view is a text field or text view, or lives in one — selectable text too.
+        private static func isText(_ view: NSView?) -> Bool {
+            var v = view
+            while let here = v {
+                if here is NSTextField || here is NSText { return true }
+                v = here.superview
+            }
+            return false
+        }
     }
 }
 
@@ -856,51 +779,30 @@ enum MacShellTrace {
 #endif
 
 /// Space on the Mac (2026-11-11): the develop page's original (`DevelopWorkspace.spaceOriginal`), from the window's
-/// key command — the one path a plain key reliably takes here (measured: with SwiftUI's hosting view first, a held
-/// Space reached neither `.onKeyPress` nor the anchor's `pressesBegan`, while the arrows' commands fired). A command
-/// hears the key go down, and again on each auto-repeat, but never come up; so while a press is watched, every
-/// further one is its repeat, and the release is read off the system's key state (`CGEventSourceKeyState`, which a
-/// Catalyst SDK does not declare and the process has: looked up by name). `GCKeyboard` was tried first and reads
-/// the physical keyboard alone; where neither answers, the repeats stopping is the release.
+/// key (`MacShortcut.original`). The monitor hears the key go down, and again on each auto-repeat; the release is read
+/// off the system's key state, which also answers for a key let go in another window. While a press is watched, every
+/// further one is its repeat.
 @MainActor
 enum MacSpaceKey {
     private static var watching: Task<Void, Never>?
-    /// When the last auto-repeat of the bar arrived: the last resort's sign that it is still held.
-    private static var lastRepeat = Date.distantPast
-    /// Longer than the system's first repeat delay at its slowest setting a person keeps (about half a second).
-    private static let repeatSilence: TimeInterval = 0.6
     /// The spacebar's virtual key code.
-    private static let spaceKeyCode: UInt16 = 49
+    private static let spaceKeyCode: CGKeyCode = 49
 
-    private typealias KeyState = @convention(c) (Int32, UInt16) -> Bool
-    /// `CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, key)`.
-    private static let keyState: KeyState? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGEventSourceKeyState")
-        .map { unsafeBitCast($0, to: KeyState.self) }
-
-    /// Whether the bar is down, if the system says.
-    private static var spaceDown: Bool? {
-        if let keyState { return keyState(0, spaceKeyCode) }
-        return GCKeyboard.coalesced?.keyboardInput?.button(forKeyCode: .spacebar)?.isPressed
-    }
+    private static var spaceDown: Bool { CGEventSource.keyState(.combinedSessionState, key: spaceKeyCode) }
 
     static func pressed(_ dev: MacDevelopBar) {
         // A press already watched: this is its auto-repeat.
-        if watching != nil || MacAppKitEdit.isKeyRepeat { lastRepeat = Date(); return }
+        if watching != nil || MacAppKitEdit.isKeyRepeat { return }
         let took = dev.space(.down)
         #if DEBUG
-        NSLog("[space] down · taken %d · key state %@", took ? 1 : 0, keyState != nil ? "system" : "keyboard")
+        NSLog("[space] down · taken %d", took ? 1 : 0)
         #endif
         guard took else { return }
-        lastRepeat = Date()
         watching = Task { @MainActor in
             defer { watching = nil }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(30))
-                if let down = spaceDown {
-                    if !down { break }
-                } else if Date().timeIntervalSince(lastRepeat) > repeatSilence {
-                    break
-                }
+                if !spaceDown { break }
             }
             #if DEBUG
             NSLog("[space] up")

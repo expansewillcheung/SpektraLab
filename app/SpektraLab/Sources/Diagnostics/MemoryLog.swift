@@ -69,8 +69,8 @@ final class MemoryLog: @unchecked Sendable {
             self?.mark("active")
             self?.resume()
         }
-        on(NSApplication.didHideNotification) { [weak self] in
-            self?.suspend()
+        // The readings go on: a Mac app works on behind another's window.
+        on(NSApplication.willResignActiveNotification) { [weak self] in
             self?.mark("background")
             self?.session()
         }
@@ -92,13 +92,6 @@ final class MemoryLog: @unchecked Sendable {
             t.setEventHandler { [weak self] in self?.read() }
             t.resume()
             timer = t
-        }
-    }
-
-    private func suspend() {
-        queue.async { [self] in
-            timer?.cancel()
-            timer = nil
         }
     }
 

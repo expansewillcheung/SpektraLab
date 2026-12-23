@@ -1,6 +1,7 @@
 //  ExportSheet.swift — the rows of an export's settings: Format, Colour, and the words
 //  for a size. The Mac's Export page (`MacExportPage`) and Settings' recipes are made of them.
 
+import AppKit
 import SwiftUI
 
 extension ExportRecipe {
@@ -174,16 +175,51 @@ enum ExportWords {
     }
 }
 
-/// Apple's share sheet, with the files the export wrote.
-struct SystemShareSheet: UIViewControllerRepresentable {
-    let items: [URL]
-    /// A share ran to its end. Not called when the sheet is only closed.
-    var shared: () -> Void = {}
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        let shared = self.shared
-        sheet.completionWithItemsHandler = { _, completed, _, _ in if completed { shared() } }
-        return sheet
+extension View {
+    /// Apple's share menu for the files an export wrote, over this view, while there are `items`; emptied when the menu
+    /// has gone, whatever was chosen in it.
+    func shareMenu(_ items: Binding<[URL]>) -> some View { modifier(ShareMenu(items: items)) }
+}
+
+private struct ShareMenu: ViewModifier {
+    @Binding var items: [URL]
+    @State private var place = WindowPlace()
+    @State private var menu = ShareMenuPresenter()
+
+    func body(content: Content) -> some View {
+        content
+            .windowPlace(place)
+            .onChange(of: items) { _, items in
+                guard !items.isEmpty, let window = place.window else { return }
+                menu.show(items, over: place.frame, in: window) { self.items = [] }
+            }
     }
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+/// `NSSharingServicePicker`, over a view of the page. SwiftUI's `ShareLink` is a button, and this comes by itself when
+/// a batch has ended.
+@MainActor
+private final class ShareMenuPresenter: NSObject, NSSharingServicePickerDelegate {
+    private var picker: NSSharingServicePicker?
+    private var closed: () -> Void = {}
+
+    /// `rect`: in the window's content, y down from its top.
+    func show(_ items: [URL], over rect: CGRect, in window: NSWindow, closed: @escaping () -> Void) {
+        guard let content = window.contentView else { closed(); return }
+        self.closed = closed
+        let picker = NSSharingServicePicker(items: items)
+        picker.delegate = self
+        self.picker = picker
+        let at = content.isFlipped ? rect
+            : CGRect(x: rect.minX, y: content.bounds.height - rect.maxY, width: rect.width, height: rect.height)
+        // Above the view it is about.
+        picker.show(relativeTo: at.intersection(content.bounds), of: content, preferredEdge: content.isFlipped ? .minY : .maxY)
+    }
+
+    nonisolated func sharingServicePicker(_ sharingServicePicker: NSSharingServicePicker, didChoose service: NSSharingService?) {
+        MainActor.assumeIsolated {
+            picker = nil
+            closed()
+        }
+    }
 }

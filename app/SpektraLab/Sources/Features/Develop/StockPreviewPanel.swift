@@ -528,7 +528,7 @@ struct StockPreviewRow: View {
                 }
             }
             if state?.isRendering == true {
-                ProgressView().tint(.white).scaleEffect(0.65).frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView().controlSize(.small).scaleEffect(0.8).environment(\.colorScheme, .dark).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             // The card's top right holds a failed card's arrow and a favourite's star, the arrow on the star's left.
             HStack(spacing: 3) {
@@ -662,11 +662,9 @@ struct StripScroller<ID: Hashable, Cell: View>: View {
                         LazyHStack(spacing: 8) { cells(width: viewport.size.width) }
                     }
                 }.padding(.horizontal, 16).padding(.vertical, 3)
-                // the wheel and the trackpad move the
-                // row, wheel down to the right (`MacWheelRow.swift`).
-                .macWheelScrollsRow()
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
+            .macWheelScrollsRow()
             .onAppear { if let selected { proxy.scrollTo(selected, anchor: .center) } }
             // Only a chosen card the finger cannot see moves (`StockPreviewRules.reveal`):
             // re-centring a tapped card slid its neighbour under the finger. Decided

@@ -104,6 +104,7 @@ struct AdjustColumn: View {
     @State private var travel: CGFloat = 0
     /// Each section's height now, for when the dragged one has passed half of its neighbour.
     @State private var heights: [AdjustTool: CGFloat] = [:]
+    @Environment(\.interfaceFactor) private var interfaceFactor
 
     var body: some View {
         ScrollViewReader { reader in
@@ -159,7 +160,7 @@ struct AdjustColumn: View {
         DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { v in
                 if dragging != t { dragging = t; passed = 0 }
-                travel = v.translation.height
+                travel = v.translation.height / interfaceFactor       // the window's points to the column's
                 while true {
                     guard let i = layout.order.firstIndex(of: t) else { break }
                     let y = travel - passed
@@ -243,11 +244,11 @@ struct AdjustSectionHeader: View {
         switch tool {
         case .tone where open:
             menu(state.tone.title) {
-                Picker(L("Tone"), selection: $state.tone) { ForEach(TonePage.allCases) { Text($0.title).tag($0) } }
+                Picker(L("Tone"), selection: $state.tone) { ForEach(TonePage.allCases) { Text($0.title).tag($0) } }.pickerStyle(.inline)
             }
         case .curve where open:
             menu(state.curveMode.title) {
-                Picker(L("Curve"), selection: $state.curveMode) { ForEach(CurveMode.allCases) { Text($0.title).tag($0) } }
+                Picker(L("Curve"), selection: $state.curveMode) { ForEach(CurveMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.inline)
             }
         default:
             title

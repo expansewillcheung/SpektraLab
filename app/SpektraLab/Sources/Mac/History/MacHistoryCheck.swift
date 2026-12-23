@@ -365,8 +365,7 @@ enum MacHistoryCheck {
             }
         }
         // ⌘Q's own way out: the application's terminate:.
-        let app = (NSClassFromString("NSApplication") as? NSObject.Type)?.value(forKey: "sharedApplication") as? NSObject
-        app?.perform(NSSelectorFromString("terminate:"), with: nil)
+        NSApp.terminate(nil)
         print("history-check: terminate: returned")
         exit(3)
     }

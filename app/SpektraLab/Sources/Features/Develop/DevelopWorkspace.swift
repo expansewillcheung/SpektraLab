@@ -2,6 +2,7 @@
 // Edit's band is Adjust · EngineRouter · Crop (2026-10-19): Adjust is Layer 2 as
 // Litti's flow (`AdjustInspector`): a strip of tiles, and an open tile's bar in
 // place of the page's own.
+import AppKit
 import SwiftUI
 
 struct DevelopWorkspace: View {
@@ -99,7 +100,7 @@ struct DevelopWorkspace: View {
         }
         // A sheet is a hosting controller of its own on the Mac: it has none of the page's objects unless
         // handed them (2026-11-05: Presets ended the app, "No Observable object of type AppServices found").
-        .sheet(isPresented: $presets) { PresetSheet(session: session).appEnvironment(model) }
+        .sheet(isPresented: $presets) { PresetSheet(session: session).sheetSized().presentationBackground(Theme.sheet).appEnvironment(model) }
         #if DEBUG
         // `--mac-drive`'s `presets`: the bar's Presets, as its menu item sets it.
         .onReceive(NotificationCenter.default.publisher(for: .spkDebugPresets)) { _ in presets = true }
@@ -502,11 +503,9 @@ struct DevelopWorkspace: View {
     func moreMenu(diameter: CGFloat = Theme.Metric.roundButton) -> some View {
         Menu {
             Button(L("Undo")) { session.undo() }
-                .disabled(!session.canUndo)
-                .keyboardShortcut("z", modifiers: .command)
+                .disabled(!session.canUndo)      // ⌘Z is the Edit menu's (DevelopMenuCommands.swift)
             Button(L("Redo")) { session.redo() }
                 .disabled(!session.canRedo)
-                .keyboardShortcut("z", modifiers: [.command, .shift])
             // Reset is here, not a
             // button of its own on the Mac's picture bar.
             Button(L("Reset") + (resetTitle.map { " " + $0 } ?? "")) { asksReset = true }

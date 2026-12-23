@@ -278,7 +278,7 @@ struct MacPairPicker: View {
                 }
                 .padding(.horizontal, 16).padding(.bottom, 12)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             // Opened at the anchor's place, its neighbours either side (DESIGN §4): once, when its page has come.
             .onChange(of: model.ready, initial: true) { _, ready in
                 guard ready, let row = model.anchorRow else { return }

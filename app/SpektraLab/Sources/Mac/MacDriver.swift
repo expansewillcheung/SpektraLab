@@ -113,10 +113,9 @@ enum MacDriver {
         guard arguments.contains("--mac-drive"), tokens.isEmpty else { return }
         let steps: [(String, @MainActor (AppServices) -> Void)] = [
             ("develop", { m in
-                if let w = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow {
-                    NSLog("drive scale: window %.0fx%.0f pt, displayScale %.2f, screen scale %.2f native %.2f, idiom %d",
-                          w.bounds.width, w.bounds.height, w.traitCollection.displayScale, w.screen.scale, w.screen.nativeScale,
-                          UIDevice.current.userInterfaceIdiom.rawValue)
+                if let w = MacPointer.mainWindow {
+                    NSLog("drive scale: window %.0fx%.0f pt, backing scale %.2f, screen scale %.2f",
+                          w.frame.width, w.frame.height, w.backingScaleFactor, w.screen?.backingScaleFactor ?? 0)
                 }
                 guard let id = m.library.selected?.id else { print("drive develop: nothing selected"); return }
                 m.router.open(.develop(id))

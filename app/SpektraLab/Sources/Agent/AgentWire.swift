@@ -13,7 +13,7 @@
 //  `{"id":…, "ok": false, "refused": bool, "error": "…"}` out. JSON text never holds a raw line break
 //  (the encoder escapes one in a string), so a line is a message.
 //
-//  Foundation and Darwin only: the client (`AgentClient`) runs before UIKit is touched.
+//  Foundation and Darwin only: the client (`AgentClient`) runs before AppKit is touched.
 
 import Darwin
 import Foundation
@@ -107,7 +107,7 @@ final class AgentLineReader {
 
 /// The client's end: one connection to the running app, made on first use, launching the app when nothing
 /// answers. Synchronous: the client modes have nothing else to do while a call runs (an export can take
-/// minutes), and no run loop of UIKit's is started for them.
+/// minutes), and no run loop of AppKit's is started for them.
 final class AgentConnection {
     let path: String
     private var fd: Int32 = -1

@@ -14,7 +14,7 @@
 //  so the case also reports the longest one in the half second after the act (a stall: a frame held after the first)
 //  and how long the main thread stayed busy (`burst`: awake spans of 2 ms or more, chained by gaps under 16 ms).
 //
-//  **What drives what.** No real pointer or key reaches the Catalyst canvas from a check (posted pointer events do not
+//  **What drives what.** No real pointer or key reaches the canvas from a check (posted pointer events do not
 //  land on it; keys only in front, `MacMaskToolsCheck.keys`). Every act here is called as its control calls it: a row's
 //  tap `pick(row:)`, the tool slot's `MaskTools.click`, M's and ⌥M's toggles, the mode row's `chooseSurface` (the shell
 //  bar's), the + and − of the panel's head (`makeLayer`, `removeLayer`), the part list's + (`addPart`), the history
@@ -118,17 +118,20 @@ final class TransitionClock {
 
     /// The display link's next target frame, as of its first callback from now.
     static func nextTarget() async -> Double {
-        await withCheckedContinuation { (c: CheckedContinuation<Double, Never>) in Tick(c).start() }
+        await withCheckedContinuation { (c: CheckedContinuation<Double, Never>) in MainActor.assumeIsolated { Tick(c).start() } }
     }
 
-    private final class Tick: NSObject {
+    @MainActor private final class Tick: NSObject {
         private var c: CheckedContinuation<Double, Never>?
         private var link: CADisplayLink?
         private var me: Tick?
         init(_ c: CheckedContinuation<Double, Never>) { self.c = c }
         func start() {
             me = self
-            let l = CADisplayLink(target: self, selector: #selector(fired(_:)))
+            guard let l = (MacPointer.mainWindow?.screen ?? NSScreen.main)?.displayLink(target: self, selector: #selector(fired(_:))) else {
+                c?.resume(returning: CACurrentMediaTime()); c = nil; me = nil      // no screen: no frame to wait for
+                return
+            }
             l.add(to: .main, forMode: .common)
             link = l
         }
@@ -162,12 +165,12 @@ enum TransitionMarks {
     static func end() -> [(name: String, at: Double)] { on = false; Vsync.shared.stop(); return marks }
 
     /// MASKS_TRANSITIONS_VSYNC=1: a mark at each display-link callback the main thread gets to, to see the frames.
-    private final class Vsync: NSObject {
+    @MainActor private final class Vsync: NSObject {
         static let shared = Vsync()
         private var link: CADisplayLink?
         func start() {
             guard link == nil else { return }
-            let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
+            guard let l = (MacPointer.mainWindow?.screen ?? NSScreen.main)?.displayLink(target: self, selector: #selector(tick(_:))) else { return }
             l.add(to: .main, forMode: .common)
             link = l
         }
@@ -550,10 +553,10 @@ enum MacTransitionsCheck {
         await MacMasksCheck.pause(0.6)
         let layerEV = sa3.edit.layers?[one]?.scene?.exposure ?? 0
         let field = numberField(showing: layerEV)
-        if let field, field.becomeFirstResponder() {
+        if let field, let window = field.window, window.makeFirstResponder(field) {
             await MacMasksCheck.pause(0.4)
-            if let input = field as? UITextInput, let all = input.textRange(from: input.beginningOfDocument, to: input.endOfDocument) {
-                input.replace(all, withText: "0.35")
+            if let editor = field.currentEditor() as? NSTextView {
+                editor.insertText("0.35", replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
             }
             await MacMasksCheck.pause(0.3)
             let typing = MacKeyFocus.commitEditing != nil
@@ -614,16 +617,11 @@ enum MacTransitionsCheck {
         await MacMasksCheck.settle(m)
     }
 
-    /// The layer page's number box showing `value` (a slider's `SliderField`), found in the window as UIKit has it.
-    static func numberField(showing value: Double) -> UIView? {
-        var found: [UIView] = []
-        func walk(_ v: UIView) {
-            if let t = v as? UITextInput, let all = t.textRange(from: t.beginningOfDocument, to: t.endOfDocument),
-               let text = t.text(in: all), let n = SliderField.number(from: text), abs(n - value) < 0.006 { found.append(v) }
-            for s in v.subviews { walk(s) }
+    /// The layer page's number box showing `value` (a slider's `SliderField`), found in the window as AppKit has it.
+    static func numberField(showing value: Double) -> NSTextField? {
+        CheckWindow.all(NSTextField.self).first { f in
+            f.isEditable && !f.isHiddenOrHasHiddenAncestor && SliderField.number(from: f.stringValue).map { abs($0 - value) < 0.006 } == true
         }
-        for w in UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }) { walk(w) }
-        return found.first
     }
 
     static func photographs(_ m: AppServices, _ r: R, a: LibraryFrame, b: LibraryFrame, n: Int, timed: Timed) async {

@@ -12,8 +12,6 @@
 //  the develop page's history is not theirs to walk. ⌘Z and ⇧⌘Z reach them through the menu bar's
 //  Edit menu while the flow is in front (`MacFlowUndo`, asked first by `DevelopMenuCommands`: the
 //  develop page under the cover keeps its own focused value, so a scene value from the flow loses).
-//
-//  Mac only, `#if targetEnvironment(macCatalyst)`: PAGES.md.
 
 import SwiftUI
 import AppKit

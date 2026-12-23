@@ -262,11 +262,11 @@ enum MacSettingsCheck {
         if let smoke, fm.fileExists(atPath: smoke.path) {
             try? fm.copyItem(at: smoke, to: scratch.appending(path: "smoke.tif"))
         } else {
-            let png = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 48)).pngData { c in
+            let swatch = BitmapCanvas.frame(size: CGSize(width: 64, height: 48)) { c in
                 NSColor.orange.setFill()
                 c.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
             }
-            try? png.write(to: scratch.appending(path: "swatch.png"))
+            try? swatch.pngData()?.write(to: scratch.appending(path: "swatch.png"))
         }
         var added: MacSource?
         do { added = try await store.open(scratch) } catch { r.check(false, "D: a scratch folder opens as a source: \(error.localizedDescription)") }
@@ -618,37 +618,32 @@ enum MacSettingsCheck {
 
     // MARK: the window and the pictures
 
-    /// The window to `size` Mac points, held there; what it came to, in Mac points.
+    /// The window's limits before the check held it (`resize`).
+    private static var limits: (least: NSSize, most: NSSize)?
+
+    /// The window's content to `size` points, held there; what it came to.
     private static func resize(to size: CGSize) async -> CGSize {
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return .zero }
-        let points = CGSize(width: size.width / MacMetric.scale, height: size.height / MacMetric.scale)
-        scene.sizeRestrictions?.minimumSize = points
-        scene.sizeRestrictions?.maximumSize = points
-        _ = await until(5) {
-            let b = scene.windows.first?.bounds.size ?? .zero
-            return abs(b.width - points.width) < 2 && abs(b.height - points.height) < 2
-        }
+        guard let window = CheckWindow.main else { return .zero }
+        if limits == nil { limits = (window.contentMinSize, window.contentMaxSize) }
+        window.contentMinSize = size
+        window.contentMaxSize = size
+        window.setContentSize(size)
+        func now() -> CGSize { window.contentView?.bounds.size ?? .zero }
+        _ = await until(5) { abs(now().width - size.width) < 2 && abs(now().height - size.height) < 2 }
         try? await Task.sleep(for: .milliseconds(600))
-        let b = scene.windows.first?.bounds.size ?? .zero
-        return CGSize(width: (b.width * MacMetric.scale).rounded(), height: (b.height * MacMetric.scale).rounded())
+        return CGSize(width: now().width.rounded(), height: now().height.rounded())
     }
 
     private static func restoreWindow() {
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
-        scene.sizeRestrictions?.minimumSize = MacWindow.minimumSize
-        scene.sizeRestrictions?.maximumSize = CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        guard let window = CheckWindow.main, let was = limits else { return }
+        window.contentMinSize = was.least
+        window.contentMaxSize = was.most
+        limits = nil
     }
 
     /// The page in front, drawn as the window holds it, to `<dir>/<name>.png`.
     static func snapshot(_ name: String, out: URL) {
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
-              let window = scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first else { return }
-        var top = window.rootViewController
-        while let next = top?.presentedViewController { top = next }
-        guard let view = top?.view, view.bounds.width > 0 else { return }
-        let picture = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
-            _ = view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
-        }
+        guard let picture = CheckWindow.page().map({ FrameImage(cgImage: $0) }) else { return }
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         try? picture.pngData()?.write(to: out.appending(path: "\(name).png"))
     }

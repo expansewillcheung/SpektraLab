@@ -7,7 +7,7 @@
 # router through the flow map's sheets, covers and pushed pages (App/Tour.swift), writes
 # build/tour/NN-name.png and quits. The lines it prints say what was on top at each step.
 #
-# The build is Mac Catalyst, where a sheet is a window of its own: that checks the plumbing,
+# The build is the Mac app, where a sheet is a window of its own: that checks the plumbing,
 # not the look.
 
 set -euo pipefail

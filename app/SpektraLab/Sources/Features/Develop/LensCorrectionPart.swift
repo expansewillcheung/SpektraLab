@@ -313,10 +313,11 @@ enum LensWords {
 
 // MARK: - the popup
 
-/// 配置文件's popup: Capture One's, as a real menu (a `UIButton` whose menu is its primary action). The whole menu is
-/// made when it opens (`UIDeferredMenuElement`, from `state` as it is then), and a maker's lenses only when its row is
-/// opened, so 2,139 lenses cost nothing until one maker's are asked for. `LensMenuTimes` keeps how long each took.
-struct LensProfilePopUp: UIViewRepresentable {
+/// 配置文件's popup: Capture One's, as a real menu (an `NSMenu`; SwiftUI's `Menu` has no lazy submenus). The whole menu is
+/// made when it opens, from `state` as it is then, and a maker's lenses only when its row is opened
+/// (`NSMenuDelegate.menuNeedsUpdate`), so 2,139 lenses cost nothing until one maker's are asked for. `LensMenuTimes`
+/// keeps how long each took.
+struct LensProfilePopUp: View {
     struct State {
         var face: String
         var on: Bool
@@ -343,125 +344,138 @@ struct LensProfilePopUp: UIViewRepresentable {
     let state: State
     let act: (Act) -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    @SwiftUI.State private var place = WindowPlace()
+    @SwiftUI.State private var coordinator = Coordinator()
 
-    func makeUIView(context: Context) -> UIView {
-        let host = UIView()
-        let face = UIHostingController(rootView: LensProfileFace(text: state.face))
-        face.view.backgroundColor = .clear
-        face.view.translatesAutoresizingMaskIntoConstraints = false
-        face.view.isUserInteractionEnabled = false
-        let button = UIButton(type: .custom)
-        button.showsMenuAsPrimaryAction = true
-        button.translatesAutoresizingMaskIntoConstraints = false
-        button.accessibilityIdentifier = "adjust.lens.profile"
-        host.addSubview(face.view)
-        host.addSubview(button)
-        for v in [face.view!, button] {
-            NSLayoutConstraint.activate([v.leadingAnchor.constraint(equalTo: host.leadingAnchor), v.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-                                         v.topAnchor.constraint(equalTo: host.topAnchor), v.bottomAnchor.constraint(equalTo: host.bottomAnchor)])
-        }
-        context.coordinator.face = face
-        context.coordinator.button = button
-        let coordinator = context.coordinator
-        button.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak coordinator] done in
-            done(coordinator?.menu() ?? [])
-        }])
-        LensProfilePopUp.shownButton = button
-        LensProfilePopUp.lastCoordinator = coordinator
-        return host
+    var body: some View {
+        let _ = coordinator.take(state, act)
+        Button { coordinator.open(under: place) } label: { LensProfileFace(text: state.face).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .windowPlace(place)
+            .accessibilityLabel(L("Profile", as: "a lens"))
+            .accessibilityValue(state.face)
+            .accessibilityIdentifier("adjust.lens.profile")
+            .onAppear { Self.lastCoordinator = coordinator }
     }
 
-    func updateUIView(_ view: UIView, context: Context) {
-        context.coordinator.state = state
-        context.coordinator.act = act
-        context.coordinator.face?.rootView = LensProfileFace(text: state.face)
-        context.coordinator.button?.accessibilityLabel = L("Profile", as: "a lens")
-        context.coordinator.button?.accessibilityValue = state.face
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIView, context: Context) -> CGSize? {
-        guard let face = context.coordinator.face else { return nil }
-        let w = proposal.width ?? 200
-        let fit = face.sizeThatFits(in: CGSize(width: w, height: .greatestFiniteMagnitude))
-        return CGSize(width: w, height: max(fit.height, 26))
-    }
-
-    /// The popup on the page now (a check presents its menu, as a click does).
-    @MainActor static weak var shownButton: UIButton?
+    /// The popup on the page now (a check reads its menu, as a click opens it).
     @MainActor static weak var lastCoordinator: Coordinator?
 
+    /// A row that does what it says.
+    final class Row: NSMenuItem {
+        private var act: () -> Void = {}
+        convenience init(_ title: String, ticked: Bool = false, enabled: Bool = true, note: String? = nil, id: String? = nil,
+                         _ perform: @escaping () -> Void = {}) {
+            self.init(title: title, action: #selector(chosen), keyEquivalent: "")
+            act = perform
+            target = self
+            state = ticked ? .on : .off
+            isEnabled = enabled
+            if let note {
+                if #available(macOS 14.4, *) { subtitle = note } else { self.title = title + " — " + note }
+            }
+            if let id { identifier = NSUserInterfaceItemIdentifier(id) }
+        }
+        @objc private func chosen() { act() }
+    }
+
     @MainActor
-    final class Coordinator {
-        var state: State?
-        var act: (Act) -> Void = { _ in }
-        weak var button: UIButton?
-        var face: UIHostingController<LensProfileFace>?
+    final class Coordinator: NSObject, NSMenuDelegate {
+        private(set) var state: State?
+        private var act: (Act) -> Void = { _ in }
+        /// The makers' submenus of the menu that is open, not yet read.
+        private var unread: Set<ObjectIdentifier> = []
+
+        func take(_ state: State, _ act: @escaping (Act) -> Void) { self.state = state; self.act = act }
+
+        /// The menu under the popup's face, as wide as it at the least.
+        func open(under place: WindowPlace) {
+            guard let window = place.window, let content = window.contentView else { return }
+            let menu = self.menu()
+            menu.minimumWidth = place.frame.width
+            // The face's bottom left: the window's place (y down) to the screen's (y up).
+            let y = place.frame.maxY + 4
+            let inContent = NSPoint(x: place.frame.minX, y: content.isFlipped ? y : content.bounds.height - y)
+            let at = window.convertPoint(toScreen: content.convert(inContent, to: nil))
+            // After the click that asked for it: a menu holds the main thread while it is open. By the run loop, not the
+            // main queue: a menu open in a block of the queue would hold back the queue, and a maker's lenses with it.
+            RunLoop.main.perform {
+                MainActor.assumeIsolated { _ = menu.popUp(positioning: nil, at: at, in: nil) }
+            }
+        }
 
         /// The menu as it opens, from the state as it is now.
-        func menu() -> [UIMenuElement] {
+        func menu() -> NSMenu {
             let started = DispatchTime.now().uptimeNanoseconds
             defer { LensMenuTimes.record("menu", since: started) }
-            guard let s = state else { return [] }
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            unread = []
+            guard let s = state else { return menu }
             let act = self.act
             // Manufacturer Profile: automatic. Ticked where macOS or the file corrects; greyed with a note where this
             // photograph has neither.
-            let manufacturer = UIAction(title: L("Manufacturer Profile"), state: s.manufacturerTicked ? .on : .off) { _ in act(.manufacturer) }
-            manufacturer.accessibilityIdentifier = "lens.menu.manufacturer"
-            if s.manufacturer == false && !s.manufacturerTicked {
-                manufacturer.attributes = .disabled
-                manufacturer.subtitle = L("This photograph has none")
-            }
+            let none = s.manufacturer == false && !s.manufacturerTicked
+            menu.addItem(Row(L("Manufacturer Profile"), ticked: s.manufacturerTicked, enabled: !none,
+                             note: none ? L("This photograph has none") : nil, id: "lens.menu.manufacturer") { act(.manufacturer) })
+            menu.addItem(.separator())
             // What the database recommends for this photograph.
-            var recommended: [UIMenuElement] = s.recommended.map { lens in
-                let a = UIAction(title: lens.name, state: s.on && s.inEffect == lens.key ? .on : .off) { _ in act(.lens(lens)) }
-                return a
-            }
             if s.databaseEmpty {
-                recommended = [UIAction(title: L("Install Lens Profiles in Settings…")) { _ in act(.openSettings) }]
-            } else if recommended.isEmpty {
-                recommended = [UIAction(title: L("No lens profile matches this photograph"), attributes: .disabled) { _ in }]
+                menu.addItem(Row(L("Install Lens Profiles in Settings…")) { act(.openSettings) })
+            } else if s.recommended.isEmpty {
+                menu.addItem(Row(L("No lens profile matches this photograph"), enabled: false))
+            } else {
+                for lens in s.recommended {
+                    menu.addItem(Row(lens.name, ticked: s.on && s.inEffect == lens.key) { act(.lens(lens)) })
+                }
             }
+            menu.addItem(.separator())
             // One row a maker; its lenses read when it is opened.
-            let makers: [UIMenuElement] = s.makers.map { maker in
-                UIMenu(title: maker, children: [UIDeferredMenuElement { done in
-                    let asked = DispatchTime.now().uptimeNanoseconds
-                    Task { @MainActor in
-                        let lenses = await LensLibrary.shared.lenses(maker: maker)
-                        let items: [UIMenuElement] = lenses.map { lens in
-                            let a = UIAction(title: lens.name, state: s.on && s.inEffect == lens.key ? .on : .off) { _ in act(.lens(lens)) }
-                            if !lens.rectilinear { a.attributes = .disabled; a.subtitle = L("Fisheye: not applied") }
-                            return a
-                        }
-                        done(items)
-                        LensMenuTimes.record("maker " + maker, since: asked)
-                    }
-                }])
+            for maker in s.makers {
+                let row = NSMenuItem(title: maker, action: nil, keyEquivalent: "")
+                let lenses = NSMenu(title: maker)
+                lenses.autoenablesItems = false
+                lenses.delegate = self
+                row.submenu = lenses
+                unread.insert(ObjectIdentifier(lenses))
+                menu.addItem(row)
             }
-            let add = UIAction(title: L("Add .lcp File…")) { _ in act(.add) }
-            let none = UIAction(title: L("None", as: "a lens profile"), state: s.on ? .off : .on) { _ in act(.none) }
+            if !s.makers.isEmpty { menu.addItem(.separator()) }
             // This camera's default (`LensDefaults`): the lens in effect made automatic's first answer for every photograph
             // of the camera (and lens), or the default there is taken away.
-            var defaults: [UIMenuElement] = []
-            if let camera = s.camera {
+            if let camera = s.camera, s.canMakeDefault || s.cameraDefault != nil {
                 if s.canMakeDefault {
-                    let a = UIAction(title: s.perLens ? L("Make Default for This Camera and Lens") : L("Make Default for This Camera")) { _ in act(.makeDefault) }
-                    a.subtitle = camera
-                    a.accessibilityIdentifier = "lens.menu.makeDefault"
-                    defaults.append(a)
+                    menu.addItem(Row(s.perLens ? L("Make Default for This Camera and Lens") : L("Make Default for This Camera"),
+                                     note: camera, id: "lens.menu.makeDefault") { act(.makeDefault) })
                 }
                 if let current = s.cameraDefault {
-                    let a = UIAction(title: L("Remove This Camera's Default")) { _ in act(.removeDefault) }
-                    a.subtitle = camera + " · " + current
-                    a.accessibilityIdentifier = "lens.menu.removeDefault"
-                    defaults.append(a)
+                    menu.addItem(Row(L("Remove This Camera's Default"), note: camera + " · " + current, id: "lens.menu.removeDefault") { act(.removeDefault) })
                 }
+                menu.addItem(.separator())
             }
-            return [UIMenu(options: .displayInline, children: [manufacturer]),
-                    UIMenu(options: .displayInline, children: recommended),
-                    UIMenu(options: .displayInline, children: makers)]
-                + (defaults.isEmpty ? [] : [UIMenu(options: .displayInline, children: defaults)])
-                + [UIMenu(options: .displayInline, children: [add, none])]
+            menu.addItem(Row(L("Add .lcp File…")) { act(.add) })
+            menu.addItem(Row(L("None", as: "a lens profile"), ticked: !s.on) { act(.none) })
+            return menu
+        }
+
+        /// A maker's row opened: its lenses, read now, once a menu.
+        func menuNeedsUpdate(_ menu: NSMenu) {
+            guard unread.remove(ObjectIdentifier(menu)) != nil else { return }
+            let asked = DispatchTime.now().uptimeNanoseconds
+            let maker = menu.title
+            Task { @MainActor in await fill(menu, maker: maker, asked: asked) }
+        }
+
+        private func fill(_ menu: NSMenu, maker: String, asked: UInt64) async {
+            let lenses = await LensLibrary.shared.lenses(maker: maker)
+            guard let s = state else { return }
+            let act = self.act
+            menu.removeAllItems()
+            for lens in lenses {
+                menu.addItem(Row(lens.name, ticked: s.on && s.inEffect == lens.key, enabled: lens.rectilinear,
+                                 note: lens.rectilinear ? nil : L("Fisheye: not applied")) { act(.lens(lens)) })
+            }
+            LensMenuTimes.record("maker " + maker, since: asked)
         }
     }
 }

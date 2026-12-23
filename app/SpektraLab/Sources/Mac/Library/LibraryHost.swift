@@ -131,7 +131,7 @@ actor LibraryHost {
         // and the call fails as `unavailable`.
         signal(SIGPIPE, SIG_IGN)
 
-        let p = HelperProcess()      // Foundation's Process is not in Mac Catalyst
+        let p = HelperProcess()
         p.executableURL = launch.executable
         p.arguments = ["--store", launch.store.path]
         let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()

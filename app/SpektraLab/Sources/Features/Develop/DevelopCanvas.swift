@@ -38,6 +38,7 @@
 //  original is the frame before the film, unedited. A frame with no edit
 //  draws exactly as it did.
 
+import AppKit
 import SwiftUI
 
 struct DevelopCanvas: View {
@@ -71,29 +72,22 @@ struct DevelopCanvas: View {
     /// picture stays fitted.
     var stopsAtPreviewPixels = false
     @GestureState private var holdingOriginal = false
-    @Environment(\.scenePhase) private var scenePhase
     @State private var sourceReady = false
     @State private var sourceLoading = true
     @State private var pairOriginal: FrameImage?
     @State private var holdCancelled = false
     private var requestsOriginal: Bool {
-        showsOriginal || (allowsOriginalHold && holdingOriginal && !holdCancelled && pinchBase == nil && dragBase == nil && scenePhase == .active)
+        showsOriginal || (allowsOriginalHold && holdingOriginal && !holdCancelled && pinchBase == nil && dragBase == nil)
     }
     private var displaysOriginal: Bool { requestsOriginal && (!allowsOriginalHold || sourceReady) }
 
     @Environment(AppServices.self) private var model
     @Environment(\.gamutProof) private var gamutProof
     @Environment(\.displayScale) private var displayScale
-    /// The screen's pixels to one of this page's points. The window's: `displayScale`. **The Mac's
-    /// (Catalyst, "scaled Catalyst mode") is 77 % of it**: UIKit draws a 1,330-point window at 2x
-    /// (2,660 px) and the Mac shows it in 1,024 points at 2x (2,048 px) — measured 2026-10-23,
-    /// `displayScale` 2.00, the window 1,024 Mac points wide. Read as 2, the canvas took itself
-    /// for 1.3x the pixels it has: the full-size render was asked for at any zoom past fit even
-    /// where the preview still had pixels to spare, its part on screen was made at 1.69x the
-    /// pixels shown, and 100 % was 130 %. PAGES.md, render-parity.
-    private var pixelsPerPoint: CGFloat {
-        return displayScale
-    }
+    /// The screen's pixels to one of this page's points: `displayScale`, which carries the page's own factor
+    /// (`InterfaceScaled` sets it), so 100 % is one of the picture's pixels to one of the screen's at any interface
+    /// scale. PAGES.md, render-parity.
+    private var pixelsPerPoint: CGFloat { displayScale }
 
     @State private var zoom: CGFloat
     @State private var offset = CGSize.zero
@@ -259,7 +253,7 @@ struct DevelopCanvas: View {
                                                             y: (tap.location.y - shown.minY) / shown.height))
                         })
                         // The pointer is the eyedropper over the picture (the owner, 2026-11-11), set again at
-                        // every move since UIKit sets its own; the arrow back when it leaves or is put away.
+                        // every move since the views around it set their own; the arrow back when it leaves or is put away.
                         .onContinuousHover { phase in
                             if case .active(let p) = phase, shown.contains(p) { MacCursor.eyedropper() } else { MacCursor.arrow() }
                         }
@@ -338,10 +332,10 @@ struct DevelopCanvas: View {
             }
             #if DEBUG
             .onAppear {
-                let long = CGFloat(frame.previewDevelopLongEdge(edit)), fitLong = max(fit.width, fit.height)
-                NSLog("[canvas] fit %.0fx%.0f pt, %.2f px/pt (UIKit says %.2f): preview %.0f px, decoded at %.0f, the full render past %.2fx (read at UIKit's scale: %.2fx)",
-                      fit.width, fit.height, pixelsPerPoint, displayScale, CGFloat(frame.previewSize.longEdge), long,
-                      max(previewOverFit(fit: fit), 1) * 1.02, max(long / max(fitLong * displayScale * cropZoom, 1), 1) * 1.02)
+                let long = CGFloat(frame.previewDevelopLongEdge(edit))
+                NSLog("[canvas] fit %.0fx%.0f pt, %.2f px/pt: preview %.0f px, decoded at %.0f, the full render past %.2fx",
+                      fit.width, fit.height, pixelsPerPoint, CGFloat(frame.previewSize.longEdge), long,
+                      max(previewOverFit(fit: fit), 1) * 1.02)
             }
             #endif
             .onChange(of: fit) { _, now in
@@ -363,8 +357,8 @@ struct DevelopCanvas: View {
                 dragBase = nil
                 settle(fit: fit, area: area, hundred: hundred)
             }
-            .onChange(of: scenePhase) { _, phase in
-                guard phase != .active else { return }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in
+                guard dragOwner != nil || pinchBase != nil || dragBase != nil else { return }
                 dragOwner = nil
                 pinchBase = nil
                 dragBase = nil
@@ -419,7 +413,10 @@ struct DevelopCanvas: View {
         }
         .onChange(of: holdingOriginal) { _, active in if !active { holdCancelled = false } }
         .onChange(of: pinchBase != nil) { _, active in if active { holdCancelled = true } }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { holdCancelled = true } }
+        // Another app comes to the front: a hold ends with it, and the next press begins a new one.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in
+            if holdingOriginal { holdCancelled = true }
+        }
     }
 
     // MARK: the picture

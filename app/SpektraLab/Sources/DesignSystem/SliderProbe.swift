@@ -49,7 +49,7 @@ enum SliderProbe {
         started = CACurrentMediaTime(); lastFrame = 0
         let t = LinkTarget()
         target = t
-        let l = CADisplayLink(target: t, selector: #selector(LinkTarget.tick(_:)))
+        guard let l = NSScreen.main?.displayLink(target: t, selector: #selector(LinkTarget.tick(_:))) else { return }
         l.add(to: .main, forMode: .common)
         link = l
     }

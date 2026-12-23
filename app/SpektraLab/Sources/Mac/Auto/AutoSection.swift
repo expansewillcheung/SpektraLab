@@ -109,7 +109,9 @@ struct AutoSection: View {
                 Spacer(minLength: 0)
                 Menu {
                     ForEach(AutoDesk.shapes) { s in
-                        Toggle(name(s, f), isOn: Binding(get: { desk.shape == s }, set: { _ in desk.choose(s, session) }))
+                        Button { desk.choose(s, session) } label: {
+                            if desk.shape == s { Label(name(s, f), systemImage: "checkmark") } else { Text(name(s, f)) }
+                        }
                     }
                 } label: {
                     HStack(spacing: 4) {

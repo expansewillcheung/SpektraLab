@@ -15,6 +15,7 @@
 //  width (kept, `MacLibraryBrowser.browserWidth`); ⌥⌘B or the bar's toggle puts it away, and the
 //  picture takes the room.
 
+import AppKit
 import SwiftUI
 
 /// The window's top bar: `controls` at the leading edge, `actions` at the trailing one, then the
@@ -54,10 +55,12 @@ struct WindowToolbar<Controls: View, Mode: View, Actions: View>: View {
                 actions
                 browserToggle
             }
+            // The window's close, minimise and zoom buttons stand over this bar's leading end.
+            .clearsWindowControls()
             if centred { mode.frame(width: Self.modeWidth) }
         }
         .glassControls(spacing: MacMetric.pt(3))
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 9)
         .frame(height: Self.height)
         .background(LiquidGlass.isAvailable ? Color.clear : Theme.background)
         // Glass is its own edge: the line under the bar is for the systems whose controls lie on it.
@@ -105,11 +108,11 @@ struct FloatingBrowser<Content: View>: View {
 
     /// The panel's room in a window `width` wide beside a column `column` wide (both this page's points).
     static func limit(width: CGFloat, column: CGFloat) -> CGFloat {
-        max(width - column - MacMetric.pt(320) - 8, MacMetric.pt(MacMetric.browserRange.lowerBound))
+        max(width - column - MacMetric.pt(320) - 6, MacMetric.pt(MacMetric.browserRange.lowerBound))
     }
 
     /// Rounder on macOS 26, whose windows are.
-    private var radius: CGFloat { LiquidGlass.isAvailable ? 16 : 10 }
+    private var radius: CGFloat { LiquidGlass.isAvailable ? 12 : 8 }
 
     var body: some View {
         content
@@ -118,10 +121,10 @@ struct FloatingBrowser<Content: View>: View {
             .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.panel))
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Theme.wall, lineWidth: 1))
-            .shadow(color: .black.opacity(0.28), radius: 10, y: 3)
+            .shadow(color: .black.opacity(0.28), radius: 8, y: 2)
             .overlay(alignment: .leading) { if !full { grip } }
-            .padding(.trailing, 8)
-            .padding(.bottom, 8)
+            .padding(.trailing, 6)
+            .padding(.bottom, 6)
     }
 
     /// The panel's leading edge, dragged for its width (a drag to the left makes it wider), 240 to 900

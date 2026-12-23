@@ -635,11 +635,12 @@ actor CullFacePictures {
             guard let cut = whole.cropping(to: r) else { throw CullAnalyzer.Failure.unreadable }
             // Drawn small, so the cache does not hold the whole picture behind the cut.
             let to = min(192, max(r.width, r.height)), k = to / max(r.width, r.height)
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            return UIGraphicsImageRenderer(size: CGSize(width: r.width * k, height: r.height * k), format: format).image { _ in
-                FrameImage(cgImage: cut).draw(in: CGRect(x: 0, y: 0, width: r.width * k, height: r.height * k))
-            }
+            let size = CGSize(width: r.width * k, height: r.height * k)
+            guard let small = BitmapCanvas.image(size: size, { ctx in
+                ctx.interpolationQuality = .high
+                ctx.drawUpright(cut, in: CGRect(origin: .zero, size: size))
+            }) else { throw CullAnalyzer.Failure.unreadable }
+            return FrameImage(cgImage: small)
         }
         if let made { kept.setObject(made, forKey: face.id as NSUUID) }
         return made

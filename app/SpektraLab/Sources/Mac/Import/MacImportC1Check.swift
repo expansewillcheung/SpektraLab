@@ -212,7 +212,7 @@ enum MacImportC1Check {
             await store.select(source: c1.id)
             let browser = MacLibraryBrowser.shared
             let dropped = copy("dropped.jpg")
-            let taken = MacImportDrop.perform([NSItemProvider(object: dropped as NSURL)], router: model.router)
+            let taken = MacImportDrop.dropFromFinder([dropped], router: model.router)
             let up = await waitFor(8) { MacImportDrop.open.map { !$0.closed && !$0.picked.isEmpty } == true && browser.importAsked }
             let page = MacImportDrop.open
             r.record("4 a drop on the window", ["taken": taken, "page": up, "destination": page?.destinationSource?.name ?? "new catalog",
