@@ -46,9 +46,8 @@ jobs:
           xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
           xcrun -sdk macosx --find metallib
 
-      # The Mac app is a Mac Catalyst app: its own engine build (engine/ for macabi, safe-math
-      # kernels), its generated project, a Mac Catalyst build.
-      - name: Engine for Mac Catalyst
+      # The Mac app: its own engine build (safe-math kernels), its generated project, a macOS build.
+      - name: Engine
         run: app/SpektraLab/tools/build_engine_mac.sh
 
       - name: App

@@ -62,7 +62,7 @@ jobs:
           system_profiler SPDisplaysDataType | head -30
           xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
 
-      - name: Engine for Mac Catalyst
+      - name: Engine
         run: app/SpektraLab/tools/build_engine_mac.sh
 
       - name: App (Debug)

@@ -14,7 +14,7 @@ name: Mac app
 
 on:
   push:
-    branches: ['claude/**', '!claude/project-thread-fztlju']   # the native app's branch has native.yml
+    branches: ['claude/**']
   workflow_dispatch:
     inputs:
       mac:

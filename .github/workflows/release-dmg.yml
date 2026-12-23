@@ -49,7 +49,7 @@ jobs:
           xcodebuild -version
           xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
 
-      - name: Engine for Mac Catalyst
+      - name: Engine
         run: |
           app/SpektraLab/tools/build_engine_mac.sh
           # An archive of an Intel Mac's GPU is of no use on another; the engine does without one.

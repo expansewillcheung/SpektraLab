@@ -620,7 +620,7 @@ struct MacDevelopActions: View {
                     Divider()
                     Button(L("Settings"), action: bar.settings)
                 } label: { round("ellipsis") }
-                    .menuIndicator(.hidden)
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                     .accessibilityLabel(L("Edit actions"))
                     .accessibilityIdentifier("v5.edit-actions")
                 Button(action: bar.paste) { round("doc.on.clipboard") }

@@ -28,6 +28,8 @@ enum MacWindowCapture {
         notify_register_dispatch("com.spektralab.mac.capture" + notifyTag(arguments), &token, .main) { _ in
             MainActor.assumeIsolated { capture() }
         }
+        // As a person sees it, in front: a window behind has its controls greyed.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { NSApp.activate(ignoringOtherApps: true) }
         // The first, once the window has drawn its first page.
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { capture() }
     }

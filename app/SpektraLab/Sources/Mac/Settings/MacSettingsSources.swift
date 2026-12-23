@@ -328,7 +328,7 @@ struct MacSettingsSources: View {
                 Image(systemName: "ellipsis.circle").font(MacMetric.font(15)).foregroundStyle(Theme.secondaryText)
                     .frame(width: MacMetric.pt(24), height: MacMetric.pt(22)).contentShape(Rectangle())
             }
-            .menuIndicator(.hidden)
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
             .fixedSize()
             .accessibilityLabel(L("Source Actions"))
             .accessibilityIdentifier("mac.settings.library.more")
@@ -424,7 +424,7 @@ struct MacSettingsSources: View {
                     Image(systemName: "ellipsis.circle").font(MacMetric.font(15)).foregroundStyle(Theme.secondaryText)
                         .frame(width: MacMetric.pt(24), height: MacMetric.pt(22)).contentShape(Rectangle())
                 }
-                .menuIndicator(.hidden)
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                 .fixedSize()
                 .accessibilityLabel(L("Folder Actions"))
             }

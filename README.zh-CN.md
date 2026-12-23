@@ -41,16 +41,16 @@ Mac 上的胶片暗房。打开一张 RAW，选好胶片和相纸，得到一张
 
 ## 构建
 
-需要 Apple 芯片、macOS 14 或更高版本（自 2.4.2 起应用可在 macOS 14 及以上运行），以及带 Metal 工具链的 **Xcode 27 或更高版本**（Xcode 26.6 也能编译，但缺少只有 macOS 27 SDK 才有的功能，例如系统的人脸归类；从 Xcode 26 起 Metal 编译器是单独的组件：`xcodebuild -downloadComponent MetalToolchain`）。应用是一个 Mac Catalyst 应用。
+需要 Apple 芯片、macOS 14 或更高版本（自 2.4.2 起应用可在 macOS 14 及以上运行），以及带 Metal 工具链的 **Xcode 27 或更高版本**（Xcode 26.6 也能编译，但缺少只有 macOS 27 SDK 才有的功能，例如系统的人脸归类；从 Xcode 26 起 Metal 编译器是单独的组件：`xcodebuild -downloadComponent MetalToolchain`）。应用是纯 macOS SwiftUI 应用，只在 SwiftUI 没有对应接口的地方使用 AppKit。
 
 ```bash
-app/SpektraLab/tools/build_engine_mac.sh      # 为 Mac Catalyst 构建 SpektraLab 引擎、着色器与资源
+app/SpektraLab/tools/build_engine_mac.sh      # 构建 SpektraLab 引擎、着色器与资源
 cd app/SpektraLab
 python3 gen_project.py                        # 按源码目录生成 SpektraLab.xcodeproj
 xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-    -destination 'platform=macOS,variant=Mac Catalyst' \
+    -destination 'platform=macOS' \
     -derivedDataPath build/DerivedData build
-open build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app
+open build/DerivedData/Build/Products/Debug/SpektraLab.app
 ```
 
 - `build_engine_mac.sh` 把 `engine/`（C++20，`-O2`，着色器以安全数学模式按 macOS 14 编译）编译为 `build/engine-macosx/libspektralab_engine.a`，并把预烘焙常量、配置文件与 `spektralab.metallib` 放进 `build/engine-macosx/EngineResources/`，由应用复制进包内。`engine/` 下有任何改动后请重新运行。
@@ -81,7 +81,7 @@ python3 tools/gate.py full          # 全部：自检、引擎，以及在运行
 
 | | |
 |---|---|
-| `app/SpektraLab/` | Mac 应用：Mac Catalyst 下的 SwiftUI、UIKit 与 Metal |
+| `app/SpektraLab/` | Mac 应用：SwiftUI、AppKit 与 Metal |
 | `engine/` | SpektraLab 引擎：C++20、Metal 着色器与 C ABI（`spk_*`） |
 | `engine/resources/` | 预烘焙常量、spektrafilm 的 28 款胶片与相纸配置、放大 LUT |
 | `engine/resources_product/` | SpektraLab 自己的黑白胶片与相纸配置，以及 CineStill 800T |

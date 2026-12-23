@@ -33,5 +33,12 @@ launch 9 settings --demo home --settings --capture-window "$out/settings"
 defaults write "$check_bundle_id" ui.appearance light
 launch 9 library-light --demo home --capture-window "$out/library-light"
 launch 14 develop-light --demo home --develop --capture-window "$out/develop-light"
+defaults delete "$check_bundle_id" ui.appearance
+launch 9 library-zh --demo home --capture-window "$out/library-zh" -AppleLanguages '(zh-Hans)'
+# A folder of real pictures: the grid, its cells, the sidebar's tree.
+if [ -d "$here/../../curated_RAW_test" ]; then
+  cp -R "$here/../../curated_RAW_test" "$home/Pictures-look"
+  launch 14 folder --open-catalog "$home/Pictures-look" --capture-window "$out/folder"
+fi
 rm -rf "$home"
 exit $toured

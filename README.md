@@ -69,16 +69,16 @@ spektrafilm's; SpektraLab is the engine's implementation on Metal and the Mac ap
 
 macOS 14 or later on Apple silicon (the app runs on macOS 14 or later from 2.4.2), and **Xcode 27 or later** with its Metal toolchain. Xcode 26.6
 builds it too, without what only the macOS 27 SDK has (the system's face grouping). Since Xcode 26 the Metal compiler is a separate component:
-`xcodebuild -downloadComponent MetalToolchain`. The app is a Mac Catalyst app.
+`xcodebuild -downloadComponent MetalToolchain`. The app is a macOS SwiftUI app, with AppKit where SwiftUI has no word for a thing.
 
 ```bash
-app/SpektraLab/tools/build_engine_mac.sh      # the SpektraLab engine for Mac Catalyst, its kernels and resources
+app/SpektraLab/tools/build_engine_mac.sh      # the SpektraLab engine, its kernels and resources
 cd app/SpektraLab
 python3 gen_project.py                        # writes SpektraLab.xcodeproj from the source tree
 xcodebuild -project SpektraLab.xcodeproj -scheme SpektraLab -configuration Debug \
-    -destination 'platform=macOS,variant=Mac Catalyst' \
+    -destination 'platform=macOS' \
     -derivedDataPath build/DerivedData build
-open build/DerivedData/Build/Products/Debug-maccatalyst/SpektraLab.app
+open build/DerivedData/Build/Products/Debug/SpektraLab.app
 ```
 
 - `build_engine_mac.sh` compiles `engine/` (C++20, `-O2`, the Metal kernels with safe math for
@@ -126,7 +126,7 @@ Pushing a tag such as `v0.1.0` builds the DMG and publishes it ([`release.yml`](
 
 | | |
 |---|---|
-| `app/SpektraLab/` | the Mac app: SwiftUI, UIKit and Metal under Mac Catalyst |
+| `app/SpektraLab/` | the Mac app: SwiftUI, AppKit and Metal |
 | `engine/` | the SpektraLab engine: C++20, its Metal kernels and its C ABI (`spk_*`) |
 | `engine/resources/` | baked constants, spektrafilm's 28 film and paper profiles, print LUTs |
 | `engine/resources_product/` | SpektraLab's own black-and-white films and paper, and CineStill 800T |

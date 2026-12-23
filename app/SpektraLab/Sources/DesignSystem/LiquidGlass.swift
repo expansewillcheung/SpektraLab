@@ -63,6 +63,12 @@ private struct ControlGroundModifier<S: Shape>: ViewModifier {
     let dim: Double
     @Environment(\.controlGround) private var ground
     @Environment(\.accessibilityShowButtonShapes) private var borders
+    /// AppKit takes the tint off the glass of a window that is not the key one, and the words, chosen to stand on that
+    /// tint, are lost on what is left. There the colour is a plain fill.
+    @Environment(\.controlActiveState) private var window
+
+    /// What is filled under the content: a lit control, and a prominent one in a window behind.
+    private var under: Color? { lit ?? (window == .inactive ? prominent : nil) }
 
     /// The fill where the control is not glass itself.
     private var flat: Color {
@@ -77,8 +83,8 @@ private struct ControlGroundModifier<S: Shape>: ViewModifier {
 
     @available(macOS 26.0, *)
     private var glass: Glass {
-        // Lit is an opaque fill, so the glass stands aside for it.
-        if lit != nil { return .identity }
+        // An opaque fill: the glass stands aside for it.
+        if under != nil { return .identity }
         // Glass is not faded: a control that cannot be used keeps its glass and loses its colour.
         if let prominent { return .regular.tint(dim < 1 ? prominent.opacity(dim) : prominent).interactive(dim >= 1) }
         return .regular.interactive(dim >= 1)
@@ -88,7 +94,7 @@ private struct ControlGroundModifier<S: Shape>: ViewModifier {
         if #available(macOS 26.0, *), ground == .glass {
             content
                 .opacity(dim)
-                .background { if let lit { shape.fill(lit) } }
+                .background { if let under { shape.fill(under) } }
                 .glassEffect(glass, in: shape)
                 .overlay {
                     if borders { shape.stroke(Color.primary.opacity(0.6), lineWidth: 1).allowsHitTesting(false) }
