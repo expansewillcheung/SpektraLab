@@ -386,6 +386,10 @@ enum MacBatchDevelopCheck {
                 _ = page
                 model.router.toLibrary()
                 await MacMasksCheck.settle(model)
+                // The page's last picture is written as it closes, off the scheduler and at the lowest priority.
+                let left = Date()
+                _ = await until(30) { library.frame(h)?.shownDevelop != nil }
+                let written = Int(Date().timeIntervalSince(left) * 1000)
                 let batched = try await store.frames(forRows: [byBatch])
                 guard let bf = batched[byBatch.id].flatMap({ library.frame($0) }), let hf = library.frame(h) else { r.check(false, "E: both frames"); continue }
                 var be = bf.edit, he = hf.edit
@@ -396,7 +400,8 @@ enum MacBatchDevelopCheck {
                 let bStamp = bf.shownDevelop?.stamp ?? "", hStamp = hf.shownDevelop?.stamp ?? ""
                 let compare = cells(bf.shownDevelop?.picture.fileURL, hf.shownDevelop?.picture.fileURL)
                 let codes: Double = compare.map { ($0 * 100).rounded() / 100 } ?? -1
-                let facts: [String: Any] = ["batch_stamp": String(bStamp.prefix(200)), "hand_stamp": String(hStamp.prefix(200)), "codes": codes]
+                let facts: [String: Any] = ["batch_stamp": String(bStamp.prefix(200)), "hand_stamp": String(hStamp.prefix(200)), "codes": codes,
+                                            "hand_written_after_ms": written]
                 r.note("E \(decoder.rawValue)", facts)
                 r.check(be == he, "E \(decoder.rawValue): the batch's frame has the edit Develop makes, but for the grain's seed")
                 let bLib = bStamp.lowercased().contains("libraw"), hLib = hStamp.lowercased().contains("libraw")

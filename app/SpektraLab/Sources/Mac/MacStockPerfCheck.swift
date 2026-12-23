@@ -267,7 +267,7 @@ enum MacStockPerfCheck {
         func edit(_ name: String, stales: Bool = true, _ mutate: @escaping (inout FrameEdit) -> Void) async {
             _ = await idle(model)
             await pause(0.3)
-            let before = strip.shown.map { strip.state($0).image }
+            let before = strip.shown.map { (card: $0, image: strip.state($0).image) }
             let mark = Mark()
             s.change(mutate)
             // An edit's cards wait for its settling (`StockPreviews.editChanged`); one that stales none is current at once.
@@ -281,10 +281,12 @@ enum MacStockPerfCheck {
             guard !stales else { return }
             // A card compares films and papers (D4): an edit that is neither makes no card again, and every card on
             // screen shows the very picture it showed before (the same image, not one made again alike).
-            let after = strip.shown.map { strip.state($0).image }
+            // Card by card: a repair adds a row to the panel, so the grid under it may show a row of cards fewer or more.
+            let now = Set(strip.shown), kept = before.filter { now.contains($0.card) }
+            let same = kept.filter { $0.image != nil && $0.image === strip.state($0.card).image }
             check(made == 0, "\(name): no card is made again (\(made) were)")
-            check(after.count == before.count && zip(before, after).allSatisfy { $0 != nil && $0 === $1 },
-                  "\(name): every card on screen keeps the picture it had")
+            check(!kept.isEmpty && same.count == kept.count,
+                  "\(name): every card on screen keeps the picture it had (\(same.count) of \(kept.count); \(before.count) on screen before, \(now.count) after)")
         }
         await edit("film-edit") { $0.params.exposureCompensationEV += 0.5 }
         await edit("print-edit") { $0.params.printBrightnessStops += 0.3 }
@@ -543,7 +545,7 @@ enum MacStockPerfCheck {
         let made = pictures(strip, sample)
         // A memory warning, as the system sends it: the cards' memory is emptied (the larger cache of 2.5.0 is let go).
         let held = m.stockPreviews.memoryCards
-        NotificationCenter.default.post(name: .spkMemoryWarning, object: nil)
+        m.signals?.deliver(.warning)
         _ = await until(5, every: 20) { m.stockPreviews.memoryCards == 0 }
         check(held > 0 && m.stockPreviews.memoryCards == 0,
               "cache: a memory warning empties the cards' memory (\(held) cards, \(m.stockPreviews.memoryCards) after)")
