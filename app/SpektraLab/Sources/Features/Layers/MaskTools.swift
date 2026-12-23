@@ -52,7 +52,10 @@ final class MaskTools {
     var combineOpen = false
     /// 完善蒙版…'s popover: under its button in the panel, or under 羽化's pill on the page (the same popover).
     enum RefineAnchor: Sendable { case panel, page }
-    var refineOpen: RefineAnchor?
+    var refineOpen: RefineAnchor? {
+        // By the state, not by the popover's view: AppKit can keep that one a while after it has closed.
+        didSet { if refineOpen != nil { beginRefining() } else { endRefining() } }
+    }
     /// The mask alone as it was before 完善蒙版… opened: put back as it closes (§6.1, §7).
     @ObservationIgnored private var aloneBeforeRefining: Bool?
     /// The brushes' settings, 画笔's and 橡皮's.

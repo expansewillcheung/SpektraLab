@@ -304,7 +304,7 @@ struct MaskRefinePopover: View {
         .frame(width: 320)
         .background(Theme.panel)
         .presentationCompactAdaptation(.popover)
-        .onAppear { MaskTools.shared.beginRefining() }
+        .onAppear { if MaskTools.shared.refineOpen != nil { MaskTools.shared.beginRefining() } }
         .onDisappear { session.endedLayer(); MaskTools.shared.endRefining() }
         .accessibilityIdentifier("layers.refine.popover")
     }

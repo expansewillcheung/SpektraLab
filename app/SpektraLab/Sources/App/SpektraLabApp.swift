@@ -22,6 +22,9 @@ enum SpektraLabMain {
             SnapshotHarness.run(request)
             exit(0)
         }
+        // A path among the arguments is an option's, not a document: AppKit would ask the app to open it, and SwiftUI
+        // then makes no window (the checks that take files, 2026-12-23).
+        UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
         SpektraLabApp.main()
     }
 }
