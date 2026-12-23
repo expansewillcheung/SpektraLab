@@ -237,14 +237,21 @@ enum MacLayersCheck {
         session.releaseHistory()
         stage.arranging = nil
         try? await Task.sleep(for: .milliseconds(2500))
+        // The develop lands when it lands: under 2.5 s on the owner's Mac, later on a hosted one. The wait is said.
+        let settled = Date()
+        func movedBy() -> Double { before.flatMap { b in session.developedCGImage.map { difference($0, b).mean } } ?? 0 }
+        var changed = movedBy()
+        while changed <= 0.3, Date().timeIntervalSince(settled) < 60 {
+            try? await Task.sleep(for: .milliseconds(500))
+            changed = movedBy()
+        }
+        let waited = 2.5 + Date().timeIntervalSince(settled)
         let moved = model.library.frame(id)?.double?[.top]?.placement
-        let after = session.developedCGImage
-        let changed = before.flatMap { b in after.map { difference($0, b).mean } } ?? 0
         session.undo()
         let undone = model.library.frame(id)?.double?[.top]?.placement
         step("摆放: develops what it moves, one step of Undo (R5, G6, G7)", moved != opened && moved?.base.scale == 2 && changed > 0.3 && !undoable && undone == opened,
-             String(format: "zoom %.2f; the page's picture moved %.2f codes; Undo inside 摆放 %@; one Undo back to where it was: %@",
-                    moved?.base.scale ?? 0, changed, undoable ? "offered" : "stands down", undone == opened ? "yes" : "no"))
+             String(format: "zoom %.2f; the page's picture moved %.2f codes, seen after %.1f s; Undo inside 摆放 %@; one Undo back to where it was: %@",
+                    moved?.base.scale ?? 0, changed, waited, undoable ? "offered" : "stands down", undone == opened ? "yes" : "no"))
         // Cancel: moved, put back, no step.
         session.holdHistory()
         let stepsBefore = session.canUndo

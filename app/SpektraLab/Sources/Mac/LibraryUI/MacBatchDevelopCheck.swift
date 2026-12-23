@@ -296,10 +296,14 @@ enum MacBatchDevelopCheck {
             b.stop()
             await pause(0.5)
             let kept = b.developed
+            // A develop already rendering is let end: moments on the owner's Mac, longer on a hosted one. The wait is said.
+            let stopped = Date()
+            _ = await until(30) { !model.scheduler.snapshots.contains { $0.job.kind == .importDevelop } }
+            let waited = String(format: "%.1f", 0.5 + Date().timeIntervalSince(stopped))
             let busy = library.frames.filter { $0.develop.isBusy }.count
             let batchJobs = model.scheduler.snapshots.filter { $0.job.kind == .importDevelop }.count
             r.check(b.phase == .ended && b.wasStopped && busy == 0 && batchJobs == 0,
-                    "C: Stop: ended, nothing queued or busy (\(busy) busy, \(batchJobs) jobs)")
+                    "C: Stop: ended, nothing queued or busy (\(busy) busy, \(batchJobs) jobs, after \(waited) s)")
             addsUp(r, "C: Stop")
             // A develop already rendering when Stop came may still land: it is kept too, as done.
             await pause(3)

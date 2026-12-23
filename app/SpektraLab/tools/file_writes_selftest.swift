@@ -49,7 +49,7 @@ import Foundation
         hold(said == -1, "a job that never reached its write says what became of it")
 
         let mb: UInt64 = 1 << 20
-        hold(FileWrites<Int>.fits(360 * mb, available: 8192 * mb) && !FileWrites<Int>.fits(360 * mb, available: 5000 * mb), "beside only with room for the next render")
+        hold(!FileWrites<Int>.fits(360 * mb, available: 8192 * mb) && !FileWrites<Int>.fits(360 * mb, available: 5000 * mb), "in line, whatever the room: beside was not measured faster")
         print("file writes: \(count) passed, \(failed) failed, 0 skipped")
         if failed > 0 { exit(1) }
     }
