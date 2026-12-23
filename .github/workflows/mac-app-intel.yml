@@ -1,5 +1,5 @@
-# The app on one Mac at every push to a claude/ branch: Xcode 27 on Apple silicon (`xcode-27`), the build to publish.
-# Started by hand it can be asked for another one: Xcode 26 on Intel (`macos-26-intel`) or on Apple silicon (`macos-15`).
+# The app on one Mac at every push to a claude/ branch: Xcode 26 on Intel (`macos-26-intel`), which comes at any hour.
+# Started by hand it can be asked for another one: Xcode 27 (`xcode-27`) or Xcode 26 (`macos-15`), on Apple silicon.
 #
 # With Xcode 26 the sources compile against the macOS 26 SDK: such a build lacks the system's face grouping (SFace does it
 # instead) and whatever AppKit gives only an app linked with 27. The app is universal; each Mac opens its own half.
@@ -18,8 +18,8 @@ on:
   workflow_dispatch:
     inputs:
       mac:
-        description: 'xcode-27, macos-26-intel or macos-15'
-        default: xcode-27
+        description: 'macos-26-intel, xcode-27 or macos-15'
+        default: macos-26-intel
 
 permissions:
   contents: read
@@ -32,10 +32,10 @@ jobs:
   try-1:
     name: Try 1
     uses: ./.github/workflows/mac-app-one.yml
-    with: { mac: "${{ inputs.mac || 'xcode-27' }}" }
+    with: { mac: "${{ inputs.mac || 'macos-26-intel' }}" }
   try-2:
     name: Try 2
     needs: try-1
     if: ${{ !cancelled() && needs.try-1.result != 'skipped' && needs.try-1.outputs.got != 'yes' }}
     uses: ./.github/workflows/mac-app-one.yml
-    with: { mac: "${{ inputs.mac || 'xcode-27' }}" }
+    with: { mac: "${{ inputs.mac || 'macos-26-intel' }}" }
