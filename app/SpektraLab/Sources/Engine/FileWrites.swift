@@ -25,8 +25,10 @@ final class FileWrites<Outcome: Sendable>: @unchecked Sendable {
 
     /// Whether a picture of `bytes` may be written while the next is rendered, with `available` bytes to be had on the
     /// host: room for the next render (a 45 MP RAW's is 3.4 GB, `CostModel`) after this picture and its encoder.
-    /// **Not measured on a Mac**: a starting value, on the side of writing in line.
-    static func fits(_ bytes: UInt64, available: UInt64) -> Bool { available >= (4 << 30) + 4 * bytes }
+    /// **Never, for now**: measured on hosted Macs (2026-12-22, `--export-overlap-check`), four pictures took 28.3 s in line
+    /// and 31.6 beside (JPEG, macOS 27), 35.9 and 33.7 (TIFF), 66.1 and 61.0 (JPEG, Intel), within the runs' own spread.
+    /// The room it asked for was 4 GB and four times the picture.
+    static func fits(_ bytes: UInt64, available: UInt64) -> Bool { false }
 
     /// Waits until nothing is being written.
     func room() { queue.sync {} }
