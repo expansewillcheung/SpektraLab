@@ -42,8 +42,7 @@ struct CopySettingsDialog: View {
             Form {
                 SettingsGroupPicker(picked: $picked, edit: model.openSession(frameID)?.transferableSettings ?? library.frame(frameID)?.edit ?? .default)
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
+            .sheetForm()
             SheetActions(confirm: L("Copy"), enabled: !picked.isEmpty, cancel: { router.dismissSheet() }, action: { copy() })
         }
         .macPageActions(confirmTitle: L("Copy"), confirmEnabled: !picked.isEmpty, confirm: { copy() },

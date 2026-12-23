@@ -727,7 +727,7 @@ private struct MacExportScreen: View {
     /// a picture in front; a click on the empty space puts none (as the library's grid, 2026-10-25).
     private var grid: some View {
         GeometryReader { geo in
-            let layout = MacGridLayout(width: geo.size.width, cell: cell, count: pictures.count)
+            let layout = MacGridLayout(width: MacScroller.shared.room(in: geo.size.width), cell: cell, count: pictures.count)
             ScrollViewReader { reader in
                 ScrollView {
                     LazyVGrid(columns: layout.items, alignment: .leading, spacing: layout.gap) {

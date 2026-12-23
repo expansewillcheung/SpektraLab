@@ -102,8 +102,9 @@ enum SheetSize: Hashable {
     case fraction(CGFloat)
     case height(CGFloat)
 
-    static let width: CGFloat = 540
-    static let most: CGFloat = 620
+    /// The Mac's page sheet as it was before this app was native: 478 by 524 Mac points.
+    static let width: CGFloat = 621
+    static let most: CGFloat = 681
 
     var points: CGSize {
         let h: CGFloat = switch self {

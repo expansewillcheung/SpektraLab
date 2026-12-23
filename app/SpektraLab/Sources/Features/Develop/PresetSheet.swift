@@ -40,8 +40,7 @@ struct PresetSheet: View {
                     combinations
                 }
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
+            .sheetForm()
             .sheet(isPresented: $saving) { PresetSaveSheet(session: session).sheetSized().presentationBackground(Theme.sheet).appEnvironment(model) }
             .alert(L("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                 TextField(L("Name"), text: $rename)
@@ -82,7 +81,7 @@ struct PresetSheet: View {
                     ForEach(model.presets.held) { held in
                         VStack(alignment: .leading, spacing: 3) {
                             Text(held.name ?? L("Unnamed combination")).foregroundStyle(Theme.dim)
-                            Text(held.line).font(.caption).foregroundStyle(Theme.secondaryText)
+                            Text(held.line).font(SheetForm.caption).foregroundStyle(Theme.secondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -123,8 +122,7 @@ struct PresetSaveSheet: View {
                 SettingsGroupPicker(picked: $picked, edit: session.transferableSettings, offersLensCorrection: false, offersLUT: false)
                 if let error = model.presets.error { Text(error).foregroundStyle(.red) }
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
+            .sheetForm()
             SheetActions(confirm: L("Save"), enabled: canSave, cancel: { dismiss() }, action: { save() })
         }
         .macPageActions(confirmTitle: L("Save"), confirmEnabled: canSave, confirm: save, cancel: { dismiss() })
@@ -215,7 +213,7 @@ struct SettingsGroupPicker: View {
         Toggle(isOn: ticked(group)) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title ?? group.title)
-                Text(group.summary(of: edit)).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(2)
+                Text(group.summary(of: edit)).font(SheetForm.caption).foregroundStyle(Theme.secondaryText).lineLimit(2)
             }
         }.toggleStyle(.checkbox).tint(Theme.accent).frame(minHeight: 44)
     }

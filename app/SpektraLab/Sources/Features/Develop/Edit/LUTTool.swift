@@ -287,11 +287,11 @@ struct LUTManagerList: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(a.name).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                         if !library.present.contains(a.id) {
-                            Text(L("Missing: \(a.name)")).font(.caption).foregroundStyle(Theme.danger)
+                            Text(L("Missing: \(a.name)")).font(SheetForm.caption).foregroundStyle(Theme.danger)
                         }
                     }
                     Spacer(minLength: 8)
-                    Text(a.detail).font(.caption).foregroundStyle(Theme.dim).lineLimit(1).fixedSize()
+                    Text(a.detail).font(SheetForm.caption).foregroundStyle(Theme.dim).lineLimit(1).fixedSize()
                     Menu {
                         Button(L("Rename")) { renaming = a; rename = a.name }
                         Menu(L("Encoding")) {

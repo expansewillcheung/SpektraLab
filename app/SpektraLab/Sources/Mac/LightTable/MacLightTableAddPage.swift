@@ -237,7 +237,7 @@ struct MacLightTableAddPage: View {
 
     private func grid(_ rows: [MacImage]) -> some View {
         GeometryReader { geo in
-            let layout = MacGridLayout(width: geo.size.width, cell: browser.cell, count: rows.count)
+            let layout = MacGridLayout(width: MacScroller.shared.room(in: geo.size.width), cell: browser.cell, count: rows.count)
             let full = browser.selection.count >= room
             ScrollViewReader { proxy in
                 ScrollView {

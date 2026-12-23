@@ -92,6 +92,19 @@ extension View {
     }
 }
 
+/// A form on one of the app's sheets. The sheet is drawn in the drawings' points (`InterfaceScale.sheet`) and AppKit's
+/// own text sizes are Mac points: left alone they came out at 0.77 of themselves.
+enum SheetForm {
+    static let body = Font.system(size: 13 / InterfaceScale.sheet)
+    static let caption = Font.system(size: 11 / InterfaceScale.sheet)
+}
+
+extension View {
+    func sheetForm() -> some View {
+        formStyle(.grouped).scrollContentBackground(.hidden).font(SheetForm.body).controlSize(.large)
+    }
+}
+
 /// The drawing's picture of a sheet: a page, the scrim, and the sheet's
 /// content from `top` down. **Snapshot harness only** — the running app
 /// presents with `spkSheet`.

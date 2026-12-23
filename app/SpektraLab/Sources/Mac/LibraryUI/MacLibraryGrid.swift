@@ -303,7 +303,7 @@ struct MacLibraryGrid: View {
     private var grid: some View {
         GeometryReader { geo in
             let aspects = rows.map { MacRowLayout.aspect(of: $0, library: library, model: model) }
-            let layout = MacRowLayout(width: geo.size.width, cell: browser.cell, aspects: aspects)
+            let layout = MacRowLayout(width: MacScroller.shared.room(in: geo.size.width), cell: browser.cell, aspects: aspects)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: layout.spacing) {

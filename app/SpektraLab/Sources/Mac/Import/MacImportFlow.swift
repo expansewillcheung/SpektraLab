@@ -857,7 +857,7 @@ private struct MacImportBrowser: View {
     private var grid: some View {
         GeometryReader { geo in
             let rows = session.rows
-            let layout = MacGridLayout(width: geo.size.width, cell: browser.cell, count: rows.count)
+            let layout = MacGridLayout(width: MacScroller.shared.room(in: geo.size.width), cell: browser.cell, count: rows.count)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVGrid(columns: layout.items, alignment: .leading, spacing: layout.gap) {
@@ -886,9 +886,9 @@ private struct MacImportBrowser: View {
                 .onAppear { browser.columns = layout.columns }
                 .onChange(of: layout.columns) { _, n in browser.columns = n }
                 #if DEBUG
-                .onAppear { MacImportFlow.debugLayout = (layout.columns, layout.side, geo.size.width) }
-                .onChange(of: geo.size.width) { _, w in MacImportFlow.debugLayout = (layout.columns, layout.side, w) }
-                .onChange(of: layout.columns) { _, n in MacImportFlow.debugLayout = (n, layout.side, geo.size.width) }
+                .onAppear { MacImportFlow.debugLayout = (layout.columns, layout.side, MacScroller.shared.room(in: geo.size.width)) }
+                .onChange(of: geo.size.width) { _, w in MacImportFlow.debugLayout = (layout.columns, layout.side, MacScroller.shared.room(in: w)) }
+                .onChange(of: layout.columns) { _, n in MacImportFlow.debugLayout = (n, layout.side, MacScroller.shared.room(in: geo.size.width)) }
                 #endif
             }
         }
