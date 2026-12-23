@@ -726,9 +726,11 @@ struct MacEndEditingOnClick: ViewModifier {
 
     @MainActor private final class Watch {
         private var monitor: Any?
+        private var opening: NSObjectProtocol?
 
         func start() {
             guard monitor == nil else { return }
+            letGoOfTheFirstField()
             monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
                 MainActor.assumeIsolated { Self.pressed(event) }
                 return event
@@ -738,6 +740,28 @@ struct MacEndEditingOnClick: ViewModifier {
         func stop() {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
+            if let opening { NotificationCenter.default.removeObserver(opening) }
+            opening = nil
+        }
+
+        /// AppKit gives a window's keys to its first field as the window opens: here the library's search, which would
+        /// take the pages' single-key shortcuts as words. Only the first time the main window has the keys.
+        private func letGoOfTheFirstField() {
+            if let window = MacPointer.mainWindow, window.isKeyWindow { Self.letGo(window); return }
+            opening = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil,
+                                                             queue: .main) { [weak self] note in
+                let window = note.object as? NSWindow
+                MainActor.assumeIsolated {
+                    guard let self, let window, window === MacPointer.mainWindow else { return }
+                    if let opening = self.opening { NotificationCenter.default.removeObserver(opening) }
+                    self.opening = nil
+                    Self.letGo(window)
+                }
+            }
+        }
+
+        private static func letGo(_ window: NSWindow) {
+            DispatchQueue.main.async { if window.firstResponder is NSText { window.makeFirstResponder(nil) } }
         }
 
         private static func pressed(_ event: NSEvent) {
