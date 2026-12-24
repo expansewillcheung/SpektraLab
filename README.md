@@ -7,7 +7,7 @@
 >
 > **What the fork adds**
 > - **A native macOS app**: SwiftUI and AppKit in place of Mac Catalyst ([rules](app/SpektraLab/NATIVE-MACOS.md)), from
->   0.1.0 beta 2; not yet used on a real Mac.
+>   0.1.0 beta 2; it passes every self-test on an M4 Mac, and has not been used at length.
 > - **Liquid Glass** on the controls that float, on macOS 26 and later. The panels around the picture stay opaque and
 >   neutral, so that colour is judged against grey.
 > - **Apple's RAW 9 decoder** on macOS 27, on a Mac with a Neural Engine, for the cameras it supports. Others are decoded as before.
