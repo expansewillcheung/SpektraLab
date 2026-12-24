@@ -5,7 +5,7 @@
 > **这是 [JamesQiu2005/SpektraLab](https://github.com/JamesQiu2005/SpektraLab) 的非官方 fork**，与原项目无关联，也未获其认可。本 fork 发布的应用叫 **Silverbath**，使用自己的图标。
 >
 > **本 fork 增加的内容**
-> - **原生 macOS 应用**：界面从 Mac Catalyst 改写为 SwiftUI 与 AppKit（[规则](app/SpektraLab/NATIVE-MACOS.md)）。从 0.1.0 beta 2 起，还没有在真实的 Mac 上用过。
+> - **原生 macOS 应用**：界面从 Mac Catalyst 改写为 SwiftUI 与 AppKit（[规则](app/SpektraLab/NATIVE-MACOS.md)）。从 0.1.0 beta 2 起。在 M4 Mac 上通过了全部自测，还缺少真人长时间使用。
 > - **Liquid Glass**：macOS 26 及以上，悬浮的控件改用系统玻璃材质。画面四周的面板保持不透明的中性色，避免影响判断颜色。
 > - **Apple RAW 9 解码**：需要 macOS 27 和带神经网络引擎的 Mac，用于它支持的相机；其他相机照旧解码。
 > - **智能选片**：在本机检查对焦、闭眼、视线和曝光，把相似的照片归为一组并建议最佳的一张。从不删除照片。
